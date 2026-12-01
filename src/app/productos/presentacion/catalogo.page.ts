@@ -26,7 +26,6 @@ import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { ErrorSinConexion } from '../../compartido/dominio/error-api';
 import { BandaMarcaComponent } from '../../compartido/presentacion/banda-marca/banda-marca.component';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
-import { ChipsFiltroComponent } from '../../compartido/presentacion/chips-filtro/chips-filtro.component';
 import { CirculoMarcaComponent } from '../../compartido/presentacion/circulo-marca/circulo-marca.component';
 import { HojaProductoComponent } from '../../compartido/presentacion/hoja-producto/hoja-producto.component';
 import { TarjetaProductoComponent } from '../../compartido/presentacion/tarjeta-producto/tarjeta-producto.component';
@@ -41,8 +40,8 @@ import {
   SIN_FILTROS,
 } from '../dominio/consulta';
 import { Marca } from '../dominio/marca';
-import { Disponibilidad, esDisponibilidad, Producto } from '../dominio/producto';
-import { aVistaMarca, aVistaProducto, OPCIONES_DISPONIBILIDAD } from './vista-producto';
+import { Producto } from '../dominio/producto';
+import { aVistaMarca, aVistaProducto } from './vista-producto';
 
 /** Espera tras la última tecla antes de pedir la búsqueda al servidor (RF-CAT-03). */
 export const RETARDO_BUSQUEDA_MS = 350;
@@ -52,15 +51,15 @@ export const MENSAJE_SIN_CONEXION =
 
 type Estado = 'cargando' | 'listo' | 'error' | 'sinConexion';
 
-/** Parámetros de la ruta `/catalogo?marca=<id>&disponibilidad=<estado>` (accesos desde Inicio). */
+/** Parámetro de la ruta `/catalogo?marca=<id>` (accesos desde Inicio). */
 const PARAMETRO_MARCA = 'marca';
-const PARAMETRO_DISPONIBILIDAD = 'disponibilidad';
 const PATRON_ID_MARCA = /^[\w-]{1,64}$/;
 
 /**
- * Explorar: catálogo en línea con círculos de marca, chips de disponibilidad, banner de la
- * marca elegida y rejilla de tarjetas; el detalle se abre en una hoja inferior (RF-CAT-03,
- * RF-CAT-05, D-41, D-43). Pide al servidor; el catálogo en SQLite y sin conexión llega en la
+ * Explorar: catálogo en línea con búsqueda, círculos de marca, banner de la marca elegida y
+ * rejilla de tarjetas; el detalle se abre en una hoja inferior (RF-CAT-03, RF-CAT-05, D-41,
+ * D-43). El servidor solo entrega al Cliente los productos disponibles (D-65): no hay filtro
+ * de disponibilidad. Pide al servidor; el catálogo en SQLite y sin conexión llega en la
  * Fase 4. No calcula precios, estados ni disponibilidad: los muestra como los entrega el
  * servidor (RN-07, RN-09).
  */
@@ -78,7 +77,6 @@ const PATRON_ID_MARCA = /^[\w-]{1,64}$/;
     Skeleton,
     BandaMarcaComponent,
     BarraPestanasComponent,
-    ChipsFiltroComponent,
     CirculoMarcaComponent,
     HojaProductoComponent,
     TarjetaProductoComponent,
@@ -96,7 +94,6 @@ export class CatalogoPage implements OnInit {
 
   protected readonly largoMaximoBusqueda = LARGO_MAXIMO_BUSQUEDA;
   protected readonly mensajeSinConexion = MENSAJE_SIN_CONEXION;
-  protected readonly opcionesDisponibilidad = OPCIONES_DISPONIBILIDAD;
   protected readonly esqueletos = [1, 2, 3, 4];
 
   /** Producto abierto en la hoja inferior; se conserva al cerrar para la animación. */
@@ -113,14 +110,13 @@ export class CatalogoPage implements OnInit {
 
   // Filtros. La búsqueda tiene un texto de la caja (inmediato) y uno aplicado (con retardo).
   protected readonly marcaId = signal<string | null>(null);
-  protected readonly disponibilidad = signal<Disponibilidad | null>(null);
   protected readonly textoBusqueda = signal('');
   private readonly busquedaAplicada = signal('');
 
   private readonly filtro = computed<FiltroProductos>(() => ({
     marcaId: this.marcaId(),
     busqueda: this.busquedaAplicada(),
-    disponibilidad: this.disponibilidad(),
+    disponibilidad: null,
   }));
   protected readonly conFiltros = computed(() => hayFiltros(this.filtro()));
   protected readonly hayMas = computed(() => hayMasProductos(this.productos().length, this.total()));
@@ -185,17 +181,13 @@ export class CatalogoPage implements OnInit {
     void this.iniciar();
   }
 
-  /** Lee marca y disponibilidad de la ruta; con `recargar` vuelve a pedir la lista. */
+  /** Lee la marca de la ruta; con `recargar` vuelve a pedir la lista. */
   private aplicarParametros(recargar: boolean): void {
-    const parametros = this.ruta.snapshot.queryParamMap;
-    const marca = parametros.get(PARAMETRO_MARCA);
-    const disponible = parametros.get(PARAMETRO_DISPONIBILIDAD);
-    if (marca === null && disponible === null && !recargar) return;
+    const marca = this.ruta.snapshot.queryParamMap.get(PARAMETRO_MARCA);
+    if (marca === null && !recargar) return;
     const nuevaMarca = marca !== null && PATRON_ID_MARCA.test(marca) ? marca : null;
-    const nuevaDisponibilidad = esDisponibilidad(disponible) ? disponible : null;
-    if (nuevaMarca === this.marcaId() && nuevaDisponibilidad === this.disponibilidad()) return;
+    if (nuevaMarca === this.marcaId()) return;
     this.marcaId.set(nuevaMarca);
-    this.disponibilidad.set(nuevaDisponibilidad);
     if (recargar) void this.cargarPrimeraPagina();
   }
 
@@ -271,16 +263,6 @@ export class CatalogoPage implements OnInit {
     void this.cargarPrimeraPagina();
   }
 
-  protected elegirDisponibilidad(valor: Disponibilidad | null): void {
-    this.disponibilidad.set(valor);
-    void this.cargarPrimeraPagina();
-  }
-
-  /** Los chips entregan texto; solo se aceptan los estados del servidor. */
-  protected elegirDisponibilidadChip(valor: string | null): void {
-    this.elegirDisponibilidad(esDisponibilidad(valor) ? valor : null);
-  }
-
   protected abrirDetalle(producto: VistaProducto): void {
     this.seleccionado.set(producto);
     this.hojaAbierta.set(true);
@@ -310,7 +292,6 @@ export class CatalogoPage implements OnInit {
     this.textoBusqueda.set('');
     this.busquedaAplicada.set(SIN_FILTROS.busqueda);
     this.marcaId.set(SIN_FILTROS.marcaId);
-    this.disponibilidad.set(SIN_FILTROS.disponibilidad);
     void this.cargarPrimeraPagina();
   }
 

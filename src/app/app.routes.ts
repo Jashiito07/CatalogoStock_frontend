@@ -62,6 +62,14 @@ export const routes: Routes = [
       import('./productos/presentacion/catalogo.page').then((m) => m.CatalogoPage),
   },
   {
+    // P-033 / D-65: catálogos de campaña en PDF (descargar, abrir sin conexión, quitar).
+    path: 'catalogos',
+    title: 'Catálogos · CatálogoStock',
+    canActivate: [conSesionGuard],
+    loadComponent: () =>
+      import('./catalogos/presentacion/catalogos.page').then((m) => m.CatalogosPage),
+  },
+  {
     // RF-USU-05, N2: perfil, verificación de correo, tema y cierre de sesión.
     path: 'cuenta',
     title: 'Cuenta · CatálogoStock',

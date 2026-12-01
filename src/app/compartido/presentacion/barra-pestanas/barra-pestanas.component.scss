@@ -4,9 +4,9 @@
 
 .barra {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: var(--cs-espacio-1);
-  padding: var(--cs-espacio-2) var(--cs-espacio-2) calc(var(--cs-espacio-2) + env(safe-area-inset-bottom));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.125rem;
+  padding: var(--cs-espacio-2) var(--cs-espacio-1) calc(var(--cs-espacio-2) + env(safe-area-inset-bottom));
   background: var(--cs-sup);
   border-top: 1px solid var(--cs-borde);
   border-radius: var(--cs-radio-tarjeta) var(--cs-radio-tarjeta) 0 0;
@@ -19,8 +19,9 @@
   align-items: center;
   justify-content: center;
   gap: 0.125rem;
+  min-width: 0;
   min-height: 3.5rem;
-  padding: var(--cs-espacio-1);
+  padding: var(--cs-espacio-1) 0.125rem;
   font: inherit;
   color: var(--cs-texto2);
   text-decoration: none;
@@ -35,8 +36,12 @@
 }
 
 .barra__etiqueta {
+  max-width: 100%;
+  overflow: hidden;
   font-size: var(--cs-texto-xs);
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Pestaña activa: fondo y texto del color principal; el texto sigue siendo legible (≥ 4.5:1). */
@@ -59,6 +64,10 @@
 }
 
 .barra__pronto {
+  max-width: 100%;
+  overflow: hidden;
   font-size: 0.625rem;
   line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

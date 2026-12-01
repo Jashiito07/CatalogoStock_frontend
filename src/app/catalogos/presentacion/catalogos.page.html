@@ -1,0 +1,160 @@
+<ion-content>
+  <main class="cs-pagina catalogos">
+    <header class="catalogos__encabezado">
+      <p class="cs-kicker">Campañas en PDF</p>
+      <h1 class="cs-titulo">Catálogos</h1>
+      <p class="cs-ayuda">
+        {{
+          enTelefono
+            ? 'Descarga el catálogo de cada marca y ábrelo cuando quieras, también sin conexión.'
+            : 'Abre el catálogo de cada marca en una pestaña nueva.'
+        }}
+      </p>
+    </header>
+
+    @if (estado.carga() === 'cargando' && estado.elementos().length === 0) {
+      <div class="catalogos__lista" role="status" aria-label="Cargando los catálogos">
+        @for (n of esqueletos; track n) {
+          <p-skeleton width="100%" height="9rem" borderRadius="1.5rem" />
+        }
+      </div>
+    } @else {
+      @if (estado.fallo() === 'sinConexion') {
+        <!-- RNF-06: sin conexión solo se ven los catálogos guardados en el teléfono. -->
+        <p-message severity="warn" icon="pi pi-wifi" role="status">
+          @if (estado.elementos().length > 0) {
+            Sin conexión: solo ves los catálogos guardados en este celular.
+          } @else {
+            Sin conexión y sin catálogos descargados. Conéctate a internet para ver y descargar
+            los catálogos de tu vendedor.
+          }
+        </p-message>
+      } @else if (estado.fallo() === 'error') {
+        <p-message severity="error" icon="pi pi-exclamation-triangle" role="alert">
+          No pudimos cargar los catálogos del servidor.
+          @if (estado.elementos().length > 0) {
+            Mientras tanto, ves los guardados en este celular.
+          }
+        </p-message>
+      }
+
+      @if (estado.fallo() !== null) {
+        <button
+          pButton
+          type="button"
+          id="catalogos-reintentar"
+          severity="secondary"
+          [outlined]="true"
+          [rounded]="true"
+          [loading]="estado.carga() === 'cargando'"
+          (click)="recargar()"
+        >
+          <i class="pi pi-refresh" aria-hidden="true"></i>
+          Reintentar
+        </button>
+      }
+
+      @if (estado.elementos().length === 0) {
+        @if (estado.fallo() === null) {
+          <section class="catalogos__vacio" role="status">
+            <i class="pi pi-file-pdf" aria-hidden="true"></i>
+            <h2>{{ mensajeVacio }}</h2>
+            <p class="cs-ayuda">Cuando publique uno, lo verás aquí.</p>
+          </section>
+        }
+      } @else {
+        <ul class="catalogos__lista" aria-label="Catálogos">
+          @for (catalogo of estado.elementos(); track catalogo.id) {
+            <li>
+              <p-card styleClass="catalogos__tarjeta">
+                <div class="catalogos__fila">
+                  <span class="catalogos__icono" aria-hidden="true">
+                    <i class="pi pi-file-pdf"></i>
+                  </span>
+                  <div class="catalogos__datos">
+                    <h2 class="catalogos__nombre">{{ catalogo.nombre }}</h2>
+                    <div class="catalogos__meta">
+                      <p-tag
+                        class="catalogos__marca"
+                        [value]="catalogo.marca.nombre"
+                        [rounded]="true"
+                        [style.--p-tag-primary-background]="catalogo.marca.color"
+                        [style.--p-tag-primary-color]="textoMarca(catalogo)"
+                      />
+                      <span class="catalogos__tamanio">{{ tamanio(catalogo) }}</span>
+                      @if (catalogo.rutaLocal !== null) {
+                        <span class="catalogos__guardado">
+                          <i class="pi pi-check-circle" aria-hidden="true"></i>
+                          En tu celular
+                        </span>
+                      }
+                    </div>
+                  </div>
+                </div>
+
+                @if (estado.descargando(catalogo.id)) {
+                  @let avance = estado.porcentaje(catalogo.id);
+                  <p-progressbar
+                    class="catalogos__progreso"
+                    [value]="avance ?? 0"
+                    [mode]="avance === null ? 'indeterminate' : 'determinate'"
+                    [showValue]="avance !== null"
+                    [attr.aria-label]="'Descargando ' + catalogo.nombre"
+                  />
+                }
+
+                <div class="catalogos__acciones">
+                  @if (catalogo.rutaLocal !== null) {
+                    <button
+                      pButton
+                      type="button"
+                      class="catalogos__abrir"
+                      [rounded]="true"
+                      (click)="abrir(catalogo)"
+                    >
+                      <i class="pi pi-eye" aria-hidden="true"></i>
+                      Abrir
+                    </button>
+                    <button
+                      pButton
+                      type="button"
+                      class="catalogos__quitar"
+                      severity="secondary"
+                      [text]="true"
+                      [rounded]="true"
+                      (click)="confirmarQuitar(catalogo)"
+                    >
+                      <i class="pi pi-trash" aria-hidden="true"></i>
+                      Quitar del celular
+                    </button>
+                  } @else {
+                    <button
+                      pButton
+                      type="button"
+                      class="catalogos__descargar"
+                      [rounded]="true"
+                      [disabled]="catalogo.urlArchivo === null || estado.descargando(catalogo.id)"
+                      (click)="pedirDescarga(catalogo)"
+                    >
+                      <i
+                        [class]="enTelefono ? 'pi pi-download' : 'pi pi-external-link'"
+                        aria-hidden="true"
+                      ></i>
+                      {{ enTelefono ? 'Descargar' : 'Abrir' }}
+                    </button>
+                  }
+                </div>
+              </p-card>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </main>
+</ion-content>
+
+<ion-footer>
+  <app-barra-pestanas />
+</ion-footer>
+
+<p-confirmdialog key="catalogos" />

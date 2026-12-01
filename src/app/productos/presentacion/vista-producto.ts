@@ -1,8 +1,7 @@
-import { OpcionChip, VistaEstado, VistaMarca, VistaProducto } from '../../compartido/presentacion/vistas';
+import { VistaEstado, VistaMarca, VistaProducto } from '../../compartido/presentacion/vistas';
 import { Marca, ResumenMarca, textoLegibleSobre } from '../dominio/marca';
 import {
   Disponibilidad,
-  DISPONIBILIDADES,
   etiquetaDisponibilidad,
   imagenPrincipal,
   precioEnTexto,
@@ -48,9 +47,3 @@ export function aVistaProducto(producto: Producto): VistaProducto {
     atenuado: producto.disponibilidad === 'AGOTADO',
   };
 }
-
-/** Chips de disponibilidad: «Todo» (sin filtro) y los tres estados del servidor. */
-export const OPCIONES_DISPONIBILIDAD: readonly OpcionChip[] = [
-  { valor: null, etiqueta: 'Todo' },
-  ...DISPONIBILIDADES.map((valor) => ({ valor, etiqueta: etiquetaDisponibilidad(valor) })),
-];

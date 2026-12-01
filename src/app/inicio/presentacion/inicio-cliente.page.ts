@@ -17,7 +17,6 @@ import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { ErrorSinConexion } from '../../compartido/dominio/error-api';
 import { BandaMarcaComponent } from '../../compartido/presentacion/banda-marca/banda-marca.component';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
-import { ChipsFiltroComponent } from '../../compartido/presentacion/chips-filtro/chips-filtro.component';
 import { CirculoMarcaComponent } from '../../compartido/presentacion/circulo-marca/circulo-marca.component';
 import { HojaProductoComponent } from '../../compartido/presentacion/hoja-producto/hoja-producto.component';
 import { LogoComponent } from '../../compartido/presentacion/logo/logo.component';
@@ -26,12 +25,7 @@ import { VistaMarca, VistaProducto } from '../../compartido/presentacion/vistas'
 import { ConsultarMarcas } from '../../productos/aplicacion/casos-uso/consultar-marcas.caso-uso';
 import { ConsultarProductos } from '../../productos/aplicacion/casos-uso/consultar-productos.caso-uso';
 import { SIN_FILTROS } from '../../productos/dominio/consulta';
-import { Disponibilidad, esDisponibilidad } from '../../productos/dominio/producto';
-import {
-  aVistaMarca,
-  aVistaProducto,
-  OPCIONES_DISPONIBILIDAD,
-} from '../../productos/presentacion/vista-producto';
+import { aVistaMarca, aVistaProducto } from '../../productos/presentacion/vista-producto';
 import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
 import { primerNombre, Usuario } from '../../usuarios/dominio/sesion';
 
@@ -48,9 +42,10 @@ interface BloqueMarca {
 }
 
 /**
- * Inicio del Cliente (rediseño, etapa 3): saludo, círculos de marca, chips de
- * disponibilidad y, por cada marca, su banner con un carrusel de productos. El detalle se
- * abre en una hoja inferior. Solo muestra datos reales del catálogo; sin conexión conserva lo
+ * Inicio del Cliente (rediseño, etapa 3): saludo, acceso a los catálogos PDF (D-65), círculos
+ * de marca y, por cada marca, su banner con un carrusel de productos. El servidor solo
+ * entrega al Cliente los productos disponibles (D-65), así que no hay filtro de
+ * disponibilidad. El detalle se abre en una hoja inferior. Solo muestra datos reales del catálogo; sin conexión conserva lo
  * ya cargado como «no definitivo» (RN-07). La cuenta, el tema y la sesión viven en `/cuenta`.
  */
 @Component({
@@ -65,7 +60,6 @@ interface BloqueMarca {
     LogoComponent,
     BandaMarcaComponent,
     BarraPestanasComponent,
-    ChipsFiltroComponent,
     CirculoMarcaComponent,
     HojaProductoComponent,
     TarjetaProductoComponent,
@@ -82,7 +76,6 @@ export class InicioClientePage implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly opcionesDisponibilidad = OPCIONES_DISPONIBILIDAD;
   protected readonly esqueletos = [1, 2, 3];
 
   protected readonly usuario = signal<Usuario | null>(this.gestor.actual()?.usuario ?? null);
@@ -90,7 +83,6 @@ export class InicioClientePage implements OnInit {
   protected readonly estado = signal<Estado>('cargando');
   protected readonly marcas = signal<readonly VistaMarca[]>([]);
   protected readonly bloques = signal<readonly BloqueMarca[]>([]);
-  protected readonly disponibilidad = signal<Disponibilidad | null>(null);
 
   protected readonly seleccionado = signal<VistaProducto | null>(null);
   protected readonly hojaAbierta = signal(false);
@@ -100,7 +92,7 @@ export class InicioClientePage implements OnInit {
     return usuario ? `Hola, ${primerNombre(usuario)}` : 'Hola';
   });
 
-  /** Descarta respuestas de cargas anteriores si el Cliente cambió el filtro. */
+  /** Descarta respuestas de cargas anteriores (por ejemplo, al reintentar). */
   private secuencia = 0;
 
   ngOnInit(): void {
@@ -138,10 +130,7 @@ export class InicioClientePage implements OnInit {
 
       const resultados = await Promise.allSettled(
         marcas.map((marca) =>
-          this.consultarProductos.ejecutar(
-            { ...SIN_FILTROS, marcaId: marca.id, disponibilidad: this.disponibilidad() },
-            1,
-          ),
+          this.consultarProductos.ejecutar({ ...SIN_FILTROS, marcaId: marca.id }, 1),
         ),
       );
       if (consulta !== this.secuencia) return;
@@ -173,20 +162,13 @@ export class InicioClientePage implements OnInit {
     }
   }
 
-  protected elegirDisponibilidad(valor: string | null): void {
-    this.disponibilidad.set(esDisponibilidad(valor) ? valor : null);
-    void this.cargar();
-  }
-
   protected totalEnTexto(total: number): string {
     return `${total} ${total === 1 ? 'producto' : 'productos'}`;
   }
 
   /** Un círculo de marca o «Ver todo» abre Explorar con esa marca. */
   protected verMarca(marca: VistaMarca): void {
-    void this.router.navigate(['/catalogo'], {
-      queryParams: { marca: marca.id, disponibilidad: this.disponibilidad() ?? undefined },
-    });
+    void this.router.navigate(['/catalogo'], { queryParams: { marca: marca.id } });
   }
 
   protected abrirDetalle(producto: VistaProducto): void {

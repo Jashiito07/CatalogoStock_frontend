@@ -8,7 +8,6 @@ import { ConectividadFalsa } from '../../usuarios/pruebas/dobles';
 import { ConsultarMarcas } from '../aplicacion/casos-uso/consultar-marcas.caso-uso';
 import { ConsultarProductos } from '../aplicacion/casos-uso/consultar-productos.caso-uso';
 import { PaginaProductos } from '../dominio/consulta';
-import { Disponibilidad } from '../dominio/producto';
 import {
   AVON,
   LEONISA,
@@ -20,10 +19,6 @@ import {
 import { CatalogoPage, MENSAJE_SIN_CONEXION, RETARDO_BUSQUEDA_MS } from './catalogo.page';
 
 const esperar = () => new Promise((resolver) => setTimeout(resolver, 0));
-
-interface ControlesDelCatalogo {
-  elegirDisponibilidad(valor: Disponibilidad | null): void;
-}
 
 // El primer test compila los componentes de PrimeNG: con la máquina cargada supera los 5 s.
 describe('CatalogoPage (RF-CAT-03, RF-CAT-05, D-42)', { timeout: 30000 }, () => {
@@ -247,20 +242,6 @@ describe('CatalogoPage (RF-CAT-03, RF-CAT-05, D-42)', { timeout: 30000 }, () => 
     }
   });
 
-  it('RN-09: filtrar por disponibilidad pide solo esa disponibilidad al servidor', async () => {
-    const { fixture } = await abrir();
-    productos.mockResolvedValue(pagina([labial]));
-
-    (fixture.componentInstance as unknown as ControlesDelCatalogo).elegirDisponibilidad('AGOTADO');
-    await refrescar(fixture);
-
-    expect(productos).toHaveBeenLastCalledWith(
-      { marcaId: null, busqueda: '', disponibilidad: 'AGOTADO' },
-      1,
-    );
-    expect(fixture.nativeElement.textContent).toContain('Labial mate rojo');
-  });
-
   it('paginación: «Ver más productos» pide la página siguiente y deja de ofrecerse al terminar', async () => {
     const primera = Array.from({ length: 20 }, (_, i) => producto(`a${i}`, `Producto ${i}`, '1.00'));
     const segunda = [producto('b0', 'Producto 20', '2.00')];
@@ -295,33 +276,16 @@ describe('CatalogoPage (RF-CAT-03, RF-CAT-05, D-42)', { timeout: 30000 }, () => 
     expect(elemento.querySelectorAll('app-tarjeta-producto')).toHaveLength(3);
   });
 
-  it('los controles son de PrimeNG: búsqueda, chips de disponibilidad y barra inferior con Explorar activo', async () => {
+  it('los controles son de PrimeNG: búsqueda y barra inferior con Explorar y Catálogos; sin filtro de disponibilidad (D-65)', async () => {
     const { elemento } = await abrir();
 
     expect(elemento.querySelector('p-iconfield input.p-inputtext')).not.toBeNull();
-    const chips = Array.from(elemento.querySelectorAll('app-chips-filtro button.p-button')).map((b) =>
-      b.textContent?.trim(),
+    expect(elemento.querySelector('app-chips-filtro')).toBeNull();
+    expect(elemento.querySelectorAll('app-barra-pestanas .barra__pestana')).toHaveLength(6);
+    expect(elemento.querySelector('app-barra-pestanas a[href="/catalogos"]')?.textContent).toContain(
+      'Catálogos',
     );
-    expect(chips).toEqual(['Todo', 'Disponible', 'Agotado', 'Pendiente de reposición']);
-    expect(elemento.querySelector('app-chips-filtro button[aria-pressed="true"]')?.textContent).toContain('Todo');
-    expect(elemento.querySelectorAll('app-barra-pestanas .barra__pestana')).toHaveLength(5);
     expect(YANBAL.nombre).toBe('Yanbal');
-  });
-
-  it('el chip de disponibilidad pide al servidor solo esa disponibilidad', async () => {
-    const { fixture, elemento } = await abrir();
-    productos.mockResolvedValue(pagina([labial]));
-
-    const chip = Array.from(elemento.querySelectorAll<HTMLButtonElement>('app-chips-filtro button')).find(
-      (b) => b.textContent?.includes('Agotado'),
-    );
-    chip?.click();
-    await refrescar(fixture);
-
-    expect(productos).toHaveBeenLastCalledWith(
-      { marcaId: null, busqueda: '', disponibilidad: 'AGOTADO' },
-      1,
-    );
   });
 
   it('tocar una tarjeta abre el detalle en una hoja inferior con foto, precio y disponibilidad', async () => {

@@ -1,5 +1,5 @@
 import { LEONISA, producto, YANBAL } from '../pruebas/datos-de-prueba';
-import { aVistaEstado, aVistaMarca, aVistaProducto, OPCIONES_DISPONIBILIDAD } from './vista-producto';
+import { aVistaEstado, aVistaMarca, aVistaProducto } from './vista-producto';
 
 describe('vista-producto (RN-09, RF-CAT-05, RNF-11)', () => {
   it('convierte el producto con el precio exacto en texto y la imagen principal', () => {
@@ -30,14 +30,5 @@ describe('vista-producto (RN-09, RF-CAT-05, RNF-11)', () => {
   it('la marca conserva el texto del servidor y el acento con su texto (D-43)', () => {
     expect(aVistaMarca(YANBAL)).toMatchObject({ color: '#FC5823', texto: '#1E293B', acento: null, textoAcento: null });
     expect(aVistaMarca(LEONISA)).toMatchObject({ acento: '#F36E21', textoAcento: '#1E293B' });
-  });
-
-  it('los chips ofrecen «Todo» y los tres estados del servidor', () => {
-    expect(OPCIONES_DISPONIBILIDAD.map((o) => [o.valor, o.etiqueta])).toEqual([
-      [null, 'Todo'],
-      ['DISPONIBLE', 'Disponible'],
-      ['AGOTADO', 'Agotado'],
-      ['PENDIENTE_REPOSICION', 'Pendiente de reposición'],
-    ]);
   });
 });

@@ -1,6 +1,9 @@
 import { Mocked, vi } from 'vitest';
 
-import { Conectividad } from '../../compartido/aplicacion/puertos/conectividad.puerto';
+import {
+  Conectividad,
+  TipoConexion,
+} from '../../compartido/aplicacion/puertos/conectividad.puerto';
 import { AlmacenSesion } from '../aplicacion/puertos/almacen-sesion.puerto';
 import { ApiUsuarios } from '../aplicacion/puertos/api-usuarios.puerto';
 import { AvisoPrivacidad } from '../dominio/aviso-privacidad';
@@ -61,10 +64,17 @@ export class AlmacenSesionEnMemoria implements AlmacenSesion {
 export class ConectividadFalsa implements Conectividad {
   private oyentes: ((conectado: boolean) => void)[] = [];
 
+  /** Tipo de red que informa cuando hay conexión (por defecto, Wi-Fi). */
+  tipo: TipoConexion = 'wifi';
+
   constructor(public conectado = true) {}
 
   async estaConectado(): Promise<boolean> {
     return this.conectado;
+  }
+
+  async tipoConexion(): Promise<TipoConexion> {
+    return this.conectado ? this.tipo : 'ninguna';
   }
 
   async alCambiar(oyente: (conectado: boolean) => void): Promise<() => void> {

@@ -16,6 +16,7 @@ import { providePrimeNG } from 'primeng/config';
 
 import { LICENCIA_PRIMENG } from '../environments/licencia-primeng';
 import { routes } from './app.routes';
+import { proveerCatalogos } from './catalogos/catalogos.providers';
 import { proveerCompartido } from './compartido/compartido.providers';
 import { opcionesLicencia } from './compartido/presentacion/tema/licencia-primeng';
 import { CLASE_TEMA_OSCURO, ServicioTema } from './compartido/presentacion/tema/servicio-tema';
@@ -53,5 +54,6 @@ export const appConfig: ApplicationConfig = {
     proveerCompartido(),
     proveerUsuarios(),
     proveerProductos(),
+    proveerCatalogos(),
   ],
 };
