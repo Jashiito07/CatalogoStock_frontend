@@ -58,6 +58,8 @@
     "@capacitor-community/sqlite": "^8.1.1",
     "@capacitor/android": "^8.6.0",
     "@capacitor/core": "^8.6.0",
+    "@capacitor/file-viewer": "^2.0.5",
+    "@capacitor/filesystem": "^8.1.6",
     "@capacitor/network": "^8.0.1",
     "@capacitor/status-bar": "^8.0.4",
     "@ionic/angular": "^9.0.10",

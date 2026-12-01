@@ -35,13 +35,6 @@
           }
         </div>
       }
-
-      <app-chips-filtro
-        etiqueta="Filtrar por disponibilidad"
-        [opciones]="opcionesDisponibilidad"
-        [valor]="disponibilidad()"
-        (cambiar)="elegirDisponibilidadChip($event)"
-      />
     </section>
 
     @if (cabecera(); as marca) {

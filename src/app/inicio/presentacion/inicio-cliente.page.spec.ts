@@ -146,31 +146,33 @@ describe('InicioClientePage (rediseño etapa 3, RF-CAT-03, RF-CAT-05, D-10)', { 
     elemento.querySelectorAll<HTMLButtonElement>('app-circulo-marca button')[1]?.click();
     await refrescar(fixture);
     expect(navegar).toHaveBeenLastCalledWith(['/catalogo'], {
-      queryParams: { marca: AVON.id, disponibilidad: undefined },
+      queryParams: { marca: AVON.id },
     });
 
     elemento.querySelector<HTMLButtonElement>('.banda__boton')?.click();
     await refrescar(fixture);
     expect(navegar).toHaveBeenLastCalledWith(['/catalogo'], {
-      queryParams: { marca: YANBAL.id, disponibilidad: undefined },
+      queryParams: { marca: YANBAL.id },
     });
   });
 
-  it('RN-09: el chip de disponibilidad pide al servidor solo esa disponibilidad', async () => {
-    const { fixture, elemento } = await abrir();
-    productos.mockClear();
+  it('D-65: no ofrece filtro de disponibilidad y pide a cada marca sin ese filtro', async () => {
+    const { elemento } = await abrir();
 
-    const chip = Array.from(elemento.querySelectorAll<HTMLButtonElement>('app-chips-filtro button')).find(
-      (b) => b.textContent?.includes('Agotado'),
-    );
-    chip?.click();
-    await refrescar(fixture);
-
+    expect(elemento.querySelector('app-chips-filtro')).toBeNull();
     expect(productos).toHaveBeenCalledWith(
-      { marcaId: YANBAL.id, busqueda: '', disponibilidad: 'AGOTADO' },
+      { marcaId: YANBAL.id, busqueda: '', disponibilidad: null },
       1,
     );
-    expect(chip?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('P-033: el botón «Ver catálogo» lleva a los catálogos en PDF', async () => {
+    const { elemento } = await abrir();
+
+    const enlace = elemento.querySelector<HTMLAnchorElement>('#inicio-ver-catalogo');
+    expect(enlace?.textContent).toContain('Ver catálogo');
+    expect(enlace?.querySelector('.pi-file-pdf')).not.toBeNull();
+    expect(enlace?.getAttribute('href')).toBe('/catalogos');
   });
 
   it('el detalle se abre en una hoja inferior con foto, precio, disponibilidad y el carrito «Próximamente»', async () => {
@@ -198,7 +200,7 @@ describe('InicioClientePage (rediseño etapa 3, RF-CAT-03, RF-CAT-05, D-10)', { 
     const enlaces = Array.from(elemento.querySelectorAll('app-barra-pestanas a')).map((a) =>
       a.getAttribute('href'),
     );
-    expect(enlaces).toEqual(['/inicio', '/catalogo', '/cuenta']);
+    expect(enlaces).toEqual(['/inicio', '/catalogo', '/catalogos', '/cuenta']);
   });
 
   it('estado vacío: «Aún no hay productos» cuando no hay ninguno', async () => {

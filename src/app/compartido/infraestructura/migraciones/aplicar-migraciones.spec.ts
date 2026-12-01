@@ -38,15 +38,35 @@ class EjecutorFalso implements EjecutorSql {
 }
 
 describe('aplicarMigraciones', () => {
-  it('en una base nueva aplica 001-inicial, crea metadatos y registra la versión', async () => {
+  it('en una base nueva aplica todas las migraciones, crea metadatos y registra la versión', async () => {
     const ejecutor = new EjecutorFalso();
 
     const version = await aplicarMigraciones(ejecutor, MIGRACIONES_LOCALES);
 
-    expect(version).toBe(1);
-    expect(ejecutor.transacciones).toHaveLength(1);
+    expect(version).toBe(2);
+    expect(ejecutor.transacciones).toHaveLength(2);
     expect(ejecutor.existeMetadatos).toBe(true);
-    expect(ejecutor.versionGuardada).toBe('1');
+    expect(ejecutor.versionGuardada).toBe('2');
+  });
+
+  it('P-033: 002 crea la tabla catalogos_descargados con sus columnas (D-65)', () => {
+    const migracion = MIGRACIONES_LOCALES[1];
+    expect(migracion?.nombre).toBe('002-catalogos-descargados');
+    const sql = migracion?.sentencias.join(' ') ?? '';
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS catalogos_descargados');
+    for (const columna of [
+      'id',
+      'nombre',
+      'marca_nombre',
+      'marca_color',
+      'marca_texto_sobre_color',
+      'tamanio_bytes',
+      'creado_en',
+      'ruta_local',
+      'descargado_en',
+    ]) {
+      expect(sql).toContain(`\n        ${columna} `);
+    }
   });
 
   it('no vuelve a aplicar migraciones ya registradas (idempotente)', async () => {
@@ -55,7 +75,7 @@ describe('aplicarMigraciones', () => {
 
     await aplicarMigraciones(ejecutor, MIGRACIONES_LOCALES);
 
-    expect(ejecutor.transacciones).toHaveLength(1);
+    expect(ejecutor.transacciones).toHaveLength(MIGRACIONES_LOCALES.length);
   });
 
   it('aplica solo las migraciones pendientes, en orden', async () => {
@@ -63,15 +83,15 @@ describe('aplicarMigraciones', () => {
     await aplicarMigraciones(ejecutor, MIGRACIONES_LOCALES);
     const conNueva: MigracionLocal[] = [
       ...MIGRACIONES_LOCALES,
-      { version: 2, nombre: '002-prueba', sentencias: ['CREATE TABLE prueba (id TEXT)'] },
+      { version: 3, nombre: '003-prueba', sentencias: ['CREATE TABLE prueba (id TEXT)'] },
     ];
 
     const version = await aplicarMigraciones(ejecutor, conNueva);
 
-    expect(version).toBe(2);
-    expect(ejecutor.transacciones).toHaveLength(2);
-    expect(ejecutor.transacciones[1][0].sql).toBe('CREATE TABLE prueba (id TEXT)');
-    expect(ejecutor.versionGuardada).toBe('2');
+    expect(version).toBe(3);
+    expect(ejecutor.transacciones).toHaveLength(3);
+    expect(ejecutor.transacciones[2][0].sql).toBe('CREATE TABLE prueba (id TEXT)');
+    expect(ejecutor.versionGuardada).toBe('3');
   });
 
   it('rechaza migraciones con numeración no consecutiva', async () => {

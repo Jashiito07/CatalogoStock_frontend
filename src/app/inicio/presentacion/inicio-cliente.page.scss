@@ -21,6 +21,11 @@
   overflow-wrap: anywhere;
 }
 
+.inicio__catalogos {
+  align-self: flex-start;
+  margin-top: var(--cs-espacio-1);
+}
+
 /* RNF-11: el texto de los avisos usa el color de texto del tema (4.5:1 sobre su fondo). */
 .inicio p-message {
   --p-message-warn-color: var(--cs-texto);

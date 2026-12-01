@@ -113,7 +113,7 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
     const { elemento } = await abrir();
 
     const barra = elemento.querySelector('app-barra-pestanas');
-    expect(barra?.querySelectorAll('.barra__pestana')).toHaveLength(5);
+    expect(barra?.querySelectorAll('.barra__pestana')).toHaveLength(6);
     expect(barra?.querySelectorAll('button[disabled]')).toHaveLength(2);
     expect(barra?.textContent).toContain('Próximamente');
   });
