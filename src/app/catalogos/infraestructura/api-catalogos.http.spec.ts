@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { URL_API } from '../../compartido/compartido.providers';
-import { ErrorSinConexion } from '../../compartido/dominio/error-api';
+import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
 import { CAMPANIA_LEONISA, CAMPANIA_YANBAL } from '../pruebas/datos-de-prueba';
 import { ApiCatalogosHttp, resolverUrlArchivo } from './api-catalogos.http';
 
@@ -48,10 +48,27 @@ describe('ApiCatalogosHttp (docs/contrato-api/catalogos.md)', () => {
 });
 
 describe('resolverUrlArchivo', () => {
-  it('antepone el servidor de la API a la ruta del PDF y respeta las URL absolutas', () => {
+  it('antepone el servidor de la API a la ruta del PDF', () => {
     expect(resolverUrlArchivo(URL, '/api/v1/catalogos/abc/archivo')).toBe(
       'http://api.prueba:3100/api/v1/catalogos/abc/archivo',
     );
-    expect(resolverUrlArchivo(URL, 'https://cdn.ec/a.pdf')).toBe('https://cdn.ec/a.pdf');
+    expect(resolverUrlArchivo(URL, 'api/v1/catalogos/abc/archivo')).toBe(
+      'http://api.prueba:3100/api/v1/catalogos/abc/archivo',
+    );
+  });
+
+  it('acepta una URL absoluta del mismo servidor que la API', () => {
+    expect(resolverUrlArchivo(URL, 'http://api.prueba:3100/api/v1/catalogos/abc/archivo')).toBe(
+      'http://api.prueba:3100/api/v1/catalogos/abc/archivo',
+    );
+  });
+
+  it.each([
+    'https://cdn.ec/a.pdf',
+    '//otro.host/a.pdf',
+    'http://api.prueba:3200/api/v1/catalogos/abc/archivo',
+    'https://api.prueba:3100/api/v1/catalogos/abc/archivo',
+  ])('S-14: rechaza %s para que el token no salga hacia otro servidor', (ruta) => {
+    expect(() => resolverUrlArchivo(URL, ruta)).toThrow(ErrorApi);
   });
 });

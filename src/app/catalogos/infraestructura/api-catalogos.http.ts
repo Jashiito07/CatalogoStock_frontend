@@ -19,12 +19,22 @@ function respuestaInvalida(): ErrorApi {
 
 /**
  * Convierte la ruta del PDF (`/api/v1/catalogos/<id>/archivo`) en una URL completa con el
- * servidor de la API. Una URL que ya es absoluta se deja igual.
+ * servidor de la API.
+ *
+ * S-14 (auditoría E3): la descarga lleva el token de la sesión, así que solo se acepta una
+ * URL del **mismo origen** que la API. Una URL de otro servidor (también `//otro.host/…`) se
+ * rechaza como respuesta inesperada: el token nunca sale hacia otro host.
  */
 export function resolverUrlArchivo(urlApi: string, ruta: string): string {
-  if (/^https?:\/\//iu.test(ruta)) return ruta;
   const origen = new URL(urlApi).origin;
-  return `${origen}${ruta.startsWith('/') ? '' : '/'}${ruta}`;
+  let url: URL;
+  try {
+    url = new URL(ruta, `${origen}/`);
+  } catch {
+    throw respuestaInvalida();
+  }
+  if (url.origin !== origen) throw respuestaInvalida();
+  return url.toString();
 }
 
 /** Adaptador HTTP de `GET /catalogos` (docs/contrato-api/catalogos.md). */

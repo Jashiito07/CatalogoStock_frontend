@@ -142,6 +142,15 @@ describe('ArchivosCatalogoCapacitor (DEC-24, D-65)', () => {
     expect(plugin.deleteFile).not.toHaveBeenCalled();
   });
 
+  it('S-14: con una URL de otro servidor no descarga nada ni envía el token', async () => {
+    const archivos = await crear(true);
+
+    await expect(
+      archivos.descargar(ID_YANBAL, 'https://otro.host/catalogo.pdf', () => undefined),
+    ).rejects.toMatchObject({ codigo: 'ERROR_INTERNO' });
+    expect(plugin.downloadFile).not.toHaveBeenCalled();
+  });
+
   it('abre el PDF con el visor del teléfono usando la uri de Filesystem.getUri', async () => {
     const archivos = await crear(true);
 
