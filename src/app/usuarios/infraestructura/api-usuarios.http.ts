@@ -10,6 +10,7 @@ import {
   AvisoPrivacidad,
   Credenciales,
   SolicitudCambioClave,
+  SolicitudMisDatos,
   SolicitudRecuperacion,
   SolicitudRegistro,
 } from '../aplicacion/puertos/api-usuarios.puerto';
@@ -81,6 +82,14 @@ export class ApiUsuariosHttp implements ApiUsuarios {
 
   async obtenerUsuarioActual(): Promise<Usuario> {
     const usuario = await this.solicitar(this.http.get<unknown>(this.url(RUTAS_USUARIOS.yo)));
+    if (!esUsuario(usuario)) throw respuestaInvalida();
+    return usuario;
+  }
+
+  async actualizarMisDatos(solicitud: SolicitudMisDatos): Promise<Usuario> {
+    const usuario = await this.solicitar(
+      this.http.patch<unknown>(this.url(RUTAS_USUARIOS.yo), solicitud),
+    );
     if (!esUsuario(usuario)) throw respuestaInvalida();
     return usuario;
   }

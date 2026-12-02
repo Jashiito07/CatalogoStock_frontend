@@ -22,6 +22,17 @@
       </section>
     }
 
+    @if (diasParaVerificar(); as dias) {
+      <!-- D-73: la cuenta se elimina si el correo no se verifica a tiempo. -->
+      <p-message severity="warn" icon="pi pi-clock" role="status">
+        {{ textoPlazo() }} Si no verificas tu correo, tu cuenta se eliminará automáticamente.
+      </p-message>
+    } @else if (diasParaVerificar() === 0) {
+      <p-message severity="warn" icon="pi pi-clock" role="status">
+        Hoy vence el plazo para verificar tu correo. Si no lo verificas, tu cuenta se eliminará.
+      </p-message>
+    }
+
     @if (sinVerificar()) {
       <!-- RF-USU-05 / D-50: aviso mientras el correo no esté verificado. -->
       <app-verificar-correo [correo]="usuario()?.correo ?? ''" [enLinea]="enLinea()" />
@@ -55,7 +66,23 @@
 
     @if (usuario(); as datos) {
       <section class="cuenta__seccion" aria-labelledby="titulo-datos">
-        <h2 id="titulo-datos" class="cs-kicker">Datos</h2>
+        <div class="cuenta__titulo-seccion">
+          <h2 id="titulo-datos" class="cs-kicker">Datos</h2>
+          <!-- D-71: el Cliente edita su nombre y su celular. -->
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            size="small"
+            [text]="true"
+            [rounded]="true"
+            [disabled]="!enLinea()"
+            (click)="abrirEdicion()"
+          >
+            <i class="pi pi-pencil" aria-hidden="true"></i>
+            Editar
+          </button>
+        </div>
         <dl class="cs-tarjeta cuenta__datos">
           <div class="cuenta__dato">
             <i class="pi pi-user" aria-hidden="true"></i>
@@ -118,3 +145,72 @@
 </ion-footer>
 
 <p-confirmdialog />
+
+<!-- D-71: editar nombre y celular. El correo es el usuario de ingreso y no se cambia. -->
+<p-dialog
+  header="Editar mis datos"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="!guardando()"
+  [closable]="!guardando()"
+  [style]="{ width: 'min(28rem, 92vw)' }"
+  [visible]="edicionVisible()"
+  (visibleChange)="edicionVisible.set($event)"
+>
+  <form class="cs-formulario" [formGroup]="formularioDatos" (ngSubmit)="guardarDatos()" novalidate>
+    <p class="cs-ayuda">Los campos con <span class="cs-obligatorio" aria-hidden="true">*</span> son obligatorios.</p>
+    <div class="cs-campo">
+      <label for="datos-nombre">Nombre <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+      <input
+        pInputText
+        id="datos-nombre"
+        autocomplete="name"
+        formControlName="nombre"
+        [fluid]="true"
+        [invalid]="!!errorDato('nombre')"
+      />
+      @if (errorDato('nombre'); as mensaje) {
+        <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+      }
+    </div>
+    <div class="cs-campo">
+      <label for="datos-telefono">Celular <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+      <input
+        pInputText
+        id="datos-telefono"
+        type="tel"
+        inputmode="tel"
+        autocomplete="tel-national"
+        placeholder="0991234567"
+        formControlName="telefono"
+        [fluid]="true"
+        [invalid]="!!errorDato('telefono')"
+      />
+      @if (errorDato('telefono'); as mensaje) {
+        <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+      }
+    </div>
+    <p class="cs-ayuda">Tu correo es tu usuario para ingresar y no se puede cambiar.</p>
+    @if (errorEdicion(); as mensaje) {
+      <p-message severity="error" role="alert">{{ mensaje }}</p-message>
+    }
+    <div class="cs-acciones">
+      <button pButton type="submit" [rounded]="true" [fluid]="true" [loading]="guardando()" [disabled]="guardando()">
+        <i class="pi pi-check" aria-hidden="true"></i>
+        Guardar cambios
+      </button>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="true"
+        [rounded]="true"
+        [fluid]="true"
+        [disabled]="guardando()"
+        (click)="edicionVisible.set(false)"
+      >
+        Cancelar
+      </button>
+    </div>
+  </form>
+</p-dialog>

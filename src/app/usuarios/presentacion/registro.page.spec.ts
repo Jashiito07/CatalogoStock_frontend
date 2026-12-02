@@ -45,6 +45,12 @@ describe('RegistroPage (RF-USU-01, RNF-16, PA-12)', () => {
     escribir('#registro-telefono', '0991234567');
     escribir('#registro-clave', 'Catalogo2026');
     escribir('#registro-confirmacion', 'Catalogo2026');
+    // D-72: el calendario de PrimeNG se rellena por su control del formulario.
+    (
+      fixture.componentInstance as unknown as {
+        formulario: { controls: { fechaNacimiento: { setValue(valor: Date): void } } };
+      }
+    ).formulario.controls.fechaNacimiento.setValue(new Date(1990, 4, 10));
     elemento.querySelector<HTMLInputElement>('#registro-privacidad')?.click();
     fixture.detectChanges();
   }
@@ -75,9 +81,12 @@ describe('RegistroPage (RF-USU-01, RNF-16, PA-12)', () => {
   it('muestra los campos del registro con la confirmación de clave y la casilla del aviso', async () => {
     await abrir();
 
-    for (const id of ['nombre', 'correo', 'telefono', 'clave', 'confirmacion', 'privacidad']) {
+    for (const id of ['nombre', 'correo', 'telefono', 'nacimiento', 'clave', 'confirmacion', 'privacidad']) {
       expect(elemento.querySelector(`#registro-${id}`)).not.toBeNull();
     }
+    // D-72 / RNF-12: los obligatorios llevan «*» y se explica qué significa.
+    expect(elemento.textContent).toContain('Los campos con * son obligatorios.');
+    expect(elemento.querySelectorAll('label .cs-obligatorio').length).toBe(7);
     expect(elemento.textContent).toContain('He leído y acepto el aviso de privacidad');
     expect(elemento.textContent).toContain('Leer el aviso de privacidad');
   });
@@ -93,6 +102,7 @@ describe('RegistroPage (RF-USU-01, RNF-16, PA-12)', () => {
     expect(texto).toContain('Ingrese un celular de Ecuador válido, por ejemplo 0991234567.');
     expect(texto).toContain('La clave debe tener entre 8 y 72 caracteres, con letras y números.');
     expect(texto).toContain('Debe aceptar el aviso de privacidad para crear su cuenta.');
+    expect(texto).toContain('Ingresa tu fecha de nacimiento.');
     expect(registrar).not.toHaveBeenCalled();
   });
 
@@ -136,6 +146,7 @@ describe('RegistroPage (RF-USU-01, RNF-16, PA-12)', () => {
         telefono: '0991234567',
         clave: 'Catalogo2026',
         confirmacionClave: 'Catalogo2026',
+        fechaNacimiento: '1990-05-10',
         aceptaPrivacidad: true,
       },
       '2026-11-1',

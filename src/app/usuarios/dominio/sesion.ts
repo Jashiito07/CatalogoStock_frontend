@@ -20,6 +20,10 @@ export interface Usuario {
    * Puede faltar en una sesión guardada antes de esta versión: cuenta como sin verificar.
    */
   readonly correoVerificadoEn?: string | null;
+  /** D-72: `AAAA-MM-DD`; falta o es `null` en cuentas anteriores. */
+  readonly fechaNacimiento?: string | null;
+  /** D-73: hasta cuándo puede verificar el correo; `null` si ya lo hizo. */
+  readonly verificarCorreoAntesDe?: string | null;
 }
 
 export interface Sesion {
@@ -53,7 +57,9 @@ export function esUsuario(valor: unknown): valor is Usuario {
     esTextoONulo(u['privacidadAceptadaEn']) &&
     esTextoONulo(u['versionPrivacidad']) &&
     typeof u['creadoEn'] === 'string' &&
-    (u['correoVerificadoEn'] === undefined || esTextoONulo(u['correoVerificadoEn']))
+    (u['correoVerificadoEn'] === undefined || esTextoONulo(u['correoVerificadoEn'])) &&
+    (u['fechaNacimiento'] === undefined || esTextoONulo(u['fechaNacimiento'])) &&
+    (u['verificarCorreoAntesDe'] === undefined || esTextoONulo(u['verificarCorreoAntesDe']))
   );
 }
 
@@ -90,4 +96,17 @@ export function primerNombre(usuario: Pick<Usuario, 'nombre'>): string {
 /** El correo se verifica con un código enviado a esa dirección (RF-USU-05). */
 export function correoVerificado(usuario: Pick<Usuario, 'correoVerificadoEn'>): boolean {
   return typeof usuario.correoVerificadoEn === 'string' && usuario.correoVerificadoEn.length > 0;
+}
+
+const MILISEGUNDOS_POR_DIA = 24 * 60 * 60 * 1000;
+
+/**
+ * D-73: días completos que le quedan al Cliente para verificar su correo (0 si vence hoy),
+ * o `null` si ya lo verificó o la API no envió el límite.
+ */
+export function diasParaVerificar(usuario: Usuario, ahora: Date): number | null {
+  if (usuario.correoVerificadoEn) return null;
+  const limite = usuario.verificarCorreoAntesDe ? Date.parse(usuario.verificarCorreoAntesDe) : NaN;
+  if (Number.isNaN(limite)) return null;
+  return Math.max(0, Math.ceil((limite - ahora.getTime()) / MILISEGUNDOS_POR_DIA));
 }

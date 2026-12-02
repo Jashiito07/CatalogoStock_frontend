@@ -7,13 +7,15 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { IonContent, IonFooter } from '@ionic/angular';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { Avatar } from 'primeng/avatar';
 import { ButtonDirective } from 'primeng/button';
 import { ConfirmDialog } from 'primeng/confirmdialog';
+import { Dialog } from 'primeng/dialog';
+import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 
@@ -22,10 +24,20 @@ import { PreferenciaTema } from '../../compartido/dominio/tema';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
 import { EtiquetaEstadoComponent } from '../../compartido/presentacion/etiqueta-estado/etiqueta-estado.component';
 import { ServicioTema } from '../../compartido/presentacion/tema/servicio-tema';
+import { ActualizarMisDatos } from '../aplicacion/casos-uso/actualizar-mis-datos.caso-uso';
 import { ActualizarUsuarioActual } from '../aplicacion/casos-uso/actualizar-usuario-actual.caso-uso';
 import { CerrarSesion } from '../aplicacion/casos-uso/cerrar-sesion.caso-uso';
 import { GestorSesion } from '../aplicacion/gestor-sesion';
-import { correoVerificado, Usuario } from '../dominio/sesion';
+import { CODIGOS_ERROR, ErrorApi } from '../../compartido/dominio/error-api';
+import { ErrorDatosFormulario } from '../dominio/errores';
+import { mensajeDeError } from '../dominio/mensajes-error';
+import { correoVerificado, diasParaVerificar, Usuario } from '../dominio/sesion';
+import {
+  esNombreValido,
+  esTelefonoValido,
+  MENSAJES_VALIDACION,
+} from '../dominio/validaciones-usuario';
+import { marcarErrorServidor, mensajeDeControl, reglaDominio } from './validadores-formulario';
 import { VerificarCorreoComponent } from './verificar-correo.component';
 
 interface OpcionTema {
@@ -54,6 +66,9 @@ function inicialesDe(nombre: string): string {
     IonFooter,
     RouterLink,
     FormsModule,
+    ReactiveFormsModule,
+    Dialog,
+    InputText,
     Avatar,
     ButtonDirective,
     ConfirmDialog,
@@ -71,6 +86,7 @@ function inicialesDe(nombre: string): string {
 export class CuentaPage implements OnInit {
   private readonly gestor = inject(GestorSesion);
   private readonly actualizarUsuario = inject(ActualizarUsuarioActual);
+  private readonly actualizarMisDatos = inject(ActualizarMisDatos);
   private readonly cerrarSesion = inject(CerrarSesion);
   private readonly conectividad = inject(CONECTIVIDAD);
   private readonly confirmacion = inject(ConfirmationService);
@@ -96,6 +112,26 @@ export class CuentaPage implements OnInit {
     const usuario = this.usuario();
     return usuario !== null && !correoVerificado(usuario);
   });
+  /** D-73: días que le quedan para verificar el correo, o `null` si no aplica. */
+  protected readonly diasParaVerificar = computed(() => {
+    const usuario = this.usuario();
+    return usuario === null ? null : diasParaVerificar(usuario, new Date());
+  });
+  protected readonly textoPlazo = computed(() => {
+    const dias = this.diasParaVerificar();
+    return dias === 1 ? 'Te queda 1 día para verificar tu correo.' : `Te quedan ${dias} días para verificar tu correo.`;
+  });
+
+  /** D-71: edición de nombre y celular. */
+  protected readonly formularioDatos = inject(FormBuilder).nonNullable.group({
+    nombre: ['', [reglaDominio(esNombreValido, MENSAJES_VALIDACION.nombre)]],
+    telefono: ['', [reglaDominio(esTelefonoValido, MENSAJES_VALIDACION.telefono)]],
+  });
+  protected readonly edicionVisible = signal(false);
+  protected readonly guardando = signal(false);
+  protected readonly intentoGuardar = signal(false);
+  protected readonly errorEdicion = signal<string | null>(null);
+
   protected readonly iniciales = computed(() => {
     const usuario = this.usuario();
     return usuario ? inicialesDe(usuario.nombre) : '?';
@@ -130,6 +166,60 @@ export class CuentaPage implements OnInit {
       // Error temporal o sesión terminada (ya gestionada por el interceptor): se
       // conservan los datos guardados.
     }
+  }
+
+  protected abrirEdicion(): void {
+    const usuario = this.usuario();
+    if (usuario === null) return;
+    this.formularioDatos.reset({ nombre: usuario.nombre, telefono: usuario.telefono });
+    this.intentoGuardar.set(false);
+    this.errorEdicion.set(null);
+    this.edicionVisible.set(true);
+  }
+
+  protected errorDato(campo: 'nombre' | 'telefono'): string | null {
+    const control = this.formularioDatos.controls[campo];
+    return control.touched || this.intentoGuardar() ? mensajeDeControl(control) : null;
+  }
+
+  protected async guardarDatos(): Promise<void> {
+    if (this.guardando()) return;
+    this.intentoGuardar.set(true);
+    this.errorEdicion.set(null);
+    this.formularioDatos.markAllAsTouched();
+    if (this.formularioDatos.invalid) return;
+
+    this.guardando.set(true);
+    try {
+      await this.actualizarMisDatos.ejecutar(this.formularioDatos.getRawValue());
+      this.edicionVisible.set(false);
+      // RNF-12: retroalimentación al guardar.
+      this.mensajes.add({
+        severity: 'success',
+        summary: 'Datos actualizados',
+        detail: 'Tu nombre y tu celular quedaron guardados.',
+        life: 3000,
+      });
+    } catch (error) {
+      this.mostrarErrorEdicion(error);
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
+  private mostrarErrorEdicion(error: unknown): void {
+    if (error instanceof ErrorDatosFormulario) {
+      for (const [campo, mensaje] of Object.entries(error.errores)) {
+        marcarErrorServidor(this.formularioDatos, campo, mensaje);
+      }
+      return;
+    }
+    if (error instanceof ErrorApi && error.codigo === CODIGOS_ERROR.datosInvalidos) {
+      for (const { campo, errores } of error.erroresDeCampo) {
+        if (errores[0]) marcarErrorServidor(this.formularioDatos, campo, errores[0]);
+      }
+    }
+    this.errorEdicion.set(mensajeDeError(error));
   }
 
   protected elegirTema(preferencia: PreferenciaTema | null): void {

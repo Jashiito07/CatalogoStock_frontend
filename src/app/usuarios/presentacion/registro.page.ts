@@ -8,13 +8,19 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+} from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
+import { DatePicker } from 'primeng/datepicker';
 import { Dialog } from 'primeng/dialog';
 import { InputGroup } from 'primeng/inputgroup';
 import { InputPassword } from 'primeng/inputpassword';
@@ -34,11 +40,14 @@ import { mensajeDeError, MENSAJES_ERROR } from '../dominio/mensajes-error';
 import { primerNombre } from '../dominio/sesion';
 import { interpretarTextoAviso } from '../dominio/texto-aviso';
 import {
+  aFechaIso,
+  EDAD_MINIMA,
   esClaveValida,
   esCorreoValido,
   esNombreValido,
   esTelefonoValido,
   MENSAJES_VALIDACION,
+  problemaFechaNacimiento,
 } from '../dominio/validaciones-usuario';
 import { MOTIVO_CUENTA_CREADA, PARAMETRO_CORREO } from './ingreso.page';
 import {
@@ -55,6 +64,7 @@ type CampoRegistro =
   | 'telefono'
   | 'clave'
   | 'confirmacionClave'
+  | 'fechaNacimiento'
   | 'aceptaPrivacidad';
 
 type EstadoAviso =
@@ -63,8 +73,9 @@ type EstadoAviso =
   | { readonly tipo: 'error'; readonly mensaje: string };
 
 /**
- * Registro del Cliente (RF-USU-01, RNF-16, D-11, D-14, D-22): nombre, correo, teléfono,
- * clave, confirmación y aceptación del aviso de privacidad, que se lee en un `p-dialog`.
+ * Registro del Cliente (RF-USU-01, RNF-16, D-11, D-14, D-22, D-72): nombre, correo, teléfono,
+ * fecha de nacimiento (mayor de 18 años), clave, confirmación y aceptación del aviso de
+ * privacidad, que se lee en un `p-dialog`. Los campos obligatorios llevan `*`.
  * Valida igual que la API y, al terminar, ingresa con las mismas credenciales.
  */
 @Component({
@@ -80,6 +91,7 @@ type EstadoAviso =
     InputPassword,
     InputGroup,
     Checkbox,
+    DatePicker,
     Dialog,
     Message,
     ProgressSpinner,
@@ -102,8 +114,28 @@ export class RegistroPage implements OnInit {
     telefono: ['', [reglaDominio(esTelefonoValido, MENSAJES_VALIDACION.telefono)]],
     clave: ['', [reglaDominio(esClaveValida, MENSAJES_VALIDACION.clave)]],
     confirmacionClave: ['', [igualA('clave', MENSAJES_VALIDACION.confirmacionClave)]],
+    // D-72: mayor de 18 años, con la fecha de Ecuador (igual que la API).
+    fechaNacimiento: [
+      null as Date | null,
+      [
+        (control: AbstractControl): ValidationErrors | null => {
+          const valor: unknown = control.value;
+          const problema = problemaFechaNacimiento(
+            valor instanceof Date ? aFechaIso(valor) : '',
+            new Date(),
+          );
+          return problema === null ? null : { regla: problema };
+        },
+      ],
+    ],
     aceptaPrivacidad: [false, [casillaMarcada(MENSAJES_VALIDACION.aceptaPrivacidad)]],
   });
+
+  /** D-72: el calendario no deja elegir una fecha de alguien menor de 18 años. */
+  protected readonly fechaMaxima = (() => {
+    const hoy = new Date();
+    return new Date(hoy.getFullYear() - EDAD_MINIMA, hoy.getMonth(), hoy.getDate());
+  })();
 
   protected readonly estadoAviso = signal<EstadoAviso>({ tipo: 'cargando' });
   protected readonly dialogoAvisoVisible = signal(false);
@@ -177,8 +209,12 @@ export class RegistroPage implements OnInit {
 
     this.enviando.set(true);
     try {
+      const datos = this.formulario.getRawValue();
       const resultado = await this.registrarCliente.ejecutar(
-        this.formulario.getRawValue(),
+        {
+          ...datos,
+          fechaNacimiento: datos.fechaNacimiento ? aFechaIso(datos.fechaNacimiento) : '',
+        },
         estado.resultado.aviso.version,
       );
       if (resultado.tipo === 'sesion-iniciada') {

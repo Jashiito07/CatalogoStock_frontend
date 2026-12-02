@@ -1,4 +1,5 @@
 import {
+  aFechaIso,
   bytesUtf8,
   esClaveValida,
   esCodigoRecuperacionValido,
@@ -8,7 +9,9 @@ import {
   MENSAJES_VALIDACION,
   normalizarCorreo,
   normalizarTelefono,
+  problemaFechaNacimiento,
   validarCambioClave,
+  validarMisDatos,
   validarRecuperacion,
   validarRegistro,
 } from './validaciones-usuario';
@@ -92,6 +95,7 @@ describe('Validaciones de usuario (contrato de usuarios, RNF-03)', () => {
       telefono: '0991234567',
       clave: 'Catalogo2026',
       confirmacionClave: 'Catalogo2026',
+      fechaNacimiento: '1990-05-10',
       aceptaPrivacidad: true,
     };
 
@@ -118,6 +122,7 @@ describe('Validaciones de usuario (contrato de usuarios, RNF-03)', () => {
         telefono: '123',
         clave: 'corta',
         confirmacionClave: 'corta',
+        fechaNacimiento: '',
         aceptaPrivacidad: true,
       });
       expect(errores).toEqual({
@@ -125,7 +130,49 @@ describe('Validaciones de usuario (contrato de usuarios, RNF-03)', () => {
         correo: 'Ingrese un correo válido.',
         telefono: 'Ingrese un celular de Ecuador válido, por ejemplo 0991234567.',
         clave: 'La clave debe tener entre 8 y 72 caracteres, con letras y números.',
+        fechaNacimiento: 'Ingresa tu fecha de nacimiento.',
       });
+    });
+  });
+});
+
+describe('D-72: fecha de nacimiento (mayor de 18 años, fecha de Ecuador)', () => {
+  /** 2 de diciembre de 2026, 10:00 en Ecuador. */
+  const AHORA = new Date('2026-12-02T15:00:00.000Z');
+
+  it('acepta a quien cumple 18 hoy y rechaza a quien los cumple mañana', () => {
+    expect(problemaFechaNacimiento('2008-12-02', AHORA)).toBeNull();
+    expect(problemaFechaNacimiento('2008-12-03', AHORA)).toBe(MENSAJES_VALIDACION.menorDeEdad);
+  });
+
+  it('a las 23:00 del 1 de diciembre en Ecuador todavía no es 2 de diciembre', () => {
+    expect(problemaFechaNacimiento('2008-12-02', new Date('2026-12-02T04:00:00.000Z'))).toBe(
+      MENSAJES_VALIDACION.menorDeEdad,
+    );
+  });
+
+  it.each(['', '10/05/1990', '2001-02-30'])('sin fecha o con formato inválido (%j)', (texto) => {
+    expect(problemaFechaNacimiento(texto, AHORA)).toBe(MENSAJES_VALIDACION.fechaNacimiento);
+  });
+
+  it.each(['2027-01-01', '1900-01-01'])('fecha futura o de más de 120 años (%s)', (texto) => {
+    expect(problemaFechaNacimiento(texto, AHORA)).toBe(MENSAJES_VALIDACION.fechaNacimientoInvalida);
+  });
+
+  it('aFechaIso usa el día del calendario local', () => {
+    expect(aFechaIso(new Date(1990, 4, 10))).toBe('1990-05-10');
+  });
+});
+
+describe('D-71: editar mis datos', () => {
+  it('acepta nombre y celular válidos', () => {
+    expect(validarMisDatos({ nombre: 'Ana Pérez', telefono: '098 765 4321' })).toEqual({});
+  });
+
+  it('lista los dos errores con los mensajes del contrato', () => {
+    expect(validarMisDatos({ nombre: 'A', telefono: '052123456' })).toEqual({
+      nombre: MENSAJES_VALIDACION.nombre,
+      telefono: MENSAJES_VALIDACION.telefono,
     });
   });
 });

@@ -7,6 +7,8 @@ export interface SolicitudRegistro {
   readonly correo: string;
   readonly telefono: string;
   readonly clave: string;
+  /** D-72: `AAAA-MM-DD`. */
+  readonly fechaNacimiento: string;
   readonly aceptaPrivacidad: true;
   readonly versionPrivacidad: string;
 }
@@ -33,6 +35,12 @@ export interface SolicitudCambioClave {
   readonly tokenRenovacionActual?: string;
 }
 
+/** Cuerpo de `PATCH /usuarios/yo` (perfil-cliente.md, D-71). */
+export interface SolicitudMisDatos {
+  readonly nombre: string;
+  readonly telefono: string;
+}
+
 export type { AvisoPrivacidad };
 
 /**
@@ -46,6 +54,8 @@ export interface ApiUsuarios {
   renovar(tokenRenovacion: string): Promise<Sesion>;
   salir(tokenRenovacion: string): Promise<void>;
   obtenerUsuarioActual(): Promise<Usuario>;
+  /** `PATCH /usuarios/yo` (D-71): el Cliente edita su nombre y su celular. */
+  actualizarMisDatos(solicitud: SolicitudMisDatos): Promise<Usuario>;
   obtenerAvisoPrivacidad(): Promise<AvisoPrivacidad>;
   /** Público; responde 204 (RF-USU-05). */
   recuperarClave(solicitud: SolicitudRecuperacion): Promise<void>;

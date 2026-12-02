@@ -8,12 +8,13 @@
       <app-logo variante="icono" />
       <h1 class="cs-titulo">Crear cuenta</h1>
       <p class="cs-ayuda">Completa tus datos para comprar por catálogo.</p>
+      <p class="cs-ayuda">Los campos con <span class="cs-obligatorio" aria-hidden="true">*</span> son obligatorios.</p>
     </header>
 
     <p-card>
       <form class="cs-formulario" [formGroup]="formulario" (ngSubmit)="registrar()" novalidate>
         <div class="cs-campo">
-          <label for="registro-nombre">Nombre</label>
+          <label for="registro-nombre">Nombre <span class="cs-obligatorio" aria-hidden="true">*</span></label>
           <input
             pInputText
             id="registro-nombre"
@@ -31,7 +32,7 @@
         </div>
 
         <div class="cs-campo">
-          <label for="registro-correo">Correo</label>
+          <label for="registro-correo">Correo <span class="cs-obligatorio" aria-hidden="true">*</span></label>
           <input
             pInputText
             id="registro-correo"
@@ -51,7 +52,7 @@
         </div>
 
         <div class="cs-campo">
-          <label for="registro-telefono">Celular</label>
+          <label for="registro-telefono">Celular <span class="cs-obligatorio" aria-hidden="true">*</span></label>
           <input
             pInputText
             id="registro-telefono"
@@ -72,8 +73,32 @@
           }
         </div>
 
+        <!-- D-72: fecha de nacimiento; solo mayores de 18 años. -->
         <div class="cs-campo">
-          <label for="registro-clave">Clave</label>
+          <label for="registro-nacimiento">Fecha de nacimiento <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+          <p-datepicker
+            inputId="registro-nacimiento"
+            formControlName="fechaNacimiento"
+            dateFormat="dd/mm/yy"
+            placeholder="dd/mm/aaaa"
+            [maxDate]="fechaMaxima"
+            [defaultDate]="fechaMaxima"
+            [showIcon]="true"
+            [touchUI]="true"
+            [fluid]="true"
+            [invalid]="!!errorDe('fechaNacimiento')"
+            ariaLabelledBy="registro-nacimiento-ayuda"
+          />
+          <p id="registro-nacimiento-ayuda" class="cs-ayuda">
+            Debes ser mayor de 18 años. Toca el año del calendario para cambiarlo rápido.
+          </p>
+          @if (errorDe('fechaNacimiento'); as mensaje) {
+            <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+          }
+        </div>
+
+        <div class="cs-campo">
+          <label for="registro-clave">Clave <span class="cs-obligatorio" aria-hidden="true">*</span></label>
           <p-inputgroup>
             <input
               pInputPassword
@@ -106,7 +131,7 @@
         </div>
 
         <div class="cs-campo">
-          <label for="registro-confirmacion">Confirma tu clave</label>
+          <label for="registro-confirmacion">Confirma tu clave <span class="cs-obligatorio" aria-hidden="true">*</span></label>
           <input
             pInputPassword
             id="registro-confirmacion"
@@ -133,7 +158,7 @@
               [binary]="true"
               [invalid]="!!errorDe('aceptaPrivacidad')"
             />
-            <label for="registro-privacidad">He leído y acepto el aviso de privacidad</label>
+            <label for="registro-privacidad">He leído y acepto el aviso de privacidad <span class="cs-obligatorio" aria-hidden="true">*</span></label>
           </div>
           @let aviso = estadoAviso();
           @if (aviso.tipo === 'cargando') {

@@ -1,6 +1,7 @@
 import { inject, InjectionToken, Provider } from '@angular/core';
 
 import { BASE_DATOS_LOCAL, CONECTIVIDAD } from '../compartido/compartido.providers';
+import { ActualizarMisDatos } from './aplicacion/casos-uso/actualizar-mis-datos.caso-uso';
 import { ActualizarUsuarioActual } from './aplicacion/casos-uso/actualizar-usuario-actual.caso-uso';
 import { CambiarClave } from './aplicacion/casos-uso/cambiar-clave.caso-uso';
 import { CerrarSesion } from './aplicacion/casos-uso/cerrar-sesion.caso-uso';
@@ -69,6 +70,11 @@ export function proveerUsuarios(): Provider[] {
       provide: ActualizarUsuarioActual,
       useFactory: () =>
         new ActualizarUsuarioActual(inject(API_USUARIOS), inject(GestorSesion), inject(CONECTIVIDAD)),
+    },
+    {
+      provide: ActualizarMisDatos,
+      useFactory: () =>
+        new ActualizarMisDatos(inject(API_USUARIOS), inject(GestorSesion), inject(CONECTIVIDAD)),
     },
     {
       provide: RecuperarClave,

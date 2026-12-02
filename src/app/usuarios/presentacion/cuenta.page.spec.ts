@@ -4,9 +4,11 @@ import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { CLASE_TEMA_OSCURO, ServicioTema } from '../../compartido/presentacion/tema/servicio-tema';
+import { ActualizarMisDatos } from '../aplicacion/casos-uso/actualizar-mis-datos.caso-uso';
 import { ActualizarUsuarioActual } from '../aplicacion/casos-uso/actualizar-usuario-actual.caso-uso';
 import { CerrarSesion } from '../aplicacion/casos-uso/cerrar-sesion.caso-uso';
 import { GestorSesion } from '../aplicacion/gestor-sesion';
+import { Sesion } from '../dominio/sesion';
 import { ConfirmarVerificacionCorreo } from '../aplicacion/casos-uso/confirmar-verificacion-correo.caso-uso';
 import { SolicitarVerificacionCorreo } from '../aplicacion/casos-uso/solicitar-verificacion-correo.caso-uso';
 import { SESION_CORREO_VERIFICADO, SESION_DE_PRUEBA } from '../pruebas/datos-de-prueba';
@@ -19,9 +21,10 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
   let conectividad: ConectividadFalsa;
   let actualizar: ReturnType<typeof vi.fn>;
   let cerrar: ReturnType<typeof vi.fn>;
+  let guardarDatos: ReturnType<typeof vi.fn>;
 
-  async function abrir() {
-    const gestor = new GestorSesion(crearApiFalsa(), new AlmacenSesionEnMemoria(SESION_DE_PRUEBA));
+  async function abrir(sesion: Sesion = SESION_DE_PRUEBA) {
+    const gestor = new GestorSesion(crearApiFalsa(), new AlmacenSesionEnMemoria(sesion));
     await gestor.restaurar();
     TestBed.overrideProvider(GestorSesion, { useValue: gestor });
     const fixture = TestBed.createComponent(CuentaPage);
@@ -35,6 +38,7 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
     conectividad = new ConectividadFalsa(true);
     actualizar = vi.fn(async () => SESION_DE_PRUEBA.usuario);
     cerrar = vi.fn(async () => undefined);
+    guardarDatos = vi.fn(async () => SESION_DE_PRUEBA.usuario);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'bienvenida', children: [] }]),
@@ -42,11 +46,53 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
         { provide: GestorSesion, useValue: null },
         { provide: CONECTIVIDAD, useValue: conectividad },
         { provide: ActualizarUsuarioActual, useValue: { ejecutar: actualizar } },
+        { provide: ActualizarMisDatos, useValue: { ejecutar: guardarDatos } },
         { provide: CerrarSesion, useValue: { ejecutar: cerrar } },
         { provide: SolicitarVerificacionCorreo, useValue: { ejecutar: vi.fn() } },
         { provide: ConfirmarVerificacionCorreo, useValue: { ejecutar: vi.fn() } },
       ],
     });
+  });
+
+  it('D-73: muestra cuántos días le quedan para verificar el correo antes de que la cuenta se elimine', async () => {
+    const limite = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000 - 60_000).toISOString();
+    actualizar.mockResolvedValue({ ...SESION_DE_PRUEBA.usuario, verificarCorreoAntesDe: limite });
+    const { elemento } = await abrir({
+      ...SESION_DE_PRUEBA,
+      usuario: { ...SESION_DE_PRUEBA.usuario, verificarCorreoAntesDe: limite },
+    });
+
+    expect(elemento.textContent).toContain('Te quedan 10 días para verificar tu correo.');
+    expect(elemento.textContent).toContain('tu cuenta se eliminará automáticamente');
+  });
+
+  it('D-71: «Editar» abre el diálogo con nombre y celular, guarda y avisa con un toast', async () => {
+    const { fixture, elemento } = await abrir();
+    const editar = Array.from(elemento.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Editar'),
+    );
+    editar?.click();
+    fixture.detectChanges();
+    await esperar();
+
+    const nombre = document.body.querySelector<HTMLInputElement>('#datos-nombre');
+    expect(nombre?.value).toBe(SESION_DE_PRUEBA.usuario.nombre);
+    expect(document.body.textContent).toContain('Tu correo es tu usuario para ingresar');
+    const avisos = vi.spyOn(TestBed.inject(MessageService), 'add');
+    nombre!.value = 'Ana Pérez';
+    nombre!.dispatchEvent(new Event('input'));
+    document.body.querySelector<HTMLFormElement>('p-dialog form, .p-dialog form')?.dispatchEvent(
+      new Event('submit'),
+    );
+    await esperar();
+
+    expect(guardarDatos).toHaveBeenCalledWith({
+      nombre: 'Ana Pérez',
+      telefono: SESION_DE_PRUEBA.usuario.telefono,
+    });
+    expect(avisos).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'success', summary: 'Datos actualizados' }),
+    );
   });
 
   it('RF-USU-05: mientras correoVerificadoEn sea null muestra «Verifica tu correo» con «Enviar código»', async () => {
