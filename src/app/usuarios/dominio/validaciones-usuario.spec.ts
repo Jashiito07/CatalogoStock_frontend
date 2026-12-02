@@ -1,5 +1,6 @@
 import {
   aFechaIso,
+  desdeFechaEscrita,
   bytesUtf8,
   esClaveValida,
   esCodigoRecuperacionValido,
@@ -157,6 +158,15 @@ describe('D-72: fecha de nacimiento (mayor de 18 años, fecha de Ecuador)', () =
 
   it.each(['2027-01-01', '1900-01-01'])('fecha futura o de más de 120 años (%s)', (texto) => {
     expect(problemaFechaNacimiento(texto, AHORA)).toBe(MENSAJES_VALIDACION.fechaNacimientoInvalida);
+  });
+
+  it('desdeFechaEscrita convierte dd/mm/aaaa a AAAA-MM-DD y deja igual lo incompleto', () => {
+    expect(desdeFechaEscrita('10/05/1990')).toBe('1990-05-10');
+    expect(desdeFechaEscrita(' 01/12/2000 ')).toBe('2000-12-01');
+    expect(desdeFechaEscrita('10/05/aaaa')).toBe('10/05/aaaa');
+    expect(problemaFechaNacimiento(desdeFechaEscrita('10/05/aaaa'), AHORA)).toBe(
+      MENSAJES_VALIDACION.fechaNacimiento,
+    );
   });
 
   it('aFechaIso usa el día del calendario local', () => {

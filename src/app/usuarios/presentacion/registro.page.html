@@ -76,21 +76,29 @@
         <!-- D-72: fecha de nacimiento; solo mayores de 18 años. -->
         <div class="cs-campo">
           <label for="registro-nacimiento">Fecha de nacimiento <span class="cs-obligatorio" aria-hidden="true">*</span></label>
-          <p-datepicker
+          <!--
+            Se escribe con el teclado numérico (dd/mm/aaaa) en lugar de un calendario
+            flotante: en Android el calendario de PrimeNG quedaba encimado y transparente
+            dentro de Ionic y no dejaba elegir la fecha.
+          -->
+          <p-inputmask
             inputId="registro-nacimiento"
             formControlName="fechaNacimiento"
-            dateFormat="dd/mm/yy"
+            mask="99/99/9999"
+            slotChar="dd/mm/aaaa"
             placeholder="dd/mm/aaaa"
-            [maxDate]="fechaMaxima"
-            [defaultDate]="fechaMaxima"
-            [showIcon]="true"
-            [touchUI]="true"
+            type="tel"
+            autocomplete="bday"
+            [autoClear]="false"
             [fluid]="true"
             [invalid]="!!errorDe('fechaNacimiento')"
-            ariaLabelledBy="registro-nacimiento-ayuda"
+            ariaLabel="Fecha de nacimiento"
+            styleClass="registro__nacimiento"
+            (onBlur)="refrescarVista()"
+            (onComplete)="refrescarVista()"
           />
           <p id="registro-nacimiento-ayuda" class="cs-ayuda">
-            Debes ser mayor de 18 años. Toca el año del calendario para cambiarlo rápido.
+            Escribe día, mes y año, por ejemplo 10/05/1990. Debes ser mayor de 18 años.
           </p>
           @if (errorDe('fechaNacimiento'); as mensaje) {
             <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>

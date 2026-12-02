@@ -45,12 +45,12 @@ describe('RegistroPage (RF-USU-01, RNF-16, PA-12)', () => {
     escribir('#registro-telefono', '0991234567');
     escribir('#registro-clave', 'Catalogo2026');
     escribir('#registro-confirmacion', 'Catalogo2026');
-    // D-72: el calendario de PrimeNG se rellena por su control del formulario.
+    // D-72: la fecha se escribe en el campo con máscara dd/mm/aaaa.
     (
       fixture.componentInstance as unknown as {
-        formulario: { controls: { fechaNacimiento: { setValue(valor: Date): void } } };
+        formulario: { controls: { fechaNacimiento: { setValue(valor: string): void } } };
       }
-    ).formulario.controls.fechaNacimiento.setValue(new Date(1990, 4, 10));
+    ).formulario.controls.fechaNacimiento.setValue('10/05/1990');
     elemento.querySelector<HTMLInputElement>('#registro-privacidad')?.click();
     fixture.detectChanges();
   }

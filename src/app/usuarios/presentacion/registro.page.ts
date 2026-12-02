@@ -20,7 +20,7 @@ import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
-import { DatePicker } from 'primeng/datepicker';
+import { InputMask } from 'primeng/inputmask';
 import { Dialog } from 'primeng/dialog';
 import { InputGroup } from 'primeng/inputgroup';
 import { InputPassword } from 'primeng/inputpassword';
@@ -40,8 +40,7 @@ import { mensajeDeError, MENSAJES_ERROR } from '../dominio/mensajes-error';
 import { primerNombre } from '../dominio/sesion';
 import { interpretarTextoAviso } from '../dominio/texto-aviso';
 import {
-  aFechaIso,
-  EDAD_MINIMA,
+  desdeFechaEscrita,
   esClaveValida,
   esCorreoValido,
   esNombreValido,
@@ -91,7 +90,7 @@ type EstadoAviso =
     InputPassword,
     InputGroup,
     Checkbox,
-    DatePicker,
+    InputMask,
     Dialog,
     Message,
     ProgressSpinner,
@@ -116,12 +115,12 @@ export class RegistroPage implements OnInit {
     confirmacionClave: ['', [igualA('clave', MENSAJES_VALIDACION.confirmacionClave)]],
     // D-72: mayor de 18 años, con la fecha de Ecuador (igual que la API).
     fechaNacimiento: [
-      null as Date | null,
+      '',
       [
         (control: AbstractControl): ValidationErrors | null => {
           const valor: unknown = control.value;
           const problema = problemaFechaNacimiento(
-            valor instanceof Date ? aFechaIso(valor) : '',
+            desdeFechaEscrita(typeof valor === 'string' ? valor : ''),
             new Date(),
           );
           return problema === null ? null : { regla: problema };
@@ -130,12 +129,6 @@ export class RegistroPage implements OnInit {
     ],
     aceptaPrivacidad: [false, [casillaMarcada(MENSAJES_VALIDACION.aceptaPrivacidad)]],
   });
-
-  /** D-72: el calendario no deja elegir una fecha de alguien menor de 18 años. */
-  protected readonly fechaMaxima = (() => {
-    const hoy = new Date();
-    return new Date(hoy.getFullYear() - EDAD_MINIMA, hoy.getMonth(), hoy.getDate());
-  })();
 
   protected readonly estadoAviso = signal<EstadoAviso>({ tipo: 'cargando' });
   protected readonly dialogoAvisoVisible = signal(false);
@@ -167,6 +160,14 @@ export class RegistroPage implements OnInit {
 
   ngOnInit(): void {
     void this.cargarAviso();
+  }
+
+  /**
+   * `p-inputmask` marca el campo como tocado por su cuenta; con OnPush la vista no se
+   * entera. Se refresca al salir del campo o al completar la fecha.
+   */
+  protected refrescarVista(): void {
+    this.cdr.markForCheck();
   }
 
   protected errorDe(campo: CampoRegistro): string | null {
@@ -213,7 +214,7 @@ export class RegistroPage implements OnInit {
       const resultado = await this.registrarCliente.ejecutar(
         {
           ...datos,
-          fechaNacimiento: datos.fechaNacimiento ? aFechaIso(datos.fechaNacimiento) : '',
+          fechaNacimiento: desdeFechaEscrita(datos.fechaNacimiento),
         },
         estado.resultado.aviso.version,
       );
