@@ -1,5 +1,12 @@
 import { SESION_DE_PRUEBA } from '../pruebas/datos-de-prueba';
-import { accesoVencido, correoVerificado, esSesion, esUsuario, primerNombre } from './sesion';
+import {
+  accesoVencido,
+  correoVerificado,
+  diasParaVerificar,
+  esSesion,
+  esUsuario,
+  primerNombre,
+} from './sesion';
 
 describe('Sesión (contrato de usuarios, D-09, D-10)', () => {
   it('reconoce una sesión con la forma del contrato', () => {
@@ -48,5 +55,25 @@ describe('correoVerificado (RF-USU-05)', () => {
     );
     expect(esUsuario(sinCampo)).toBe(true);
     expect(esUsuario({ ...base, correoVerificadoEn: 5 })).toBe(false);
+  });
+});
+describe('D-73: diasParaVerificar', () => {
+  const base = { ...SESION_DE_PRUEBA.usuario, correoVerificadoEn: null };
+  const AHORA = new Date('2026-12-02T12:00:00.000Z');
+
+  it('cuenta los días que faltan, redondeando hacia arriba', () => {
+    expect(diasParaVerificar({ ...base, verificarCorreoAntesDe: '2027-01-01T12:00:00.000Z' }, AHORA)).toBe(30);
+    expect(diasParaVerificar({ ...base, verificarCorreoAntesDe: '2026-12-03T00:00:00.000Z' }, AHORA)).toBe(1);
+  });
+
+  it('0 si ya venció; null si está verificado o la API no envió el límite', () => {
+    expect(diasParaVerificar({ ...base, verificarCorreoAntesDe: '2026-12-01T00:00:00.000Z' }, AHORA)).toBe(0);
+    expect(
+      diasParaVerificar(
+        { ...base, correoVerificadoEn: '2026-11-15T09:00:00-05:00', verificarCorreoAntesDe: null },
+        AHORA,
+      ),
+    ).toBeNull();
+    expect(diasParaVerificar(base, AHORA)).toBeNull();
   });
 });

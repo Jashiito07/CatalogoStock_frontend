@@ -16,7 +16,68 @@ export const MENSAJES_VALIDACION = {
   codigoRecuperacion: 'El código tiene 6 dígitos.',
   claveActual: 'Ingrese su clave actual.',
   claveNuevaIgual: 'La clave nueva debe ser distinta de la actual.',
+  fechaNacimiento: 'Ingresa tu fecha de nacimiento.',
+  fechaNacimientoInvalida: 'Ingresa una fecha de nacimiento válida.',
+  menorDeEdad: 'Debes ser mayor de 18 años para crear una cuenta.',
 } as const;
+
+/** D-72: edad mínima y máxima aceptadas en el registro. */
+export const EDAD_MINIMA = 18;
+export const EDAD_MAXIMA = 120;
+
+/** Ecuador continental: UTC−5 todo el año. */
+const DESFASE_ECUADOR_MS = -5 * 60 * 60 * 1000;
+const FORMATO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+interface FechaCivil {
+  readonly anio: number;
+  readonly mes: number;
+  readonly dia: number;
+}
+
+function fechaEnEcuador(instante: Date): FechaCivil {
+  const local = new Date(instante.getTime() + DESFASE_ECUADOR_MS);
+  return { anio: local.getUTCFullYear(), mes: local.getUTCMonth() + 1, dia: local.getUTCDate() };
+}
+
+function leerFecha(texto: string): FechaCivil | null {
+  const partes = FORMATO_FECHA.exec(texto.trim());
+  if (partes === null) return null;
+  const fecha = { anio: Number(partes[1]), mes: Number(partes[2]), dia: Number(partes[3]) };
+  const comprobacion = new Date(Date.UTC(fecha.anio, fecha.mes - 1, fecha.dia));
+  return comprobacion.getUTCFullYear() === fecha.anio &&
+    comprobacion.getUTCMonth() === fecha.mes - 1 &&
+    comprobacion.getUTCDate() === fecha.dia
+    ? fecha
+    : null;
+}
+
+function edadCumplida(nacimiento: FechaCivil, hoy: FechaCivil): number {
+  const cumplio = hoy.mes > nacimiento.mes || (hoy.mes === nacimiento.mes && hoy.dia >= nacimiento.dia);
+  return hoy.anio - nacimiento.anio - (cumplio ? 0 : 1);
+}
+
+/**
+ * D-72: mensaje de error de la fecha de nacimiento (`AAAA-MM-DD`) o `null` si es de un
+ * mayor de 18 años. Usa la fecha de Ecuador, igual que la API.
+ */
+export function problemaFechaNacimiento(texto: string, ahora: Date): string | null {
+  const fecha = leerFecha(texto);
+  if (fecha === null) return MENSAJES_VALIDACION.fechaNacimiento;
+  const hoy = fechaEnEcuador(ahora);
+  const futura = fecha.anio * 10000 + fecha.mes * 100 + fecha.dia > hoy.anio * 10000 + hoy.mes * 100 + hoy.dia;
+  const edad = edadCumplida(fecha, hoy);
+  if (futura || edad > EDAD_MAXIMA) return MENSAJES_VALIDACION.fechaNacimientoInvalida;
+  if (edad < EDAD_MINIMA) return MENSAJES_VALIDACION.menorDeEdad;
+  return null;
+}
+
+/** Fecha local de un `Date` del calendario como `AAAA-MM-DD` (sin cambiar de día por la zona horaria). */
+export function aFechaIso(fecha: Date): string {
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dia = String(fecha.getDate()).padStart(2, '0');
+  return `${fecha.getFullYear()}-${mes}-${dia}`;
+}
 
 export const LONGITUD_MINIMA_NOMBRE = 2;
 export const LONGITUD_MAXIMA_NOMBRE = 100;
@@ -106,6 +167,8 @@ export interface DatosFormularioRegistro {
   readonly telefono: string;
   readonly clave: string;
   readonly confirmacionClave: string;
+  /** D-72: `AAAA-MM-DD`. */
+  readonly fechaNacimiento: string;
   readonly aceptaPrivacidad: boolean;
 }
 
@@ -114,6 +177,7 @@ export type CampoRegistro = keyof DatosFormularioRegistro;
 /** Errores por campo del formulario de registro; vacío si todo es válido. */
 export function validarRegistro(
   datos: DatosFormularioRegistro,
+  ahora: Date = new Date(),
 ): Partial<Record<CampoRegistro, string>> {
   const errores: Partial<Record<CampoRegistro, string>> = {};
   if (!esNombreValido(datos.nombre)) errores.nombre = MENSAJES_VALIDACION.nombre;
@@ -123,9 +187,29 @@ export function validarRegistro(
   if (datos.confirmacionClave !== datos.clave) {
     errores.confirmacionClave = MENSAJES_VALIDACION.confirmacionClave;
   }
+  const fecha = problemaFechaNacimiento(datos.fechaNacimiento, ahora);
+  if (fecha !== null) errores.fechaNacimiento = fecha;
   if (datos.aceptaPrivacidad !== true) {
     errores.aceptaPrivacidad = MENSAJES_VALIDACION.aceptaPrivacidad;
   }
+  return errores;
+}
+
+/** D-71: datos que el Cliente puede editar desde «Cuenta». */
+export interface DatosFormularioMisDatos {
+  readonly nombre: string;
+  readonly telefono: string;
+}
+
+export type CampoMisDatos = keyof DatosFormularioMisDatos;
+
+/** Errores por campo de «Editar mis datos»; vacío si todo es válido. */
+export function validarMisDatos(
+  datos: DatosFormularioMisDatos,
+): Partial<Record<CampoMisDatos, string>> {
+  const errores: Partial<Record<CampoMisDatos, string>> = {};
+  if (!esNombreValido(datos.nombre)) errores.nombre = MENSAJES_VALIDACION.nombre;
+  if (!esTelefonoValido(datos.telefono)) errores.telefono = MENSAJES_VALIDACION.telefono;
   return errores;
 }
 

@@ -85,6 +85,13 @@ a.p-button {
   font-weight: 600;
 }
 
+/* D-72 / RNF-12: marca de campo obligatorio. El Primario cumple el contraste (RNF-11). */
+.cs-obligatorio {
+  margin-inline-start: 0.125rem;
+  color: var(--cs-primario);
+  font-weight: 700;
+}
+
 .cs-ayuda {
   margin: 0;
   font-size: var(--cs-texto-sm);

@@ -43,6 +43,7 @@ export class RegistrarCliente {
       // validarRegistro ya garantizó que el teléfono es válido (D-14).
       telefono: normalizarTelefono(datos.telefono) ?? datos.telefono,
       clave: datos.clave,
+      fechaNacimiento: datos.fechaNacimiento.trim(),
       aceptaPrivacidad: true,
       versionPrivacidad,
     });

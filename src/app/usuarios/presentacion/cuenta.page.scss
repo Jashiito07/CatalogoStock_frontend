@@ -95,3 +95,10 @@
     overflow-wrap: anywhere;
   }
 }
+
+.cuenta__titulo-seccion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-espacio-2, 0.5rem);
+}

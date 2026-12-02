@@ -30,6 +30,7 @@ describe('ApiUsuariosHttp (docs/contrato-api/usuarios.md)', () => {
       correo: 'maria.zambrano@correo.com',
       telefono: '+593991234567',
       clave: 'Catalogo2026',
+      fechaNacimiento: '1990-05-10',
       aceptaPrivacidad: true as const,
       versionPrivacidad: '2026-11-1',
     };
@@ -84,6 +85,7 @@ describe('ApiUsuariosHttp (docs/contrato-api/usuarios.md)', () => {
       correo: 'x',
       telefono: 'x',
       clave: 'x',
+      fechaNacimiento: 'x',
       aceptaPrivacidad: true,
       versionPrivacidad: 'x',
     });
