@@ -1,3 +1,4 @@
+import { EnlacesPoliticasComponent } from '../../compartido/presentacion/enlaces-politicas/enlaces-politicas.component';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular';
@@ -35,6 +36,7 @@ interface CirculoCollage {
     ButtonDirective,
     Avatar,
     Message,
+    EnlacesPoliticasComponent,
   ],
   providers: [proveerInicio()],
   templateUrl: './bienvenida.page.html',

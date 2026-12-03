@@ -54,6 +54,11 @@ export interface ApiUsuarios {
   renovar(tokenRenovacion: string): Promise<Sesion>;
   salir(tokenRenovacion: string): Promise<void>;
   obtenerUsuarioActual(): Promise<Usuario>;
+  /**
+   * `POST /usuarios/yo/eliminacion` con `{ clave }` (RF-USU-06): elimina (anonimiza) la cuenta
+   * del Cliente. Responde 204; la clave incorrecta llega como 422 `CLAVE_ACTUAL_INCORRECTA`.
+   */
+  eliminarMiCuenta(clave: string): Promise<void>;
   /** `PATCH /usuarios/yo` (D-71): el Cliente edita su nombre y su celular. */
   actualizarMisDatos(solicitud: SolicitudMisDatos): Promise<Usuario>;
   obtenerAvisoPrivacidad(): Promise<AvisoPrivacidad>;

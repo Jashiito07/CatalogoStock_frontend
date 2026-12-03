@@ -28,6 +28,7 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { ProgressSpinner } from 'primeng/progressspinner';
 
+import { URLS_POLITICAS } from '../../compartido/compartido.providers';
 import { CODIGOS_ERROR, ErrorApi } from '../../compartido/dominio/error-api';
 import { LogoComponent } from '../../compartido/presentacion/logo/logo.component';
 import {
@@ -129,6 +130,9 @@ export class RegistroPage implements OnInit {
     ],
     aceptaPrivacidad: [false, [casillaMarcada(MENSAJES_VALIDACION.aceptaPrivacidad)]],
   });
+
+  /** RF-USU-07: enlace a los términos de uso. */
+  protected readonly urlsPoliticas = inject(URLS_POLITICAS);
 
   protected readonly estadoAviso = signal<EstadoAviso>({ tipo: 'cargando' });
   protected readonly dialogoAvisoVisible = signal(false);

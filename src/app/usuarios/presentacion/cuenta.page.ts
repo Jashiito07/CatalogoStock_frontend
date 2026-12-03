@@ -15,6 +15,7 @@ import { Avatar } from 'primeng/avatar';
 import { ButtonDirective } from 'primeng/button';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { Dialog } from 'primeng/dialog';
+import { InputPassword } from 'primeng/inputpassword';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
@@ -25,6 +26,8 @@ import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pest
 import { EtiquetaEstadoComponent } from '../../compartido/presentacion/etiqueta-estado/etiqueta-estado.component';
 import { ServicioTema } from '../../compartido/presentacion/tema/servicio-tema';
 import { ActualizarMisDatos } from '../aplicacion/casos-uso/actualizar-mis-datos.caso-uso';
+import { EliminarMiCuenta } from '../aplicacion/casos-uso/eliminar-mi-cuenta.caso-uso';
+import { EnlacesPoliticasComponent } from '../../compartido/presentacion/enlaces-politicas/enlaces-politicas.component';
 import { ActualizarUsuarioActual } from '../aplicacion/casos-uso/actualizar-usuario-actual.caso-uso';
 import { CerrarSesion } from '../aplicacion/casos-uso/cerrar-sesion.caso-uso';
 import { GestorSesion } from '../aplicacion/gestor-sesion';
@@ -57,7 +60,8 @@ function inicialesDe(nombre: string): string {
  * Cuenta del Cliente (RF-USU-05, N2): perfil, aviso «Verifica tu correo», selector de tema,
  * datos, «Cambiar mi clave» y cerrar sesión. Funciona sin conexión con la sesión guardada
  * (D-10) y, al recuperar la conexión, refresca los datos y renueva la sesión si hace falta.
- * La app no ofrece eliminar la cuenta: esa función no está definida en el DERCA.
+ * Ofrece «Eliminar mi cuenta» con confirmación por clave (RF-USU-06) y los enlaces a la
+ * política de privacidad y los términos (RF-USU-07), requisitos de Google Play.
  */
 @Component({
   selector: 'app-cuenta',
@@ -69,6 +73,8 @@ function inicialesDe(nombre: string): string {
     ReactiveFormsModule,
     Dialog,
     InputText,
+    InputPassword,
+    EnlacesPoliticasComponent,
     Avatar,
     ButtonDirective,
     ConfirmDialog,
@@ -87,6 +93,7 @@ export class CuentaPage implements OnInit {
   private readonly gestor = inject(GestorSesion);
   private readonly actualizarUsuario = inject(ActualizarUsuarioActual);
   private readonly actualizarMisDatos = inject(ActualizarMisDatos);
+  private readonly eliminarMiCuenta = inject(EliminarMiCuenta);
   private readonly cerrarSesion = inject(CerrarSesion);
   private readonly conectividad = inject(CONECTIVIDAD);
   private readonly confirmacion = inject(ConfirmationService);
@@ -131,6 +138,13 @@ export class CuentaPage implements OnInit {
   protected readonly guardando = signal(false);
   protected readonly intentoGuardar = signal(false);
   protected readonly errorEdicion = signal<string | null>(null);
+
+  /** RF-USU-06: diálogo para eliminar la cuenta con la clave. */
+  protected readonly eliminacionVisible = signal(false);
+  protected readonly eliminando = signal(false);
+  protected readonly claveEliminacion = signal('');
+  protected readonly errorClaveEliminacion = signal<string | null>(null);
+  protected readonly errorEliminacion = signal<string | null>(null);
 
   protected readonly iniciales = computed(() => {
     const usuario = this.usuario();
@@ -220,6 +234,41 @@ export class CuentaPage implements OnInit {
       }
     }
     this.errorEdicion.set(mensajeDeError(error));
+  }
+
+  protected abrirEliminacion(): void {
+    this.claveEliminacion.set('');
+    this.errorClaveEliminacion.set(null);
+    this.errorEliminacion.set(null);
+    this.eliminacionVisible.set(true);
+  }
+
+  protected async confirmarEliminacion(): Promise<void> {
+    if (this.eliminando()) return;
+    this.errorClaveEliminacion.set(null);
+    this.errorEliminacion.set(null);
+    this.eliminando.set(true);
+    try {
+      await this.eliminarMiCuenta.ejecutar(this.claveEliminacion());
+      this.eliminacionVisible.set(false);
+      this.mensajes.add({
+        severity: 'success',
+        summary: 'Cuenta eliminada',
+        detail: 'Tus datos personales se anonimizaron. Gracias por usar CatálogoStock.',
+        life: 4000,
+      });
+      await this.router.navigateByUrl('/bienvenida', { replaceUrl: true });
+    } catch (error) {
+      if (error instanceof ErrorDatosFormulario) {
+        this.errorClaveEliminacion.set(error.errores['clave'] ?? null);
+      } else if (error instanceof ErrorApi && error.codigo === CODIGOS_ERROR.claveActualIncorrecta) {
+        this.errorClaveEliminacion.set('La clave no es correcta.');
+      } else {
+        this.errorEliminacion.set(mensajeDeError(error, 'clave'));
+      }
+    } finally {
+      this.eliminando.set(false);
+    }
   }
 
   protected elegirTema(preferencia: PreferenciaTema | null): void {

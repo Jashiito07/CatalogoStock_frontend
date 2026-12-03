@@ -5,6 +5,8 @@ import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { CLASE_TEMA_OSCURO, ServicioTema } from '../../compartido/presentacion/tema/servicio-tema';
 import { ActualizarMisDatos } from '../aplicacion/casos-uso/actualizar-mis-datos.caso-uso';
+import { EliminarMiCuenta } from '../aplicacion/casos-uso/eliminar-mi-cuenta.caso-uso';
+import { ErrorApi } from '../../compartido/dominio/error-api';
 import { ActualizarUsuarioActual } from '../aplicacion/casos-uso/actualizar-usuario-actual.caso-uso';
 import { CerrarSesion } from '../aplicacion/casos-uso/cerrar-sesion.caso-uso';
 import { GestorSesion } from '../aplicacion/gestor-sesion';
@@ -22,6 +24,7 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
   let actualizar: ReturnType<typeof vi.fn>;
   let cerrar: ReturnType<typeof vi.fn>;
   let guardarDatos: ReturnType<typeof vi.fn>;
+  let eliminar: ReturnType<typeof vi.fn>;
 
   async function abrir(sesion: Sesion = SESION_DE_PRUEBA) {
     const gestor = new GestorSesion(crearApiFalsa(), new AlmacenSesionEnMemoria(sesion));
@@ -39,6 +42,7 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
     actualizar = vi.fn(async () => SESION_DE_PRUEBA.usuario);
     cerrar = vi.fn(async () => undefined);
     guardarDatos = vi.fn(async () => SESION_DE_PRUEBA.usuario);
+    eliminar = vi.fn(async () => undefined);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'bienvenida', children: [] }]),
@@ -47,6 +51,7 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
         { provide: CONECTIVIDAD, useValue: conectividad },
         { provide: ActualizarUsuarioActual, useValue: { ejecutar: actualizar } },
         { provide: ActualizarMisDatos, useValue: { ejecutar: guardarDatos } },
+        { provide: EliminarMiCuenta, useValue: { ejecutar: eliminar } },
         { provide: CerrarSesion, useValue: { ejecutar: cerrar } },
         { provide: SolicitarVerificacionCorreo, useValue: { ejecutar: vi.fn() } },
         { provide: ConfirmarVerificacionCorreo, useValue: { ejecutar: vi.fn() } },
@@ -164,10 +169,55 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
     expect(barra?.textContent).toContain('Próximamente');
   });
 
-  it('no ofrece eliminar la cuenta (función no definida en el DERCA)', async () => {
+  it('RF-USU-07: enlaza la política de privacidad, los términos y la eliminación web', async () => {
     const { elemento } = await abrir();
 
-    expect(elemento.textContent?.toLowerCase()).not.toContain('eliminar cuenta');
+    const destinos = Array.from(elemento.querySelectorAll('app-enlaces-politicas a')).map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(destinos).toEqual([
+      'http://localhost:3000/politicas/privacidad',
+      'http://localhost:3000/politicas/terminos',
+      'http://localhost:3000/politicas/eliminar-cuenta',
+    ]);
+  });
+
+  async function confirmarEliminacion(fixture: { detectChanges(): void }, clave: string): Promise<void> {
+    const boton = document.body.querySelector<HTMLButtonElement>('[data-prueba="eliminar-cuenta"]');
+    boton?.click();
+    fixture.detectChanges();
+    await esperar();
+    const entrada = document.body.querySelector<HTMLInputElement>('#eliminar-clave');
+    entrada!.value = clave;
+    entrada!.dispatchEvent(new Event('input'));
+    document.body.querySelector<HTMLButtonElement>('[data-prueba="confirmar-eliminar"]')?.click();
+    await esperar();
+    await esperar();
+    fixture.detectChanges();
+  }
+
+  it('RF-USU-06: «Eliminar mi cuenta» pide la clave, elimina y vuelve a la bienvenida con un aviso', async () => {
+    const { fixture } = await abrir();
+    const avisos = vi.spyOn(TestBed.inject(MessageService), 'add');
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    await confirmarEliminacion(fixture, 'Catalogo2026');
+
+    expect(document.body.textContent).toContain('Esta acción no se puede deshacer.');
+    expect(eliminar).toHaveBeenCalledWith('Catalogo2026');
+    expect(avisos).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Cuenta eliminada' }));
+    expect(navegar).toHaveBeenCalledWith('/bienvenida', { replaceUrl: true });
+  });
+
+  it('RF-USU-06: con la clave incorrecta lo dice bajo el campo y no sale de Cuenta', async () => {
+    eliminar.mockRejectedValue(new ErrorApi(422, 'CLAVE_ACTUAL_INCORRECTA', 'x'));
+    const { fixture } = await abrir();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    await confirmarEliminacion(fixture, 'Mala2026');
+
+    expect(document.body.textContent).toContain('La clave no es correcta.');
+    expect(navegar).not.toHaveBeenCalledWith('/bienvenida', { replaceUrl: true });
   });
 
   it('N2: ofrece el selector Tema (Automático / Claro / Oscuro) y aplica la opción elegida', async () => {

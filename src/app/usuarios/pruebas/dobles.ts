@@ -28,6 +28,7 @@ export function crearApiFalsa(): Mocked<ApiUsuarios> {
     obtenerUsuarioActual: vi.fn<ApiUsuarios['obtenerUsuarioActual']>(
       async () => SESION_DE_PRUEBA.usuario,
     ),
+    eliminarMiCuenta: vi.fn<ApiUsuarios['eliminarMiCuenta']>(async () => undefined),
     actualizarMisDatos: vi.fn<ApiUsuarios['actualizarMisDatos']>(
       async () => SESION_DE_PRUEBA.usuario,
     ),

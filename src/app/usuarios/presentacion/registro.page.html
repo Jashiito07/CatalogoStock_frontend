@@ -166,7 +166,7 @@
               [binary]="true"
               [invalid]="!!errorDe('aceptaPrivacidad')"
             />
-            <label for="registro-privacidad">He leído y acepto el aviso de privacidad <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+            <label for="registro-privacidad">He leído y acepto el aviso de privacidad y los términos de uso <span class="cs-obligatorio" aria-hidden="true">*</span></label>
           </div>
           @let aviso = estadoAviso();
           @if (aviso.tipo === 'cargando') {
@@ -190,6 +190,19 @@
               Leer el aviso de privacidad
             </button>
           }
+          <!-- RF-USU-07: los términos se aceptan en el mismo gesto (contrato cuenta-y-politicas §2). -->
+          <a
+            pButton
+            [link]="true"
+            class="registro__enlace"
+            [href]="urlsPoliticas.terminos"
+            target="_blank"
+            rel="noopener"
+            data-prueba="registro-terminos"
+          >
+            <i class="pi pi-external-link" aria-hidden="true"></i>
+            Leer los términos de uso
+          </a>
           @if (errorDe('aceptaPrivacidad'); as mensaje) {
             <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
           }

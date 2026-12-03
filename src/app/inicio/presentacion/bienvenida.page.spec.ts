@@ -46,6 +46,9 @@ describe('BienvenidaPage (PLAN 1.6, PA-12)', () => {
     expect(enlaces).toEqual([
       { texto: 'Crear cuenta', destino: '/registro' },
       { texto: 'Iniciar sesión', destino: '/ingreso' },
+      // RF-USU-07: políticas visibles antes de crear la cuenta.
+      { texto: 'Política de privacidad', destino: 'http://localhost:3000/politicas/privacidad' },
+      { texto: 'Términos de uso', destino: 'http://localhost:3000/politicas/terminos' },
     ]);
     // La insignia «Nuevo» no significaba nada real y se quitó.
     expect(elemento.querySelector('p-badge')).toBeNull();

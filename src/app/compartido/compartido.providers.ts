@@ -1,6 +1,7 @@
 import { DOCUMENT, inject, InjectionToken, Provider } from '@angular/core';
 
 import { environment } from '../../environments/environment';
+import { UrlsPoliticas, urlsPoliticasDe } from './dominio/politicas';
 import { BaseDatosLocal } from './aplicacion/puertos/base-datos-local.puerto';
 import { Conectividad } from './aplicacion/puertos/conectividad.puerto';
 import { BaseDatosSqlite } from './infraestructura/base-datos';
@@ -20,6 +21,12 @@ export const CONECTIVIDAD = new InjectionToken<Conectividad>('CONECTIVIDAD');
 export const URL_API = new InjectionToken<string>('URL_API', {
   providedIn: 'root',
   factory: () => resolverUrlApi(environment, inject(DOCUMENT).defaultView?.location ?? null),
+});
+
+/** RF-USU-07: direcciones públicas de la política de privacidad, los términos y eliminar cuenta. */
+export const URLS_POLITICAS = new InjectionToken<UrlsPoliticas>('URLS_POLITICAS', {
+  providedIn: 'root',
+  factory: () => urlsPoliticasDe(inject(URL_API)),
 });
 
 /** URL del panel web del Vendedor (D-37), sin barra final. */
