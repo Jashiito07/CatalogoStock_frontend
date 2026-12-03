@@ -72,6 +72,15 @@ export function problemaFechaNacimiento(texto: string, ahora: Date): string | nu
   return null;
 }
 
+/**
+ * Convierte la fecha escrita en el formulario (`dd/mm/aaaa`) a `AAAA-MM-DD`. Si no tiene ese
+ * formato, devuelve el texto tal cual para que la validación diga qué falta.
+ */
+export function desdeFechaEscrita(texto: string): string {
+  const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto.trim());
+  return partes ? `${partes[3]}-${partes[2]}-${partes[1]}` : texto.trim();
+}
+
 /** Fecha local de un `Date` del calendario como `AAAA-MM-DD` (sin cambiar de día por la zona horaria). */
 export function aFechaIso(fecha: Date): string {
   const mes = String(fecha.getMonth() + 1).padStart(2, '0');
