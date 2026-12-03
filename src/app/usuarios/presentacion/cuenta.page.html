@@ -116,6 +116,31 @@
       </section>
     }
 
+    <!-- RF-USU-06 / RF-USU-07 (requisitos de Google Play): políticas y eliminar la cuenta. -->
+    <section class="cuenta__seccion" aria-labelledby="titulo-privacidad">
+      <h2 id="titulo-privacidad" class="cs-kicker">Privacidad y cuenta</h2>
+      <div class="cs-tarjeta cuenta__privacidad">
+        <app-enlaces-politicas [eliminar]="true" />
+        <button
+          pButton
+          type="button"
+          severity="danger"
+          [outlined]="true"
+          [rounded]="true"
+          [fluid]="true"
+          [disabled]="!enLinea()"
+          data-prueba="eliminar-cuenta"
+          (click)="abrirEliminacion()"
+        >
+          <i class="pi pi-trash" aria-hidden="true"></i>
+          Eliminar mi cuenta
+        </button>
+        @if (!enLinea()) {
+          <p class="cs-ayuda">Necesitas conexión a internet para eliminar tu cuenta.</p>
+        }
+      </div>
+    </section>
+
     <div class="cs-acciones">
       <!-- RF-USU-05: cambio de clave con la sesión iniciada. -->
       <a pButton routerLink="/cambiar-clave" [rounded]="true" [outlined]="true" [fluid]="true">
@@ -145,6 +170,77 @@
 </ion-footer>
 
 <p-confirmdialog />
+
+<!-- RF-USU-06 / PA-21: eliminar la cuenta, confirmando con la clave. -->
+<p-dialog
+  header="Eliminar mi cuenta"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="!eliminando()"
+  [closable]="!eliminando()"
+  [style]="{ width: 'min(28rem, 92vw)' }"
+  [visible]="eliminacionVisible()"
+  (visibleChange)="eliminacionVisible.set($event)"
+>
+  <form class="cs-formulario" (ngSubmit)="confirmarEliminacion()" novalidate>
+    <p-message severity="warn" icon="pi pi-exclamation-triangle">
+      Esta acción no se puede deshacer.
+    </p-message>
+    <ul class="cuenta__lista-eliminacion">
+      <li><strong>Se elimina:</strong> tu nombre, correo y celular (quedan anónimos), tu clave y tus sesiones.</li>
+      <li><strong>Se conserva sin tus datos:</strong> los pedidos y pagos que ya hiciste, para la contabilidad del vendedor.</li>
+      <li>Podrás volver a registrarte con el mismo correo cuando quieras.</li>
+    </ul>
+    <div class="cs-campo">
+      <label for="eliminar-clave">Escribe tu clave para confirmar <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+      <input
+        pInputPassword
+        id="eliminar-clave"
+        name="clave"
+        autocomplete="current-password"
+        [mask]="true"
+        [fluid]="true"
+        [ngModel]="claveEliminacion()"
+        (ngModelChange)="claveEliminacion.set($event)"
+        [invalid]="!!errorClaveEliminacion()"
+        data-prueba="clave-eliminar"
+      />
+      @if (errorClaveEliminacion(); as mensaje) {
+        <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+      }
+    </div>
+    @if (errorEliminacion(); as mensaje) {
+      <p-message severity="error" role="alert">{{ mensaje }}</p-message>
+    }
+    <div class="cs-acciones">
+      <button
+        pButton
+        type="submit"
+        severity="danger"
+        [rounded]="true"
+        [fluid]="true"
+        [loading]="eliminando()"
+        [disabled]="eliminando()"
+        data-prueba="confirmar-eliminar"
+      >
+        <i class="pi pi-trash" aria-hidden="true"></i>
+        Eliminar definitivamente
+      </button>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="true"
+        [rounded]="true"
+        [fluid]="true"
+        [disabled]="eliminando()"
+        (click)="eliminacionVisible.set(false)"
+      >
+        Cancelar
+      </button>
+    </div>
+  </form>
+</p-dialog>
 
 <!-- D-71: editar nombre y celular. El correo es el usuario de ingreso y no se cambia. -->
 <p-dialog
