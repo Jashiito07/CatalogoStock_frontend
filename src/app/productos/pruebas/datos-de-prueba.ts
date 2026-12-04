@@ -1,7 +1,13 @@
 import { Mocked, vi } from 'vitest';
 
 import { ApiProductos } from '../aplicacion/puertos/api-productos.puerto';
-import { PaginaProductos } from '../dominio/consulta';
+import {
+  CatalogoDescargado,
+  CatalogoLocal,
+  FotosLocales,
+} from '../aplicacion/puertos/catalogo-local.puerto';
+import { claveDeBusqueda, textoBuscable } from '../dominio/catalogo-local';
+import { ConsultaProductos, PaginaProductos } from '../dominio/consulta';
 import { Marca } from '../dominio/marca';
 import { crearProducto, Disponibilidad, Producto, ProductoRemoto } from '../dominio/producto';
 
@@ -73,7 +79,17 @@ export function productoRemoto(
     descripcion: '',
     disponibilidad,
     imagenes:
-      urlImagen === null ? [] : [{ id: `i-${id}`, url: urlImagen, orden: 0, principal: true }],
+      urlImagen === null
+        ? []
+        : [
+            {
+              id: `i-${id}`,
+              url: urlImagen,
+              urlMiniatura: urlImagen.replace(/\.jpg$/, '-m.jpg'),
+              orden: 0,
+              principal: true,
+            },
+          ],
   };
 }
 
@@ -99,4 +115,68 @@ export function crearApiProductosFalsa(): Mocked<ApiProductos> {
     listarMarcas: vi.fn<ApiProductos['listarMarcas']>(async () => MARCAS_DE_PRUEBA),
     listarProductos: vi.fn<ApiProductos['listarProductos']>(async () => pagina([])),
   };
+}
+
+/** Catálogo local en memoria con el mismo filtrado que SQLite (F4). */
+export class CatalogoLocalEnMemoria implements CatalogoLocal {
+  guardado: CatalogoDescargado | null = null;
+  reemplazos = 0;
+  falloAlReemplazar: Error | null = null;
+
+  async reemplazar(catalogo: CatalogoDescargado): Promise<void> {
+    if (this.falloAlReemplazar) throw this.falloAlReemplazar;
+    this.guardado = catalogo;
+    this.reemplazos++;
+  }
+
+  async listarMarcas(): Promise<readonly Marca[]> {
+    return this.guardado?.marcas ?? [];
+  }
+
+  async buscar(consulta: ConsultaProductos): Promise<PaginaProductos> {
+    const clave = claveDeBusqueda(consulta.busqueda);
+    const coincidencias = (this.guardado?.productos ?? []).filter(
+      (p) =>
+        (!consulta.marcaId || p.marca.id === consulta.marcaId) &&
+        (!clave || textoBuscable(p).includes(clave)),
+    );
+    const inicio = (consulta.pagina - 1) * consulta.tamanio;
+    return {
+      elementos: coincidencias.slice(inicio, inicio + consulta.tamanio),
+      pagina: consulta.pagina,
+      tamanio: consulta.tamanio,
+      total: coincidencias.length,
+    };
+  }
+
+  async listarTodos(): Promise<readonly Producto[]> {
+    return this.guardado?.productos ?? [];
+  }
+
+  async actualizadoEn(): Promise<string | null> {
+    return this.guardado?.actualizadoEn ?? null;
+  }
+}
+
+/** Fotos en memoria: `local:<url>` como fuente de las guardadas. */
+export class FotosLocalesEnMemoria implements FotosLocales {
+  readonly guardadas = new Set<string>();
+  readonly fallan = new Set<string>();
+  conservadas: readonly string[] | null = null;
+
+  constructor(public guardaEnDispositivo = true) {}
+
+  async guardar(url: string): Promise<void> {
+    if (this.fallan.has(url)) throw new Error('sin red');
+    this.guardadas.add(url);
+  }
+
+  async resolver(urls: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    return new Map(urls.filter((u) => this.guardadas.has(u)).map((u) => [u, `local:${u}`]));
+  }
+
+  async conservarSolo(urls: readonly string[]): Promise<void> {
+    this.conservadas = urls;
+    for (const url of [...this.guardadas]) if (!urls.includes(url)) this.guardadas.delete(url);
+  }
 }

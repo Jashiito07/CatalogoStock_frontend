@@ -1,8 +1,22 @@
 <ion-content>
+  <!-- D-81: deslizar hacia abajo descarga el catálogo de nuevo. -->
+  <ion-refresher slot="fixed" (ionRefresh)="refrescar($any($event))">
+    <ion-refresher-content pullingText="Desliza para actualizar" refreshingText="Actualizando catálogo…" />
+  </ion-refresher>
+
   <main class="cs-pagina catalogo">
     <header class="catalogo__encabezado">
       <p class="cs-kicker">{{ cabecera() ? 'Marca' : 'Todas las marcas' }}</p>
       <h1 class="cs-titulo">Explorar</h1>
+      @if (local.actualizando()) {
+        <p class="catalogo__estado cs-ayuda" role="status" id="catalogo-actualizando">
+          <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Actualizando catálogo…
+        </p>
+      } @else if (local.textoActualizado(); as texto) {
+        <p class="catalogo__estado cs-ayuda" id="catalogo-actualizado">
+          <i class="pi pi-check-circle" aria-hidden="true"></i> {{ texto }}
+        </p>
+      }
     </header>
 
     <section class="catalogo__filtros" aria-label="Buscar y filtrar">
@@ -55,7 +69,7 @@
         </div>
       }
       @case ('sinConexion') {
-        <!-- RNF-06: el catálogo descargado llega en la Fase 4; por ahora se pide conexión. -->
+        <!-- RNF-06: la primera descarga necesita conexión; después el catálogo se ve sin ella. -->
         <p-message severity="warn" icon="pi pi-wifi" role="status">
           {{ mensajeSinConexion }}
         </p-message>
@@ -75,10 +89,32 @@
       }
       @case ('listo') {
         @if (!enLinea() && productos().length > 0) {
-          <!-- RN-07: sin conexión se conservan los productos ya cargados, no definitivos. -->
-          <p-message severity="warn" icon="pi pi-wifi" role="status">
-            Sin conexión: estás viendo los productos ya cargados (no definitivos).
+          <!-- RN-07 / CA-12: sin conexión, el último dato descargado, identificado como no definitivo. -->
+          <p-message severity="warn" icon="pi pi-wifi" role="status" id="catalogo-sin-conexion">
+            Sin conexión: precios y disponibilidad de la última actualización; pueden cambiar.
+            El vendedor los confirma al recibir tu pedido.
           </p-message>
+        }
+
+        @if (local.guardaFotos && enLinea() && local.fotosGrandesPendientes() > 0) {
+          <!-- D-80: bajar todas las fotos grandes para verlas sin conexión (pensado para Wi-Fi). -->
+          <button
+            pButton
+            type="button"
+            id="catalogo-descargar-fotos"
+            severity="secondary"
+            [rounded]="true"
+            [outlined]="true"
+            [disabled]="local.descargandoFotos()"
+            (click)="pedirFotosGrandes()"
+          >
+            <i class="pi pi-download" aria-hidden="true"></i>
+            @if (local.avanceFotos(); as avance) {
+              Descargando fotos {{ avance.hechas }} de {{ avance.total }}…
+            } @else {
+              Descargar todas las fotos ({{ local.fotosGrandesPendientes() }})
+            }
+          </button>
         }
 
         @if (productos().length === 0) {
@@ -143,6 +179,7 @@
   </main>
 
   <app-hoja-producto [producto]="seleccionado()" [(visible)]="hojaAbierta" />
+  <p-confirmdialog key="fotos" />
 </ion-content>
 
 <ion-footer>

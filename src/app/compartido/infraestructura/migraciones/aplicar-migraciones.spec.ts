@@ -43,10 +43,22 @@ describe('aplicarMigraciones', () => {
 
     const version = await aplicarMigraciones(ejecutor, MIGRACIONES_LOCALES);
 
-    expect(version).toBe(2);
-    expect(ejecutor.transacciones).toHaveLength(2);
+    expect(version).toBe(MIGRACIONES_LOCALES.length);
+    expect(ejecutor.transacciones).toHaveLength(MIGRACIONES_LOCALES.length);
     expect(ejecutor.existeMetadatos).toBe(true);
-    expect(ejecutor.versionGuardada).toBe('2');
+    expect(ejecutor.versionGuardada).toBe(String(MIGRACIONES_LOCALES.length));
+  });
+
+  it('F4: 003 crea las tablas del catálogo local y de las fotos guardadas (D-79, D-80)', () => {
+    const migracion = MIGRACIONES_LOCALES.find((m) => m.version === 3);
+    expect(migracion?.nombre).toBe('003-catalogo-local');
+    const sql = migracion?.sentencias.join(' ') ?? '';
+    for (const tabla of ['marcas_locales', 'productos_locales', 'fotos_locales']) {
+      expect(sql).toContain(`CREATE TABLE IF NOT EXISTS ${tabla}`);
+    }
+    // El dinero se guarda como texto (RN-11) y nunca se borran datos del usuario.
+    expect(sql).toMatch(/precio TEXT NOT NULL/);
+    expect(sql).not.toMatch(/DROP|DELETE/i);
   });
 
   it('P-033: 002 crea la tabla catalogos_descargados con sus columnas (D-65)', () => {
@@ -83,15 +95,20 @@ describe('aplicarMigraciones', () => {
     await aplicarMigraciones(ejecutor, MIGRACIONES_LOCALES);
     const conNueva: MigracionLocal[] = [
       ...MIGRACIONES_LOCALES,
-      { version: 3, nombre: '003-prueba', sentencias: ['CREATE TABLE prueba (id TEXT)'] },
+      {
+        version: MIGRACIONES_LOCALES.length + 1,
+        nombre: 'nueva-prueba',
+        sentencias: ['CREATE TABLE prueba (id TEXT)'],
+      },
     ];
 
     const version = await aplicarMigraciones(ejecutor, conNueva);
 
-    expect(version).toBe(3);
-    expect(ejecutor.transacciones).toHaveLength(3);
-    expect(ejecutor.transacciones[2][0].sql).toBe('CREATE TABLE prueba (id TEXT)');
-    expect(ejecutor.versionGuardada).toBe('3');
+    const total = MIGRACIONES_LOCALES.length + 1;
+    expect(version).toBe(total);
+    expect(ejecutor.transacciones).toHaveLength(total);
+    expect(ejecutor.transacciones[total - 1][0].sql).toBe('CREATE TABLE prueba (id TEXT)');
+    expect(ejecutor.versionGuardada).toBe(String(total));
   });
 
   it('rechaza migraciones con numeración no consecutiva', async () => {

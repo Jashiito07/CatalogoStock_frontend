@@ -42,4 +42,39 @@ export const MIGRACIONES_LOCALES: readonly MigracionLocal[] = [
       )`,
     ],
   },
+  {
+    // F4 / D-79 a D-81: catálogo descargado para verlo sin conexión (RF-SIN-01, CA-10). Se
+    // reemplaza completo en cada actualización. Las fotos viven en el almacenamiento privado
+    // de la app; `fotos_locales` solo recuerda cuáles ya están guardadas.
+    version: 3,
+    nombre: '003-catalogo-local',
+    sentencias: [
+      `CREATE TABLE IF NOT EXISTS marcas_locales (
+        id TEXT PRIMARY KEY NOT NULL,
+        nombre TEXT NOT NULL,
+        color TEXT NOT NULL,
+        color_acento TEXT,
+        texto_sobre_color TEXT NOT NULL,
+        texto_sobre_acento TEXT,
+        orden INTEGER NOT NULL
+      )`,
+      `CREATE TABLE IF NOT EXISTS productos_locales (
+        id TEXT PRIMARY KEY NOT NULL,
+        posicion INTEGER NOT NULL,
+        nombre TEXT NOT NULL,
+        busqueda TEXT NOT NULL,
+        marca_id TEXT NOT NULL,
+        precio TEXT NOT NULL,
+        descripcion TEXT NOT NULL,
+        disponibilidad TEXT NOT NULL,
+        imagenes TEXT NOT NULL
+      )`,
+      `CREATE INDEX IF NOT EXISTS ix_productos_locales_marca ON productos_locales (marca_id, posicion)`,
+      `CREATE TABLE IF NOT EXISTS fotos_locales (
+        url_remota TEXT PRIMARY KEY NOT NULL,
+        ruta_local TEXT NOT NULL,
+        guardada_en TEXT NOT NULL
+      )`,
+    ],
+  },
 ];

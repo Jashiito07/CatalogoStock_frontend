@@ -95,6 +95,10 @@ describe('ApiProductosHttp (docs/contrato-api/productos.md)', () => {
     expect(resultado.elementos[0].imagenes[0].url).toBe(
       'http://api.prueba:3000/api/v1/imagenes/0f0e0d0c-0b0a-0908-0706-050403020100.jpg',
     );
+    // D-62: la miniatura también llega como URL completa.
+    expect(resultado.elementos[0].imagenes[0].urlMiniatura).toBe(
+      'http://api.prueba:3000/api/v1/imagenes/0f0e0d0c-0b0a-0908-0706-050403020100-m.jpg',
+    );
     // RN-09: los agotados llegan y no se descartan.
     expect(resultado.elementos[1].disponibilidad).toBe('AGOTADO');
     expect(resultado.total).toBe(2);

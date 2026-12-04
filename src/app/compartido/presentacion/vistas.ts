@@ -33,7 +33,12 @@ export interface VistaProducto {
   /** Precio ya formateado a partir de dinero exacto (por ejemplo «$12.50»). */
   readonly precio: string;
   readonly descripcion: string;
+  /** Miniatura para la tarjeta (la guardada en el dispositivo si existe, D-80). */
   readonly imagenUrl: string | null;
+  /** Foto para el detalle; sin conexión y sin la grande guardada, la miniatura. */
+  readonly imagenDetalleUrl?: string | null;
+  /** URL del servidor de la foto grande: se guarda al abrir el detalle (D-80). */
+  readonly imagenDetalleRemota?: string | null;
   readonly marca: VistaMarca;
   readonly estado: VistaEstado;
   /** Se atenúa la imagen cuando el producto no se puede comprar (agotado). */

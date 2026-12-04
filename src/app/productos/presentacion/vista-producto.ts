@@ -34,6 +34,19 @@ export function aVistaEstado(disponibilidad: Disponibilidad): VistaEstado {
   return { texto: etiquetaDisponibilidad(disponibilidad), ...ESTADO_POR_DISPONIBILIDAD[disponibilidad] };
 }
 
+/** Miniatura para la tarjeta y foto para el detalle (F4, D-80). */
+function fuentesDeImagen(
+  producto: Producto,
+): Pick<VistaProducto, 'imagenUrl' | 'imagenDetalleUrl' | 'imagenDetalleRemota'> {
+  const imagen = imagenPrincipal(producto);
+  if (imagen === null) return { imagenUrl: null, imagenDetalleUrl: null, imagenDetalleRemota: null };
+  return {
+    imagenUrl: imagen.srcMiniatura ?? imagen.urlMiniatura ?? imagen.url,
+    imagenDetalleUrl: imagen.srcDetalle ?? imagen.url,
+    imagenDetalleRemota: imagen.url,
+  };
+}
+
 /** Producto del dominio → datos de las tarjetas y de la hoja. Solo muestra, no calcula. */
 export function aVistaProducto(producto: Producto): VistaProducto {
   return {
@@ -41,7 +54,7 @@ export function aVistaProducto(producto: Producto): VistaProducto {
     nombre: producto.nombre,
     precio: precioEnTexto(producto.precio),
     descripcion: producto.descripcion,
-    imagenUrl: imagenPrincipal(producto)?.url ?? null,
+    ...fuentesDeImagen(producto),
     marca: aVistaMarca(producto.marca),
     estado: aVistaEstado(producto.disponibilidad),
     atenuado: producto.disponibilidad === 'AGOTADO',

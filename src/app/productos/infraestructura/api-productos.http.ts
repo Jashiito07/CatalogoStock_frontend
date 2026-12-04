@@ -79,7 +79,11 @@ export class ApiProductosHttp implements ApiProductos {
         crearProducto({
           ...remoto,
           imagenes: remoto.imagenes.map(
-            (i): ImagenProducto => ({ ...i, url: resolverUrlImagen(this.urlApi, i.url) }),
+            (i): ImagenProducto => ({
+              ...i,
+              url: resolverUrlImagen(this.urlApi, i.url),
+              urlMiniatura: resolverUrlImagen(this.urlApi, i.urlMiniatura ?? i.url),
+            }),
           ),
         }),
       );

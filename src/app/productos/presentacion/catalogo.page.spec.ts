@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Mock, vi } from 'vitest';
+import { crearEstadoCatalogoLocalFalso } from '../pruebas/estado-catalogo-local-falso';
+import { MessageService } from 'primeng/api';
 
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
@@ -61,6 +63,8 @@ describe('CatalogoPage (RF-CAT-03, RF-CAT-05, D-42)', { timeout: 30000 }, () => 
         { provide: CONECTIVIDAD, useValue: conectividad },
         { provide: ConsultarProductos, useValue: { ejecutar: productos } },
         { provide: ConsultarMarcas, useValue: { ejecutar: marcas } },
+        crearEstadoCatalogoLocalFalso().proveedor,
+        MessageService,
       ],
     });
   });
@@ -74,7 +78,8 @@ describe('CatalogoPage (RF-CAT-03, RF-CAT-05, D-42)', { timeout: 30000 }, () => 
     expect(filas[0].textContent).toContain('Yanbal');
     expect(filas[0].textContent).toContain('$12.50');
     expect(filas[0].textContent).toContain('Disponible');
-    expect(filas[0].querySelector('img')?.getAttribute('src')).toBe('http://api/i/1.jpg');
+    // D-80: la tarjeta usa la miniatura; el detalle, la foto grande.
+    expect(filas[0].querySelector('img')?.getAttribute('src')).toBe('http://api/i/1-m.jpg');
     expect(elemento.textContent).toContain('3 productos');
   });
 
@@ -146,7 +151,7 @@ describe('CatalogoPage (RF-CAT-03, RF-CAT-05, D-42)', { timeout: 30000 }, () => 
 
     expect(elemento.textContent).toContain(MENSAJE_SIN_CONEXION);
     expect(MENSAJE_SIN_CONEXION).toBe(
-      'Necesitas conexión para ver el catálogo; pronto estará disponible sin conexión.',
+      'Conéctate a internet una vez para descargar el catálogo; después podrás verlo sin conexión.',
     );
     productos.mockResolvedValue(pagina([crema]));
     marcas.mockResolvedValue(MARCAS_DE_PRUEBA);
@@ -267,7 +272,8 @@ describe('CatalogoPage (RF-CAT-03, RF-CAT-05, D-42)', { timeout: 30000 }, () => 
     await refrescar(fixture);
 
     expect(elemento.querySelectorAll('app-tarjeta-producto')).toHaveLength(2);
-    expect(elemento.textContent).toContain('no definitivos');
+    // CA-12: el último dato descargado, identificado como no definitivo.
+    expect(elemento.textContent).toContain('pueden cambiar');
     expect(elemento.textContent).toContain('No pudimos cargar más productos');
 
     productos.mockResolvedValueOnce(pagina([perfume], 5, 2));
@@ -299,6 +305,10 @@ describe('CatalogoPage (RF-CAT-03, RF-CAT-05, D-42)', { timeout: 30000 }, () => 
     expect(hoja?.textContent).toContain('$12.50');
     expect(hoja?.textContent).toContain('Disponible');
     expect(hoja?.querySelector('img')?.getAttribute('src')).toBe('http://api/i/1.jpg');
+    // La foto se ve completa y al tocarla se abre a pantalla completa (PrimeNG Image con vista previa).
+    expect(hoja?.querySelector('p-image.p-image-preview, .p-image-preview')).not.toBeNull();
+    expect(hoja?.querySelector('img')?.classList.contains('hoja__foto')).toBe(true);
+    expect(hoja?.querySelector('img')?.getAttribute('alt')).toContain('Toca para verla completa');
     expect(hoja?.querySelector<HTMLButtonElement>('.hoja__agregar')?.disabled).toBe(true);
   });
 

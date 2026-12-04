@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, model, signal } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
 import { Drawer } from 'primeng/drawer';
+import { Image } from 'primeng/image';
 
 import { EtiquetaEstadoComponent } from '../etiqueta-estado/etiqueta-estado.component';
 import { VistaProducto } from '../vistas';
@@ -13,7 +14,7 @@ import { VistaProducto } from '../vistas';
  */
 @Component({
   selector: 'app-hoja-producto',
-  imports: [Drawer, ButtonDirective, EtiquetaEstadoComponent],
+  imports: [Drawer, Image, ButtonDirective, EtiquetaEstadoComponent],
   templateUrl: './hoja-producto.component.html',
   styleUrl: './hoja-producto.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,14 +23,18 @@ export class HojaProductoComponent {
   readonly producto = input<VistaProducto | null>(null);
   readonly visible = model(false);
 
-  private readonly urlFallida = signal<string | null>(null);
+  /** URLs que no cargaron (por ejemplo, la foto grande sin conexión). */
+  private readonly fallidas = signal<ReadonlySet<string>>(new Set());
 
   protected imagenVisible(): string | null {
-    const url = this.producto()?.imagenUrl ?? null;
-    return url !== null && url !== this.urlFallida() ? url : null;
+    const producto = this.producto();
+    // Primero la foto de detalle; si falla, la miniatura (D-80).
+    const candidatas = [producto?.imagenDetalleUrl ?? null, producto?.imagenUrl ?? null];
+    return candidatas.find((url): url is string => url !== null && !this.fallidas().has(url)) ?? null;
   }
 
   protected alFallarImagen(): void {
-    this.urlFallida.set(this.producto()?.imagenUrl ?? null);
+    const actual = this.imagenVisible();
+    if (actual !== null) this.fallidas.update((anteriores) => new Set([...anteriores, actual]));
   }
 }
