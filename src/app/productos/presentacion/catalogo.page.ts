@@ -13,7 +13,9 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { IonContent, IonFooter } from '@ionic/angular';
+import { IonContent, IonFooter, IonRefresher, IonRefresherContent } from '@ionic/angular';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmDialog } from 'primeng/confirmdialog';
 import { ButtonDirective } from 'primeng/button';
 import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
@@ -41,13 +43,19 @@ import {
 } from '../dominio/consulta';
 import { Marca } from '../dominio/marca';
 import { Producto } from '../dominio/producto';
+import { EstadoCatalogoLocal } from './estado-catalogo-local';
 import { aVistaMarca, aVistaProducto } from './vista-producto';
 
 /** Espera tras la última tecla antes de pedir la búsqueda al servidor (RF-CAT-03). */
 export const RETARDO_BUSQUEDA_MS = 350;
 
 export const MENSAJE_SIN_CONEXION =
-  'Necesitas conexión para ver el catálogo; pronto estará disponible sin conexión.';
+  'Conéctate a internet una vez para descargar el catálogo; después podrás verlo sin conexión.';
+
+/** Evento de `ion-refresher` (deslizar hacia abajo para actualizar, D-81). */
+interface EventoRefresco {
+  readonly target: { complete(): void };
+}
 
 type Estado = 'cargando' | 'listo' | 'error' | 'sinConexion';
 
@@ -68,6 +76,9 @@ const PATRON_ID_MARCA = /^[\w-]{1,64}$/;
   imports: [
     IonContent,
     IonFooter,
+    IonRefresher,
+    IonRefresherContent,
+    ConfirmDialog,
     FormsModule,
     ButtonDirective,
     IconField,
@@ -83,9 +94,13 @@ const PATRON_ID_MARCA = /^[\w-]{1,64}$/;
   ],
   templateUrl: './catalogo.page.html',
   styleUrl: './catalogo.page.scss',
+  providers: [ConfirmationService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogoPage implements OnInit {
+  protected readonly local = inject(EstadoCatalogoLocal);
+  private readonly confirmacion = inject(ConfirmationService);
+  private readonly mensajes = inject(MessageService);
   private readonly consultarProductos = inject(ConsultarProductos);
   private readonly consultarMarcas = inject(ConsultarMarcas);
   private readonly conectividad = inject(CONECTIVIDAD);
@@ -142,6 +157,14 @@ export class CatalogoPage implements OnInit {
   private paginaActual = 1;
 
   constructor() {
+    // F4: tras cada descarga del catálogo se vuelve a leer de SQLite (D-81).
+    let versionVista = this.local.version();
+    effect(() => {
+      const version = this.local.version();
+      if (version === versionVista) return;
+      versionVista = version;
+      void this.reintentarSilencioso();
+    });
     // Carga automática al llegar al final de la lista (el botón «Ver más» es el respaldo).
     effect(() => {
       const elemento = this.centinela()?.nativeElement;
@@ -255,6 +278,87 @@ export class CatalogoPage implements OnInit {
     return Promise.all([faltanMarcas, this.cargarPrimeraPagina()]).then(() => undefined);
   }
 
+  /** Relee marcas y productos sin mostrar el esqueleto (los datos ya estaban en pantalla). */
+  private async reintentarSilencioso(): Promise<void> {
+    await this.cargarMarcas();
+    if (this.estado() === 'listo') {
+      const consulta = ++this.secuencia;
+      try {
+        const pagina = await this.consultarProductos.ejecutar(this.filtro(), 1);
+        if (consulta !== this.secuencia) return;
+        this.productos.set(pagina.elementos);
+        this.total.set(pagina.total);
+        this.paginaActual = 1;
+      } catch {
+        // Se conserva lo que ya se veía.
+      }
+    } else {
+      await this.cargarPrimeraPagina();
+    }
+  }
+
+  /** Deslizar hacia abajo: descarga el catálogo de nuevo (D-81). */
+  protected async refrescar(evento: EventoRefresco): Promise<void> {
+    try {
+      if (!this.local.enLinea()) {
+        this.mensajes.add({
+          severity: 'warn',
+          summary: 'Sin conexión',
+          detail: 'Conéctate a internet para actualizar el catálogo.',
+          life: 4000,
+        });
+        return;
+      }
+      const ok = await this.local.actualizar();
+      if (!ok) {
+        this.mensajes.add({
+          severity: 'error',
+          summary: 'No pudimos actualizar',
+          detail: 'Sigues viendo el catálogo guardado. Inténtalo de nuevo en un momento.',
+          life: 5000,
+        });
+      }
+    } finally {
+      evento.target.complete();
+    }
+  }
+
+  /** D-80: con datos móviles (o sin saber la red) se pide confirmación antes de bajar todas. */
+  protected async pedirFotosGrandes(): Promise<void> {
+    if ((await this.conectividad.tipoConexion()) === 'wifi') {
+      await this.descargarFotosGrandes();
+      return;
+    }
+    this.confirmacion.confirm({
+      key: 'fotos',
+      header: '¿Descargar sin Wi-Fi?',
+      message: `Se descargarán ${this.local.fotosGrandesPendientes()} fotos. Si usas datos móviles, se descontarán de tu plan.`,
+      icon: 'pi pi-wifi',
+      acceptLabel: 'Descargar',
+      rejectLabel: 'Cancelar',
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => void this.descargarFotosGrandes(),
+    });
+  }
+
+  private async descargarFotosGrandes(): Promise<void> {
+    try {
+      const fallidas = await this.local.descargarFotosGrandes();
+      this.mensajes.add(
+        fallidas === 0
+          ? { severity: 'success', summary: 'Fotos guardadas', detail: 'Ya puedes ver las fotos grandes sin conexión.', life: 4000 }
+          : { severity: 'warn', summary: 'Faltaron algunas fotos', detail: `${fallidas} no se pudieron guardar. Inténtalo de nuevo con Wi-Fi.`, life: 5000 },
+      );
+    } catch {
+      this.mensajes.add({
+        severity: 'error',
+        summary: 'Sin conexión',
+        detail: 'Conéctate a internet para descargar las fotos.',
+        life: 4000,
+      });
+    }
+  }
+
   /** Tocar el círculo de la marca elegida la quita del filtro. */
   protected elegirMarca(id: string | null): void {
     const nueva = this.marcaId() === id ? null : id;
@@ -266,6 +370,8 @@ export class CatalogoPage implements OnInit {
   protected abrirDetalle(producto: VistaProducto): void {
     this.seleccionado.set(producto);
     this.hojaAbierta.set(true);
+    // D-80: la foto grande se guarda en el celular al abrir el detalle.
+    this.local.guardarFotoGrande(producto.imagenDetalleRemota ?? null);
   }
 
   /** Búsqueda con retardo: se pide al servidor cuando el Cliente deja de escribir. */

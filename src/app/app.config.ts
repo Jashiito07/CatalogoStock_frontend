@@ -7,8 +7,7 @@ import {
   inject,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
-  provideZoneChangeDetection,
-} from '@angular/core';
+  provideZoneChangeDetection, Injector } from '@angular/core';
 import { provideRouter, RouteReuseStrategy } from '@angular/router';
 import { IonicRouteStrategy, provideIonicAngular } from '@ionic/angular';
 import { MessageService } from 'primeng/api';
@@ -50,6 +49,14 @@ export const appConfig: ApplicationConfig = {
     MessageService,
     // N2: el tema se aplica antes de la primera pantalla (sin destello del tema equivocado).
     provideAppInitializer(() => inject(ServicioTema).iniciar()),
+    // F4 / D-81: el catálogo se actualiza al abrir la app. Se carga aparte para no hacer más
+    // pesado el arranque y no lo bloquea.
+    provideAppInitializer(() => {
+      const inyector = inject(Injector);
+      void import('./productos/presentacion/estado-catalogo-local').then((m) =>
+        inyector.get(m.EstadoCatalogoLocal).iniciar(),
+      );
+    }),
     { provide: LOCALE_ID, useValue: 'es-EC' },
     proveerCompartido(),
     proveerUsuarios(),

@@ -19,7 +19,17 @@
     <article class="hoja">
       <div class="hoja__imagen" [class.hoja__imagen--atenuada]="p.atenuado">
         @if (imagenVisible(); as url) {
-          <img [src]="url" alt="" loading="lazy" decoding="async" (error)="alFallarImagen()" />
+          <!-- La foto se ve completa (sin recortes ni deformación); al tocarla se abre a pantalla
+               completa con zoom y giro (PrimeNG Image). -->
+          <p-image
+            [src]="url"
+            [previewImageSrc]="url"
+            [preview]="true"
+            [alt]="'Foto de ' + p.nombre + '. Toca para verla completa.'"
+            appendTo="body"
+            imageClass="hoja__foto"
+            (onImageError)="alFallarImagen()"
+          />
         } @else {
           <span class="hoja__marcador" aria-hidden="true"><i class="pi pi-image"></i></span>
         }

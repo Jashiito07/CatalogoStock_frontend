@@ -9,10 +9,25 @@ describe('vista-producto (RN-09, RF-CAT-05, RNF-11)', () => {
       id: 'p1',
       nombre: 'Crema',
       precio: '$12.50',
-      imagenUrl: 'http://api/1.jpg',
+      imagenUrl: 'http://api/1-m.jpg',
+      imagenDetalleUrl: 'http://api/1.jpg',
+      imagenDetalleRemota: 'http://api/1.jpg',
       atenuado: false,
     });
     expect(vista.marca.nombre).toBe('Yanbal');
+  });
+
+  it('D-80: usa las fuentes guardadas en el dispositivo cuando existen', () => {
+    const base = producto('p1', 'Crema', '12.50', { urlImagen: 'http://api/1.jpg' });
+    const conCopias = {
+      ...base,
+      imagenes: base.imagenes.map((i) => ({ ...i, srcMiniatura: 'local:mini', srcDetalle: 'local:grande' })),
+    };
+    expect(aVistaProducto(conCopias)).toMatchObject({
+      imagenUrl: 'local:mini',
+      imagenDetalleUrl: 'local:grande',
+      imagenDetalleRemota: 'http://api/1.jpg',
+    });
   });
 
   it('cada disponibilidad lleva texto, ícono y tono; solo el agotado se atenúa', () => {

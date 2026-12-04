@@ -12,10 +12,18 @@ export const DISPONIBILIDADES: readonly Disponibilidad[] = [
 
 export interface ImagenProducto {
   readonly id: string;
-  /** URL ya resuelta contra el servidor (el adaptador la completa; D-46). */
+  /** URL de la foto de detalle, ya resuelta contra el servidor (el adaptador la completa; D-46). */
   readonly url: string;
+  /** URL de la miniatura (D-62); si la API no la envía, es igual a `url`. */
+  readonly urlMiniatura?: string;
   readonly orden: number;
   readonly principal: boolean;
+  /**
+   * Fuentes para mostrar (F4, D-80): la copia guardada en el dispositivo si existe; si no, la
+   * del servidor. Las completa `ConsultarProductos`; la API nunca las envía.
+   */
+  readonly srcMiniatura?: string;
+  readonly srcDetalle?: string;
 }
 
 export interface Producto {
@@ -51,6 +59,7 @@ function esImagen(valor: unknown): valor is ImagenProducto {
     typeof i['id'] === 'string' &&
     typeof i['url'] === 'string' &&
     i['url'].length > 0 &&
+    (i['urlMiniatura'] === undefined || typeof i['urlMiniatura'] === 'string') &&
     typeof i['orden'] === 'number' &&
     typeof i['principal'] === 'boolean'
   );

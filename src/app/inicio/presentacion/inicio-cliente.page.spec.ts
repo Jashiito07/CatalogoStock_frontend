@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Mock, vi } from 'vitest';
+import { crearEstadoCatalogoLocalFalso } from '../../productos/pruebas/estado-catalogo-local-falso';
 
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { ErrorSinConexion } from '../../compartido/dominio/error-api';
@@ -69,6 +70,7 @@ describe('InicioClientePage (rediseño etapa 3, RF-CAT-03, RF-CAT-05, D-10)', { 
         { provide: CONECTIVIDAD, useValue: conectividad },
         { provide: ConsultarProductos, useValue: { ejecutar: productos } },
         { provide: ConsultarMarcas, useValue: { ejecutar: marcas } },
+        crearEstadoCatalogoLocalFalso().proveedor,
       ],
     });
   });
@@ -119,7 +121,7 @@ describe('InicioClientePage (rediseño etapa 3, RF-CAT-03, RF-CAT-05, D-10)', { 
     expect(tarjetas[0]?.textContent).toContain('Crema hidratante');
     expect(tarjetas[0]?.textContent).toContain('$12.50');
     expect(tarjetas[0]?.textContent).toContain('Disponible');
-    expect(tarjetas[0]?.querySelector('img')?.getAttribute('src')).toBe('http://api/i/1.jpg');
+    expect(tarjetas[0]?.querySelector('img')?.getAttribute('src')).toBe('http://api/i/1-m.jpg');
     expect(tarjetas[0]?.querySelector('img')?.getAttribute('loading')).toBe('lazy');
     expect(tarjetas[1]?.textContent).toContain('Agotado');
     expect(tarjetas[1]?.querySelector('img')).toBeNull();

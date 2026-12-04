@@ -5,8 +5,7 @@ import {
   DestroyRef,
   inject,
   OnInit,
-  signal,
-} from '@angular/core';
+  signal, effect } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { IonContent, IonFooter } from '@ionic/angular';
 import { ButtonDirective } from 'primeng/button';
@@ -24,6 +23,7 @@ import { TarjetaProductoComponent } from '../../compartido/presentacion/tarjeta-
 import { VistaMarca, VistaProducto } from '../../compartido/presentacion/vistas';
 import { ConsultarMarcas } from '../../productos/aplicacion/casos-uso/consultar-marcas.caso-uso';
 import { ConsultarProductos } from '../../productos/aplicacion/casos-uso/consultar-productos.caso-uso';
+import { EstadoCatalogoLocal } from '../../productos/presentacion/estado-catalogo-local';
 import { SIN_FILTROS } from '../../productos/dominio/consulta';
 import { aVistaMarca, aVistaProducto } from '../../productos/presentacion/vista-producto';
 import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
@@ -75,6 +75,7 @@ export class InicioClientePage implements OnInit {
   private readonly conectividad = inject(CONECTIVIDAD);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly local = inject(EstadoCatalogoLocal);
 
   protected readonly esqueletos = [1, 2, 3];
 
@@ -94,6 +95,17 @@ export class InicioClientePage implements OnInit {
 
   /** Descarta respuestas de cargas anteriores (por ejemplo, al reintentar). */
   private secuencia = 0;
+
+  constructor() {
+    // F4: tras cada descarga del catálogo se vuelve a leer de SQLite (D-81).
+    let versionVista = this.local.version();
+    effect(() => {
+      const version = this.local.version();
+      if (version === versionVista) return;
+      versionVista = version;
+      void this.cargar();
+    });
+  }
 
   ngOnInit(): void {
     const dejarDeOirSesion = this.gestor.suscribir((sesion) =>
@@ -174,5 +186,7 @@ export class InicioClientePage implements OnInit {
   protected abrirDetalle(producto: VistaProducto): void {
     this.seleccionado.set(producto);
     this.hojaAbierta.set(true);
+    // D-80: la foto grande se guarda en el celular al abrir el detalle.
+    this.local.guardarFotoGrande(producto.imagenDetalleRemota ?? null);
   }
 }

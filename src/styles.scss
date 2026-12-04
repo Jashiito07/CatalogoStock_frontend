@@ -102,3 +102,26 @@ a.p-button {
   flex-direction: column;
   gap: var(--cs-espacio-3);
 }
+
+/* Detalle del producto: la foto se ve completa, sin recortes ni deformación (object-fit: contain).
+   Al tocarla, PrimeNG Image la abre a pantalla completa; ahí también se limita al tamaño de la
+   pantalla para que nunca se salga ni se estire. */
+.cs-hoja-producto .hoja__imagen > p-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cs-hoja-producto .hoja__foto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+.p-image-original {
+  max-width: 96vw;
+  max-height: 80vh;
+  object-fit: contain;
+}

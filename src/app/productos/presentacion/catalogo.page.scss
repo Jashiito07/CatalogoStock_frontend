@@ -4,6 +4,14 @@
   gap: var(--cs-espacio-1);
 }
 
+/* D-81: «Actualizado hace X». */
+.catalogo__estado {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-espacio-1);
+  margin: 0;
+}
+
 /* RNF-11: el texto de los avisos usa el color de texto corporativo (4.5:1 sobre su fondo). */
 .catalogo p-message {
   --p-message-warn-color: var(--cs-texto);
