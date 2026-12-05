@@ -24,3 +24,27 @@ export const sinSesionGuard: CanActivateFn = async () => {
     ? true
     : router.createUrlTree(['/inicio']);
 };
+
+/** D-84: `true` si el correo del Cliente ya está verificado. */
+export function tieneCorreoVerificado(usuario: { readonly correoVerificadoEn?: string | null }): boolean {
+  return typeof usuario.correoVerificadoEn === 'string' && usuario.correoVerificadoEn !== '';
+}
+
+/**
+ * D-84: el catálogo y las demás pantallas de compra exigen el correo verificado. Sin él, el
+ * Cliente va a «Verifica tu correo». La API también lo exige (403 `CORREO_NO_VERIFICADO`).
+ */
+export const correoVerificadoGuard: CanActivateFn = async () => {
+  const router = inject(Router);
+  const sesion = await inject(GestorSesion).restaurar();
+  if (sesion === null) return router.createUrlTree(['/bienvenida']);
+  return tieneCorreoVerificado(sesion.usuario) ? true : router.createUrlTree(['/verifica-tu-correo']);
+};
+
+/** «Verifica tu correo» solo se muestra mientras falte verificarlo. */
+export const sinVerificarGuard: CanActivateFn = async () => {
+  const router = inject(Router);
+  const sesion = await inject(GestorSesion).restaurar();
+  if (sesion === null) return router.createUrlTree(['/bienvenida']);
+  return tieneCorreoVerificado(sesion.usuario) ? router.createUrlTree(['/inicio']) : true;
+};

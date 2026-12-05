@@ -1,0 +1,38 @@
+<ion-content>
+  <main class="cs-pagina cs-acceso">
+    <header class="cs-acceso__cabecera">
+      <app-logo variante="icono" />
+      <h1 class="cs-titulo">Verifica tu correo</h1>
+      <p class="cs-ayuda" id="verifica-correo-explicacion">
+        Para cuidar tu cuenta, antes de usar el catálogo confirma que <strong>{{ correo() }}</strong> es tuyo.
+        Te enviaremos un código de 6 dígitos.
+      </p>
+    </header>
+
+    @if (!enLinea()) {
+      <p-message severity="warn" icon="pi pi-wifi" role="status">
+        Necesitas conexión a internet para recibir y confirmar el código.
+      </p-message>
+    }
+
+    <app-verificar-correo [correo]="correo()" [enLinea]="enLinea()" (verificado)="alVerificar()" />
+
+    <p class="cs-ayuda">
+      ¿No es tu correo o no te llega? Revisa la carpeta de spam. Si te equivocaste al escribirlo, cierra
+      sesión y crea la cuenta de nuevo.
+    </p>
+    <button
+      pButton
+      type="button"
+      id="verifica-correo-salir"
+      severity="secondary"
+      [outlined]="true"
+      [rounded]="true"
+      [loading]="cerrando()"
+      (click)="salir()"
+    >
+      <i class="pi pi-sign-out" aria-hidden="true"></i>
+      Cerrar sesión
+    </button>
+  </main>
+</ion-content>

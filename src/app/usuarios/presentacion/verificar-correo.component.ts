@@ -4,8 +4,7 @@ import {
   DestroyRef,
   inject,
   input,
-  signal,
-} from '@angular/core';
+  signal, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
@@ -48,6 +47,8 @@ export class VerificarCorreoComponent {
   /** Correo registrado de la cuenta: a esa dirección se envía el código. */
   readonly correo = input.required<string>();
   readonly enLinea = input(true);
+  /** D-84: avisa cuando el correo quedó verificado (la pantalla «Verifica tu correo» continúa). */
+  readonly verificado = output<void>();
 
   private readonly solicitar = inject(SolicitarVerificacionCorreo);
   private readonly confirmar = inject(ConfirmarVerificacionCorreo);
@@ -112,9 +113,10 @@ export class VerificarCorreoComponent {
       this.mensajes.add({
         severity: 'success',
         summary: 'Correo verificado',
-        detail: 'Ahora puedes recuperar tu clave desde tu correo.',
+        detail: 'Listo: ya puedes usar el catálogo y recuperar tu clave desde tu correo.',
         life: 4000,
       });
+      this.verificado.emit();
     } catch (error) {
       this.mostrarErrorConfirmacion(error);
     } finally {

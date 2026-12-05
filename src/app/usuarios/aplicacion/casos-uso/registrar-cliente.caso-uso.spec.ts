@@ -14,6 +14,7 @@ const DATOS: DatosFormularioRegistro = {
   clave: 'Catalogo2026',
   confirmacionClave: 'Catalogo2026',
   fechaNacimiento: '1990-05-10',
+  declaraMayorEdad: true,
   aceptaPrivacidad: true,
 };
 
@@ -37,6 +38,7 @@ describe('RegistrarCliente (RF-USU-01, RNF-16, D-11, D-14)', () => {
       telefono: '+593991234567',
       clave: 'Catalogo2026',
       fechaNacimiento: '1990-05-10',
+      declaraMayorEdad: true,
       aceptaPrivacidad: true,
       versionPrivacidad: '2026-11-1',
     });
@@ -54,7 +56,7 @@ describe('RegistrarCliente (RF-USU-01, RNF-16, D-11, D-14)', () => {
 
     const cuerpo = api.registrar.mock.calls[0][0];
     expect(Object.keys(cuerpo).sort()).toEqual(
-      ['aceptaPrivacidad', 'clave', 'correo', 'fechaNacimiento', 'nombre', 'telefono', 'versionPrivacidad'].sort(),
+      ['aceptaPrivacidad', 'clave', 'correo', 'declaraMayorEdad', 'fechaNacimiento', 'nombre', 'telefono', 'versionPrivacidad'].sort(),
     );
   });
 

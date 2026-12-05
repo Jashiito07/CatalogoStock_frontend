@@ -13,4 +13,5 @@ export const environment: ConfiguracionEntorno = {
   apiEnMismoHost: false,
   // PROVISIONAL (D-37): se reemplaza por la URL HTTPS definitiva al desplegar el panel.
   urlPanel: 'https://panel.catalogostock.local',
+  googleClientIdWeb: '139012365246-89q8ijcd9nodhfhrh5rksk6m8o4aor0d.apps.googleusercontent.com',
 };

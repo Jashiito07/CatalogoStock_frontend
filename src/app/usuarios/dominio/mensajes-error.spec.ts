@@ -1,5 +1,5 @@
 import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
-import { ErrorSesionExpirada } from './errores';
+import { ErrorGoogleNoDisponible, ErrorSesionExpirada } from './errores';
 import { mensajeCodigoIncorrecto, mensajeDeError, MENSAJES_ERROR } from './mensajes-error';
 
 describe('Mensajes de error en español (contrato de usuarios)', () => {
@@ -133,5 +133,35 @@ describe('Mensajes de verificación y recuperación por correo (correo.md, RF-US
     expect(mensajeCodigoIncorrecto(1)).toContain('Intento 1 de 5.');
     expect(mensajeCodigoIncorrecto(4)).toContain('Intento 4 de 5.');
     expect(mensajeCodigoIncorrecto(5)).toContain('Agotaste los 5 intentos');
+  });
+});
+describe('Mensajes del ingreso con Google (D-83)', () => {
+  it('sin conexión y sin Google en el teléfono', () => {
+    expect(mensajeDeError(new ErrorSinConexion(), 'google')).toBe(
+      'Necesitas conexión para continuar con Google.',
+    );
+    expect(mensajeDeError(new ErrorGoogleNoDisponible(), 'google')).toBe(MENSAJES_ERROR.googleNoDisponible);
+  });
+
+  it('códigos propios del servidor', () => {
+    expect(mensajeDeError(new ErrorApi(401, 'TOKEN_GOOGLE_INVALIDO', 'x'), 'google')).toBe(
+      MENSAJES_ERROR.tokenGoogleInvalido,
+    );
+    expect(mensajeDeError(new ErrorApi(422, 'CORREO_GOOGLE_NO_VERIFICADO', 'x'), 'google')).toBe(
+      MENSAJES_ERROR.correoGoogleNoVerificado,
+    );
+    // 503 GOOGLE_NO_CONFIGURADO no se confunde con el correo caído.
+    expect(mensajeDeError(new ErrorApi(503, 'GOOGLE_NO_CONFIGURADO', 'x'), 'google')).toBe(
+      'El ingreso con Google no está disponible por ahora. Ingresa con tu correo y clave.',
+    );
+    expect(mensajeDeError(new ErrorApi(403, 'CUENTA_DESACTIVADA', 'x'), 'google')).toBe(
+      MENSAJES_ERROR.cuentaDesactivada,
+    );
+  });
+
+  it('403 NO_AUTORIZADO con Google es la cuenta del vendedor; en otro contexto, el mensaje general', () => {
+    const error = new ErrorApi(403, 'NO_AUTORIZADO', 'x');
+    expect(mensajeDeError(error, 'google')).toBe(MENSAJES_ERROR.vendedorConGoogle);
+    expect(mensajeDeError(error)).toBe(MENSAJES_ERROR.noAutorizado);
   });
 });

@@ -18,6 +18,12 @@ const config: CapacitorConfig = {
   webDir: 'dist/catalogostock-frontend/browser',
   ...(redLocal ? { server: { androidScheme: 'http', cleartext: true } } : {}),
   plugins: {
+    // D-83: solo se incluye Google. Facebook y los demás quedan fuera del APK (sin sus
+    // librerías ni el permiso de publicidad AD_ID que Google Play revisa).
+    SocialLogin: {
+      providers: { google: true, facebook: false, apple: false, twitter: false },
+      logLevel: 1,
+    },
     CapacitorSQLite: {
       androidIsEncryption: false,
     },

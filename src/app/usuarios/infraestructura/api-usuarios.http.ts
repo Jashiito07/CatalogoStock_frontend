@@ -12,8 +12,7 @@ import {
   SolicitudCambioClave,
   SolicitudMisDatos,
   SolicitudRecuperacion,
-  SolicitudRegistro,
-} from '../aplicacion/puertos/api-usuarios.puerto';
+  SolicitudRegistro, SolicitudGoogle } from '../aplicacion/puertos/api-usuarios.puerto';
 import { esAviso } from '../dominio/aviso-privacidad';
 import { esSesion, esUsuario, Sesion, Usuario } from '../dominio/sesion';
 
@@ -21,6 +20,8 @@ import { esSesion, esUsuario, Sesion, Usuario } from '../dominio/sesion';
 export const RUTAS_USUARIOS = {
   registro: '/usuarios/registro',
   ingresoCliente: '/autenticacion/ingreso/cliente',
+  // google-y-verificacion.md (D-83).
+  google: '/autenticacion/google',
   renovacion: '/autenticacion/renovacion',
   salida: '/autenticacion/salida',
   yo: '/usuarios/yo',
@@ -68,6 +69,10 @@ export class ApiUsuariosHttp implements ApiUsuarios {
     return this.leerSesion(
       this.http.post<unknown>(this.url(RUTAS_USUARIOS.ingresoCliente), credenciales),
     );
+  }
+
+  async ingresarConGoogle(solicitud: SolicitudGoogle): Promise<Sesion> {
+    return this.leerSesion(this.http.post<unknown>(this.url(RUTAS_USUARIOS.google), solicitud));
   }
 
   async renovar(tokenRenovacion: string): Promise<Sesion> {

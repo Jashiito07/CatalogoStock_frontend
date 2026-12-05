@@ -31,6 +31,7 @@ describe('ApiUsuariosHttp (docs/contrato-api/usuarios.md)', () => {
       telefono: '+593991234567',
       clave: 'Catalogo2026',
       fechaNacimiento: '1990-05-10',
+      declaraMayorEdad: true as const,
       aceptaPrivacidad: true as const,
       versionPrivacidad: '2026-11-1',
     };
@@ -86,6 +87,7 @@ describe('ApiUsuariosHttp (docs/contrato-api/usuarios.md)', () => {
       telefono: 'x',
       clave: 'x',
       fechaNacimiento: 'x',
+      declaraMayorEdad: true,
       aceptaPrivacidad: true,
       versionPrivacidad: 'x',
     });
