@@ -1,0 +1,152 @@
+.carrito__encabezado {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-1);
+}
+
+/* RNF-11: el texto de los avisos usa el color de texto del tema (4.5:1 sobre su fondo). */
+.carrito p-message {
+  --p-message-warn-color: var(--cs-texto);
+  --p-message-error-color: var(--cs-texto);
+}
+
+.carrito__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:host ::ng-deep .carrito__tarjeta .p-card-body {
+  gap: var(--cs-espacio-3);
+}
+
+/* Separa la foto, el aviso y los botones dentro de la tarjeta (sin esto se montan). */
+:host ::ng-deep .carrito__tarjeta .p-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-3);
+}
+
+.carrito__fila {
+  display: flex;
+  gap: var(--cs-espacio-3);
+}
+
+.carrito__imagen {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  overflow: hidden;
+  color: var(--cs-texto2);
+  background: var(--cs-sup2);
+  border-radius: var(--cs-radio-control);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.carrito__tarjeta--no-disponible .carrito__imagen {
+  opacity: 0.55;
+}
+
+.carrito__datos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.carrito__marca {
+  font-size: var(--cs-texto-xs);
+  font-weight: 700;
+  color: var(--cs-texto2);
+  text-transform: uppercase;
+}
+
+.carrito__nombre {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.carrito__precio {
+  color: var(--cs-texto2);
+}
+
+.carrito__cantidad {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-espacio-2);
+
+  label {
+    font-weight: 600;
+  }
+}
+
+:host ::ng-deep .carrito__campo-cantidad {
+  width: 3.5rem;
+  text-align: center;
+}
+
+.carrito__total {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.carrito__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--cs-espacio-1);
+}
+
+:host ::ng-deep .carrito__resumen .p-card-body {
+  gap: var(--cs-espacio-2);
+}
+
+.carrito__subtotal {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--cs-espacio-2);
+  font-size: 1.125rem;
+
+  strong {
+    font-size: 1.5rem;
+  }
+}
+
+.carrito__aviso {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-espacio-2);
+}
+
+.carrito__vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cs-espacio-2);
+  padding: var(--cs-espacio-6) var(--cs-espacio-3);
+  text-align: center;
+
+  > .pi {
+    font-size: 2.5rem;
+    color: var(--cs-pri-t);
+  }
+
+  h2 {
+    margin: 0;
+  }
+}

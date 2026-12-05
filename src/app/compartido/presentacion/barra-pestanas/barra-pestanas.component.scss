@@ -30,9 +30,23 @@
   border-radius: var(--cs-radio-tarjeta);
   cursor: pointer;
 
-  > .pi {
+  > .pi,
+  .barra__icono > .pi {
     font-size: 1.25rem;
   }
+}
+
+/* F5 / RNF-12: la insignia del carrito va sobre el ícono, con el Acento y texto oscuro (RNF-11). */
+.barra__icono {
+  position: relative;
+  display: inline-flex;
+}
+
+.barra__insignia {
+  position: absolute;
+  top: -0.5rem;
+  inset-inline-end: -0.85rem;
+  pointer-events: none;
 }
 
 .barra__etiqueta {

@@ -24,6 +24,7 @@ import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { skip } from 'rxjs';
 
+import { AccionesProducto } from '../../carrito/presentacion/acciones-producto';
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { ErrorSinConexion } from '../../compartido/dominio/error-api';
 import { BandaMarcaComponent } from '../../compartido/presentacion/banda-marca/banda-marca.component';
@@ -112,6 +113,8 @@ export class CatalogoPage implements OnInit {
   protected readonly esqueletos = [1, 2, 3, 4];
 
   /** Producto abierto en la hoja inferior; se conserva al cerrar para la animación. */
+  /** F5: agregar al carrito y guardar desde el detalle (RF-CAR-01, RF-CAR-05). */
+  protected readonly acciones = inject(AccionesProducto);
   protected readonly seleccionado = signal<VistaProducto | null>(null);
   protected readonly hojaAbierta = signal(false);
 

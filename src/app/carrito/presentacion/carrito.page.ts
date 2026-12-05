@@ -1,0 +1,156 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { IonContent, IonFooter } from '@ionic/angular';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { ConfirmDialog } from 'primeng/confirmdialog';
+import { InputNumber } from 'primeng/inputnumber';
+import { Message } from 'primeng/message';
+import { Tag } from 'primeng/tag';
+
+import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
+import { CANTIDAD_MAXIMA, CANTIDAD_MINIMA } from '../dominio/carrito';
+import { AgregarPorCodigoComponent } from './agregar-por-codigo.component';
+import { CarritoEnPantalla } from './carrito-en-pantalla';
+import { recargarAlActualizarCatalogo } from './recargar-al-actualizar-catalogo';
+import { aVistaLinea, enDolares, VistaLinea } from './vista-carrito';
+
+/**
+ * Carrito (F5: RF-CAR-01 a RF-CAR-05; CA-13, CA-14; D-86 a D-88). Funciona sin conexión: lee
+ * y escribe en SQLite. El subtotal es exacto y se recalcula al momento; eliminar pide
+ * confirmación (RNF-12). El precio y la disponibilidad finales los decide el servidor (F6).
+ */
+@Component({
+  selector: 'app-carrito',
+  imports: [
+    IonContent,
+    IonFooter,
+    FormsModule,
+    RouterLink,
+    ButtonDirective,
+    Card,
+    ConfirmDialog,
+    InputNumber,
+    Message,
+    Tag,
+    BarraPestanasComponent,
+    AgregarPorCodigoComponent,
+  ],
+  templateUrl: './carrito.page.html',
+  styleUrl: './carrito.page.scss',
+  providers: [ConfirmationService],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CarritoPage {
+  protected readonly carrito = inject(CarritoEnPantalla);
+
+  constructor() {
+    recargarAlActualizarCatalogo();
+  }
+  private readonly confirmacion = inject(ConfirmationService);
+  private readonly mensajes = inject(MessageService);
+
+  protected readonly minimo = CANTIDAD_MINIMA;
+  protected readonly maximo = CANTIDAD_MAXIMA;
+  protected readonly lineas = computed<VistaLinea[]>(() => this.carrito.lineas().map(aVistaLinea));
+  protected readonly subtotal = computed(() => enDolares(this.carrito.subtotal()));
+  protected readonly resumen = this.carrito.resumen;
+  /** Producto con una acción en curso (evita el doble toque). */
+  protected readonly ocupado = signal<string | null>(null);
+
+  ionViewWillEnter(): void {
+    void this.carrito.recargar();
+  }
+
+  protected textoUnidades(unidades: number): string {
+    return unidades === 1 ? '1 unidad' : `${unidades} unidades`;
+  }
+
+  /**
+   * Cambios de cantidad en fila: cada uno se guarda después del anterior, así el último toque es el
+   * que queda. El control no se desactiva mientras guarda: si se desactiva, PrimeNG no recibe el
+   * «soltar» del botón − / + y sigue sumando solo.
+   */
+  private colaCantidades: Promise<void> = Promise.resolve();
+
+  protected cambiarCantidad(linea: VistaLinea, valor: number | string | null): Promise<void> {
+    const cantidad = typeof valor === 'number' ? valor : Number(valor);
+    if (!Number.isFinite(cantidad) || cantidad === linea.cantidad) return this.colaCantidades;
+    this.colaCantidades = this.colaCantidades.then(() => this.guardarCantidad(linea.id, cantidad));
+    return this.colaCantidades;
+  }
+
+  private async guardarCantidad(id: string, cantidad: number): Promise<void> {
+    try {
+      await this.carrito.cambiarCantidad(id, cantidad);
+    } catch {
+      this.mensajes.add({
+        severity: 'error',
+        summary: 'No se pudo actualizar el carrito',
+        detail: 'Inténtalo de nuevo.',
+        life: 5000,
+      });
+    }
+  }
+
+  protected confirmarEliminar(linea: VistaLinea): void {
+    this.confirmacion.confirm({
+      key: 'carrito',
+      header: '¿Quitar del carrito?',
+      message: `Se quitará «${linea.nombre}» de tu carrito.`,
+      icon: 'pi pi-trash',
+      acceptLabel: 'Quitar',
+      rejectLabel: 'Cancelar',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => void this.eliminar(linea),
+    });
+  }
+
+  protected async moverAGuardados(linea: VistaLinea): Promise<void> {
+    const hecho = await this.ejecutar(linea, () => this.carrito.moverAGuardados(linea.id));
+    if (hecho) {
+      this.mensajes.add({
+        severity: 'success',
+        summary: 'Guardado para después',
+        detail: `«${linea.nombre}» está ahora en Guardados.`,
+        life: 3000,
+      });
+    }
+  }
+
+  private async eliminar(linea: VistaLinea): Promise<void> {
+    const hecho = await this.ejecutar(linea, () => this.carrito.eliminar(linea.id));
+    if (hecho) {
+      this.mensajes.add({
+        severity: 'info',
+        summary: 'Producto quitado',
+        detail: `«${linea.nombre}» salió de tu carrito.`,
+        life: 3000,
+      });
+    }
+  }
+
+  private async ejecutar(linea: VistaLinea, accion: () => Promise<void>): Promise<boolean> {
+    if (this.ocupado() !== null) return false;
+    this.ocupado.set(linea.id);
+    try {
+      await accion();
+      return true;
+    } catch (error) {
+      this.mensajes.add({
+        severity: 'error',
+        summary: 'No se pudo actualizar el carrito',
+        detail: error instanceof Error && error.name === 'ErrorProductoNoDisponible'
+          ? error.message
+          : 'Inténtalo de nuevo.',
+        life: 5000,
+      });
+      return false;
+    } finally {
+      this.ocupado.set(null);
+    }
+  }
+}

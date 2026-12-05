@@ -4,7 +4,7 @@ import { CatalogoDescargado, CatalogoLocal } from '../aplicacion/puertos/catalog
 import { claveDeBusqueda, textoBuscable } from '../dominio/catalogo-local';
 import { ConsultaProductos, PaginaProductos } from '../dominio/consulta';
 import { Marca } from '../dominio/marca';
-import { esDisponibilidad, ImagenProducto, Producto } from '../dominio/producto';
+import { esDisponibilidad, ImagenProducto, normalizarCodigo, Producto } from '../dominio/producto';
 
 /** Clave en `metadatos` con la fecha de la última descarga (D-81). */
 export const CLAVE_ACTUALIZADO_EN = 'catalogo_actualizado_en';
@@ -21,6 +21,7 @@ interface FilaMarca {
 
 interface FilaProducto extends FilaMarcaDeProducto {
   readonly id: string;
+  readonly codigo: string | null;
   readonly nombre: string;
   readonly precio: string;
   readonly descripcion: string;
@@ -38,7 +39,7 @@ interface FilaMarcaDeProducto {
 }
 
 const COLUMNAS_PRODUCTO =
-  'p.id, p.nombre, p.precio, p.descripcion, p.disponibilidad, p.imagenes, ' +
+  'p.id, p.codigo, p.nombre, p.precio, p.descripcion, p.disponibilidad, p.imagenes, ' +
   'm.id AS marca_id, m.nombre AS marca_nombre, m.color AS marca_color, ' +
   'm.color_acento AS marca_color_acento, m.texto_sobre_color AS marca_texto_sobre_color, ' +
   'm.texto_sobre_acento AS marca_texto_sobre_acento';
@@ -81,6 +82,7 @@ function aProducto(fila: FilaProducto): Producto {
     descripcion: fila.descripcion,
     disponibilidad: esDisponibilidad(fila.disponibilidad) ? fila.disponibilidad : 'DISPONIBLE',
     imagenes: leerImagenes(fila.imagenes),
+    codigo: fila.codigo ?? null,
   };
 }
 
@@ -120,7 +122,8 @@ export class CatalogoLocalSqlite implements CatalogoLocal {
         (producto, posicion): SentenciaSql => ({
           sql:
             'INSERT OR REPLACE INTO productos_locales (id, posicion, nombre, busqueda, marca_id, ' +
-            'precio, descripcion, disponibilidad, imagenes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'precio, descripcion, disponibilidad, imagenes, codigo, codigo_busqueda) ' +
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           parametros: [
             producto.id,
             posicion,
@@ -139,6 +142,8 @@ export class CatalogoLocalSqlite implements CatalogoLocal {
                 principal,
               })),
             ),
+            producto.codigo ?? null,
+            normalizarCodigo(producto.codigo) || null,
           ],
         }),
       ),
@@ -198,6 +203,28 @@ export class CatalogoLocalSqlite implements CatalogoLocal {
         'JOIN marcas_locales m ON m.id = p.marca_id ORDER BY p.posicion',
     );
     return filas.map(aProducto);
+  }
+
+  async buscarPorIds(ids: readonly string[]): Promise<readonly Producto[]> {
+    if (ids.length === 0) return [];
+    const marcadores = ids.map(() => '?').join(', ');
+    const filas = await this.baseDatos.consultar<FilaProducto>(
+      `SELECT ${COLUMNAS_PRODUCTO} FROM productos_locales p ` +
+        `JOIN marcas_locales m ON m.id = p.marca_id WHERE p.id IN (${marcadores})`,
+      ids,
+    );
+    return filas.map(aProducto);
+  }
+
+  async buscarPorCodigo(marcaId: string, codigo: string): Promise<Producto | null> {
+    const clave = normalizarCodigo(codigo);
+    if (clave === '') return null;
+    const [fila] = await this.baseDatos.consultar<FilaProducto>(
+      `SELECT ${COLUMNAS_PRODUCTO} FROM productos_locales p ` +
+        'JOIN marcas_locales m ON m.id = p.marca_id WHERE p.marca_id = ? AND p.codigo_busqueda = ? LIMIT 1',
+      [marcaId, clave],
+    );
+    return fila ? aProducto(fila) : null;
   }
 
   async actualizadoEn(): Promise<string | null> {

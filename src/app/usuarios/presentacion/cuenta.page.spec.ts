@@ -160,13 +160,13 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
     expect(enlace?.getAttribute('href')).toBe('/cambiar-clave');
   });
 
-  it('rediseño: muestra la barra inferior con Cuenta activa y Carrito/Guardados como «Próximamente»', async () => {
+  it('rediseño: muestra la barra inferior con las 6 pestañas activas, incluidos Carrito y Guardados (F5)', async () => {
     const { elemento } = await abrir();
 
     const barra = elemento.querySelector('app-barra-pestanas');
     expect(barra?.querySelectorAll('.barra__pestana')).toHaveLength(6);
-    expect(barra?.querySelectorAll('button[disabled]')).toHaveLength(2);
-    expect(barra?.textContent).toContain('Próximamente');
+    expect(barra?.querySelectorAll('button[disabled]')).toHaveLength(0);
+    expect(barra?.textContent).not.toContain('Próximamente');
   });
 
   it('RF-USU-07: enlaza la política de privacidad, los términos y la eliminación web', async () => {

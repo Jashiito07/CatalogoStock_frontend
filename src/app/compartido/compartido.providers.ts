@@ -1,4 +1,4 @@
-import { DOCUMENT, inject, InjectionToken, Provider } from '@angular/core';
+import { DOCUMENT, inject, InjectionToken, Provider, Signal, signal } from '@angular/core';
 
 import { environment } from '../../environments/environment';
 import { UrlsPoliticas, urlsPoliticasDe } from './dominio/politicas';
@@ -16,6 +16,24 @@ export const BASE_DATOS_LOCAL = new InjectionToken<BaseDatosLocal>('BASE_DATOS_L
 
 /** Puerto del estado de la conexión del dispositivo. */
 export const CONECTIVIDAD = new InjectionToken<Conectividad>('CONECTIVIDAD');
+
+/**
+ * F5 / RNF-12: unidades en el carrito para la insignia de la barra de pestañas. Lo provee el
+ * módulo carrito; sin él vale 0 (así `compartido` no depende de `carrito`).
+ */
+export const CONTADOR_CARRITO = new InjectionToken<Signal<number>>('CONTADOR_CARRITO', {
+  providedIn: 'root',
+  factory: () => signal(0).asReadonly(),
+});
+
+/**
+ * D-89: tareas que borran los datos locales de una cuenta cuando el Cliente la elimina (por
+ * ejemplo, su carrito). Cada módulo agrega la suya con `multi: true`.
+ */
+export type LimpiezaDeCuenta = (usuarioId: string) => Promise<void>;
+export const LIMPIEZAS_DE_CUENTA = new InjectionToken<readonly LimpiezaDeCuenta[]>(
+  'LIMPIEZAS_DE_CUENTA',
+);
 
 /** URL base de la API (`…/api/v1`, sin barra final). */
 export const URL_API = new InjectionToken<string>('URL_API', {

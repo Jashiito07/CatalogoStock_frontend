@@ -120,7 +120,7 @@ describe('aplicarMigraciones', () => {
   it('rechaza una base local más nueva que la app', async () => {
     const ejecutor = new EjecutorFalso();
     ejecutor.existeMetadatos = true;
-    ejecutor.versionGuardada = '5';
+    ejecutor.versionGuardada = String(MIGRACIONES_LOCALES.length + 1);
 
     await expect(aplicarMigraciones(ejecutor, MIGRACIONES_LOCALES)).rejects.toThrow(ErrorMigracion);
   });

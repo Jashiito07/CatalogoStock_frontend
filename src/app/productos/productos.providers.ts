@@ -1,6 +1,7 @@
 import { inject, InjectionToken, Provider } from '@angular/core';
 
 import { BASE_DATOS_LOCAL, CONECTIVIDAD } from '../compartido/compartido.providers';
+import { BuscarPorCodigo } from './aplicacion/casos-uso/buscar-por-codigo.caso-uso';
 import { ConsultarMarcas } from './aplicacion/casos-uso/consultar-marcas.caso-uso';
 import { ConsultarProductos } from './aplicacion/casos-uso/consultar-productos.caso-uso';
 import { SincronizarCatalogo } from './aplicacion/casos-uso/sincronizar-catalogo.caso-uso';
@@ -40,6 +41,12 @@ export function proveerProductos(): Provider[] {
           inject(SincronizarCatalogo),
           inject(CONECTIVIDAD),
         ),
+    },
+    {
+      // D-90: agregar por código, sin conexión con el catálogo descargado.
+      provide: BuscarPorCodigo,
+      useFactory: () =>
+        new BuscarPorCodigo(inject(CATALOGO_LOCAL), inject(FOTOS_LOCALES), inject(CONECTIVIDAD)),
     },
     {
       provide: ConsultarMarcas,

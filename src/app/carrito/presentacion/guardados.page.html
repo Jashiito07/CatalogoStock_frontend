@@ -1,0 +1,96 @@
+<ion-content>
+  <main class="cs-pagina carrito">
+    <header class="carrito__encabezado">
+      <p class="cs-kicker">Para después</p>
+      <h1 class="cs-titulo">Guardados</h1>
+      <p class="cs-ayuda">Los productos que guardaste siguen aquí aunque cierres la app.</p>
+    </header>
+
+    @if (carrito.error(); as error) {
+      <p-message severity="error" icon="pi pi-exclamation-triangle" role="alert">{{ error }}</p-message>
+    }
+
+    @if (lineas().length === 0) {
+      @if (carrito.listo()) {
+        <section class="carrito__vacio" role="status">
+          <i class="pi pi-heart" aria-hidden="true"></i>
+          <h2>Aún no tienes productos guardados</h2>
+          <p class="cs-ayuda">Abre un producto y toca «Guardar para después».</p>
+          <a pButton routerLink="/catalogo" [rounded]="true" id="guardados-ir-catalogo">
+            <i class="pi pi-search" aria-hidden="true"></i>
+            Explorar el catálogo
+          </a>
+        </section>
+      }
+    } @else {
+      <ul class="carrito__lista" aria-label="Productos guardados">
+        @for (linea of lineas(); track linea.id) {
+          <li data-prueba="linea-guardado">
+            <p-card class="carrito__tarjeta" [class.carrito__tarjeta--no-disponible]="!linea.disponible">
+              <div class="carrito__fila">
+                <div class="carrito__imagen" aria-hidden="true">
+                  @if (linea.imagenUrl) {
+                    <img [src]="linea.imagenUrl" alt="" loading="lazy" />
+                  } @else {
+                    <i class="pi pi-image"></i>
+                  }
+                </div>
+                <div class="carrito__datos">
+                  <span class="carrito__marca">{{ linea.marca }}</span>
+                  <h2 class="carrito__nombre">{{ linea.nombre }}</h2>
+                  <span class="carrito__precio cs-cifra">{{ linea.precio }}</span>
+                  @if (linea.cambioDePrecio; as cambio) {
+                    <p-tag severity="info" icon="pi pi-info-circle" [value]="cambio" />
+                  }
+                </div>
+              </div>
+
+              @if (linea.noDisponible; as aviso) {
+                <p-message severity="warn" icon="pi pi-clock" size="small" data-prueba="no-disponible">
+                  {{ aviso }}
+                </p-message>
+              }
+
+              <div class="carrito__acciones">
+                <button
+                  pButton
+                  type="button"
+                  size="small"
+                  [rounded]="true"
+                  [disabled]="!linea.disponible || ocupado() !== null"
+                  [loading]="ocupado() === linea.id"
+                  (click)="moverAlCarrito(linea)"
+                  [attr.aria-label]="'Mover ' + linea.nombre + ' al carrito'"
+                  data-prueba="mover-al-carrito"
+                >
+                  <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+                  Mover al carrito
+                </button>
+                <button
+                  pButton
+                  type="button"
+                  severity="danger"
+                  [text]="true"
+                  size="small"
+                  [disabled]="ocupado() !== null"
+                  (click)="confirmarQuitar(linea)"
+                  [attr.aria-label]="'Quitar ' + linea.nombre + ' de guardados'"
+                  data-prueba="quitar-guardado"
+                >
+                  <i class="pi pi-trash" aria-hidden="true"></i>
+                  Quitar
+                </button>
+              </div>
+            </p-card>
+          </li>
+        }
+      </ul>
+    }
+  </main>
+</ion-content>
+
+<ion-footer>
+  <app-barra-pestanas />
+</ion-footer>
+
+<p-confirmdialog key="guardados" />

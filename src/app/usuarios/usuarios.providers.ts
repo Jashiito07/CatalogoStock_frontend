@@ -1,6 +1,6 @@
 import { inject, InjectionToken, Provider } from '@angular/core';
 
-import { BASE_DATOS_LOCAL, CONECTIVIDAD } from '../compartido/compartido.providers';
+import { BASE_DATOS_LOCAL, CONECTIVIDAD, LIMPIEZAS_DE_CUENTA } from '../compartido/compartido.providers';
 import { EliminarMiCuenta } from './aplicacion/casos-uso/eliminar-mi-cuenta.caso-uso';
 import { ActualizarMisDatos } from './aplicacion/casos-uso/actualizar-mis-datos.caso-uso';
 import { ActualizarUsuarioActual } from './aplicacion/casos-uso/actualizar-usuario-actual.caso-uso';
@@ -88,7 +88,12 @@ export function proveerUsuarios(): Provider[] {
     {
       provide: EliminarMiCuenta,
       useFactory: () =>
-        new EliminarMiCuenta(inject(API_USUARIOS), inject(GestorSesion), inject(CONECTIVIDAD)),
+        new EliminarMiCuenta(
+          inject(API_USUARIOS),
+          inject(GestorSesion),
+          inject(CONECTIVIDAD),
+          inject(LIMPIEZAS_DE_CUENTA, { optional: true }) ?? [],
+        ),
     },
     {
       provide: ActualizarMisDatos,

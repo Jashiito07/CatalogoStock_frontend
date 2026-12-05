@@ -75,6 +75,21 @@ export const routes: Routes = [
       import('./productos/presentacion/catalogo.page').then((m) => m.CatalogoPage),
   },
   {
+    // F5: carrito (RF-CAR-01 a RF-CAR-05; D-86 a D-89). Funciona sin conexión.
+    path: 'carrito',
+    title: 'Carrito · CatálogoStock',
+    canActivate: [conSesionGuard, correoVerificadoGuard],
+    loadComponent: () => import('./carrito/presentacion/carrito.page').then((m) => m.CarritoPage),
+  },
+  {
+    // F5: guardados para después (RF-CAR-05, RF-CAR-06, CA-15).
+    path: 'guardados',
+    title: 'Guardados · CatálogoStock',
+    canActivate: [conSesionGuard, correoVerificadoGuard],
+    loadComponent: () =>
+      import('./carrito/presentacion/guardados.page').then((m) => m.GuardadosPage),
+  },
+  {
     // P-033 / D-65: catálogos de campaña en PDF (descargar, abrir sin conexión, quitar).
     path: 'catalogos',
     title: 'Catálogos · CatálogoStock',

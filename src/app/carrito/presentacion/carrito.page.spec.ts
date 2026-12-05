@@ -1,0 +1,231 @@
+import { Type } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { MessageService } from 'primeng/api';
+
+import { CONTADOR_CARRITO } from '../../compartido/compartido.providers';
+import { crearEstadoCatalogoLocalFalso } from '../../productos/pruebas/estado-catalogo-local-falso';
+import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
+import { BuscarPorCodigo } from '../../productos/aplicacion/casos-uso/buscar-por-codigo.caso-uso';
+import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
+import { SESION_CORREO_VERIFICADO } from '../../usuarios/pruebas/datos-de-prueba';
+import { AlmacenSesionEnMemoria, ConectividadFalsa, crearApiFalsa } from '../../usuarios/pruebas/dobles';
+import { GestionCarrito } from '../aplicacion/gestion-carrito';
+import {
+  CatalogoParaCarritoFalso,
+  ConsultaDisponibilidadFalsa,
+  productoParaCarrito,
+  RepositorioCarritoEnMemoria,
+} from '../pruebas/dobles';
+import { CarritoEnPantalla } from './carrito-en-pantalla';
+import { CarritoPage } from './carrito.page';
+import { GuardadosPage } from './guardados.page';
+
+const esperar = () => new Promise((resolver) => setTimeout(resolver, 0));
+const USUARIO = SESION_CORREO_VERIFICADO.usuario.id;
+
+describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
+  let repositorio: RepositorioCarritoEnMemoria;
+  let catalogo: CatalogoParaCarritoFalso;
+  let gestion: GestionCarrito;
+  let buscador: { marcas: ReturnType<typeof vi.fn>; ejecutar: ReturnType<typeof vi.fn> };
+  let catalogoLocal: ReturnType<typeof crearEstadoCatalogoLocalFalso>;
+
+  async function prepararModulo(): Promise<void> {
+    const gestor = new GestorSesion(crearApiFalsa(), new AlmacenSesionEnMemoria(SESION_CORREO_VERIFICADO));
+    await gestor.restaurar();
+    catalogoLocal = crearEstadoCatalogoLocalFalso();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'catalogo', children: [] }]),
+        catalogoLocal.proveedor,
+        MessageService,
+        { provide: GestorSesion, useValue: gestor },
+        { provide: GestionCarrito, useValue: gestion },
+        { provide: BuscarPorCodigo, useValue: buscador },
+        { provide: CONTADOR_CARRITO, useFactory: () => TestBed.inject(CarritoEnPantalla).contador },
+      ],
+    });
+  }
+
+  async function abrir<T>(pagina: Type<T>): Promise<{ fixture: ComponentFixture<T>; elemento: HTMLElement }> {
+    const fixture = TestBed.createComponent(pagina);
+    await TestBed.inject(CarritoEnPantalla).recargar();
+    fixture.detectChanges();
+    await esperar();
+    fixture.detectChanges();
+    return { fixture, elemento: fixture.nativeElement as HTMLElement };
+  }
+
+  async function refrescar(fixture: ComponentFixture<unknown>): Promise<void> {
+    await esperar();
+    await esperar();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    buscador = { marcas: vi.fn(async () => []), ejecutar: vi.fn(async () => null) };
+    repositorio = new RepositorioCarritoEnMemoria();
+    catalogo = new CatalogoParaCarritoFalso([
+      productoParaCarrito('crema', '12.50', 'Crema hidratante'),
+      productoParaCarrito('labial', '7.99', 'Labial rojo'),
+    ]);
+    gestion = new GestionCarrito(
+      repositorio,
+      catalogo,
+      new ConsultaDisponibilidadFalsa({
+        perfume: { disponibilidad: 'PENDIENTE_REPOSICION', fechaReposicion: '2026-12-20' },
+      }),
+      new ConectividadFalsa(true),
+    );
+    await prepararModulo();
+  });
+
+  it('carrito vacío: lo explica y ofrece ir al catálogo', async () => {
+    const { elemento } = await abrir(CarritoPage);
+    expect(elemento.textContent).toContain('Tu carrito está vacío');
+    expect(elemento.querySelector('#carrito-ir-catalogo')?.getAttribute('href')).toBe('/catalogo');
+  });
+
+  it('CA-13: muestra cada producto con su total y el subtotal exacto; el contador de la barra suma las unidades', async () => {
+    await gestion.agregar(USUARIO, 'crema');
+    await gestion.agregar(USUARIO, 'crema');
+    await gestion.agregar(USUARIO, 'labial');
+    const { elemento } = await abrir(CarritoPage);
+
+    expect(elemento.querySelectorAll('[data-prueba="linea-carrito"]')).toHaveLength(2);
+    expect(
+      Array.from(elemento.querySelectorAll('[data-prueba="total-linea"]')).map((e) => e.textContent?.trim()),
+    ).toEqual(['$25.00', '$7.99']);
+    expect(elemento.querySelector('[data-prueba="subtotal"]')?.textContent).toContain('$32.99');
+    expect(elemento.textContent).toContain('Subtotal (3 unidades)');
+    expect(elemento.textContent).toContain('El precio y la disponibilidad finales se confirman al enviar el pedido.');
+    expect(elemento.querySelector('[data-prueba="contador-carrito"]')?.textContent).toContain('3');
+  });
+
+  it('CA-13: cambiar la cantidad recalcula el subtotal al momento', async () => {
+    await gestion.agregar(USUARIO, 'labial');
+    const { fixture, elemento } = await abrir(CarritoPage);
+
+    await (fixture.componentInstance as unknown as {
+      cambiarCantidad(linea: { id: string; cantidad: number }, valor: number): Promise<void>;
+    }).cambiarCantidad({ id: 'labial', cantidad: 1 }, 4);
+    await refrescar(fixture);
+
+    expect(elemento.querySelector('[data-prueba="subtotal"]')?.textContent).toContain('$31.96');
+  });
+
+  it('CA-13: varios toques seguidos guardan en orden y queda la última cantidad; el control no se bloquea', async () => {
+    await gestion.agregar(USUARIO, 'labial');
+    const { fixture, elemento } = await abrir(CarritoPage);
+    const pagina = fixture.componentInstance as unknown as {
+      cambiarCantidad(linea: { id: string; cantidad: number }, valor: number): Promise<void>;
+    };
+
+    void pagina.cambiarCantidad({ id: 'labial', cantidad: 1 }, 2);
+    void pagina.cambiarCantidad({ id: 'labial', cantidad: 2 }, 3);
+    await pagina.cambiarCantidad({ id: 'labial', cantidad: 3 }, 2);
+    await refrescar(fixture);
+
+    expect((await repositorio.listarCarrito(USUARIO))[0].cantidad).toBe(2);
+    expect(elemento.querySelector('p-inputnumber input')?.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('CA-14: quitar pide confirmación; al aceptar sale del carrito y avisa con un toast', async () => {
+    await gestion.agregar(USUARIO, 'crema');
+    await gestion.agregar(USUARIO, 'labial');
+    const { fixture, elemento } = await abrir(CarritoPage);
+    const aviso = vi.spyOn(TestBed.inject(MessageService), 'add');
+
+    elemento.querySelector<HTMLButtonElement>('[data-prueba="eliminar"]')?.click();
+    await refrescar(fixture);
+    expect(document.body.textContent).toContain('¿Quitar del carrito?');
+    expect((await repositorio.listarCarrito(USUARIO))).toHaveLength(2);
+
+    const aceptar = Array.from(document.body.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button')).find(
+      (b) => b.textContent?.includes('Quitar'),
+    );
+    aceptar?.click();
+    await refrescar(fixture);
+
+    expect((await repositorio.listarCarrito(USUARIO)).map((i) => i.productoId)).toEqual(['labial']);
+    expect(elemento.querySelector('[data-prueba="subtotal"]')?.textContent).toContain('$7.99');
+    expect(aviso).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Producto quitado' }));
+  });
+
+  it('D-88 / D-81: tras descargar el catálogo se relee el carrito sin salir de la pantalla', async () => {
+    await gestion.agregar(USUARIO, 'labial');
+    const { fixture, elemento } = await abrir(CarritoPage);
+    expect(elemento.querySelector('[data-prueba="no-disponible"]')).toBeNull();
+
+    // El labial ya no viene en el catálogo descargado.
+    catalogo.productos = catalogo.productos.filter((p) => p.id !== 'labial');
+    catalogoLocal.estado.version.update((v) => v + 1);
+    fixture.detectChanges();
+    await refrescar(fixture);
+
+    expect(elemento.querySelector('[data-prueba="no-disponible"]')?.textContent).toContain('No disponible por ahora');
+  });
+
+  it('RNF-08: si la base local tarda en abrir, reintenta una vez y no muestra un error falso', async () => {
+    await gestion.agregar(USUARIO, 'labial');
+    const carrito = TestBed.inject(CarritoEnPantalla);
+    await carrito.recargar();
+    const lectura = vi.spyOn(gestion, 'cargarCarrito');
+
+    lectura.mockRejectedValueOnce(new Error('La base de datos local no respondió a tiempo.'));
+    await Promise.all([carrito.recargar(), carrito.recargar()]);
+    expect(carrito.error()).toBeNull();
+    expect(carrito.lineas()).toHaveLength(1);
+
+    lectura.mockRejectedValueOnce(new Error('falla')).mockRejectedValueOnce(new Error('falla'));
+    await carrito.recargar();
+    expect(carrito.error()).toContain('No se pudo leer tu carrito');
+  });
+
+  it('D-86 / D-88: avisa el cambio de precio y un producto no disponible no suma', async () => {
+    await gestion.agregar(USUARIO, 'crema');
+    await gestion.agregar(USUARIO, 'labial');
+    catalogo.productos = [productoParaCarrito('crema', '15.00', 'Crema hidratante')];
+    const { elemento } = await abrir(CarritoPage);
+
+    expect(elemento.querySelector('[data-prueba="cambio-precio"]')?.textContent).toContain(
+      'El precio cambió (antes $12.50)',
+    );
+    expect(elemento.querySelector('[data-prueba="no-disponible"]')?.textContent).toContain('No disponible por ahora.');
+    expect(elemento.querySelector('[data-prueba="subtotal"]')?.textContent).toContain('$15.00');
+    expect(elemento.textContent).toContain('Los productos no disponibles no suman al subtotal.');
+  });
+
+  it('CA-15 / CA-09: Guardados muestra la fecha de reposición del no disponible y mueve al carrito el disponible', async () => {
+    catalogo.productos.push(productoParaCarrito('perfume', '30.00', 'Perfume floral'));
+    await gestion.guardarParaDespues(USUARIO, 'perfume');
+    await gestion.guardarParaDespues(USUARIO, 'crema');
+    catalogo.productos = catalogo.productos.filter((p) => p.id !== 'perfume');
+    const { fixture, elemento } = await abrir(GuardadosPage);
+
+    const lineas = Array.from(elemento.querySelectorAll('[data-prueba="linea-guardado"]'));
+    const perfume = lineas.find((l) => l.textContent?.includes('Perfume floral'));
+    const crema = lineas.find((l) => l.textContent?.includes('Crema hidratante'));
+    expect(perfume?.textContent).toContain('Vuelve aprox. el 20/12/2026.');
+    expect(perfume?.querySelector<HTMLButtonElement>('[data-prueba="mover-al-carrito"]')?.disabled).toBe(true);
+
+    crema?.querySelector<HTMLButtonElement>('[data-prueba="mover-al-carrito"]')?.click();
+    await refrescar(fixture);
+
+    expect((await repositorio.listarCarrito(USUARIO)).map((i) => i.productoId)).toEqual(['crema']);
+    expect((await repositorio.listarGuardados(USUARIO)).map((i) => i.productoId)).toEqual(['perfume']);
+  });
+
+  it('la barra muestra Carrito y Guardados como pestañas activas', async () => {
+    const fixture = TestBed.createComponent(BarraPestanasComponent);
+    fixture.detectChanges();
+    const enlaces = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(enlaces).toContain('/carrito');
+    expect(enlaces).toContain('/guardados');
+  });
+});

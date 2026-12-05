@@ -52,13 +52,39 @@
         <p class="hoja__descripcion">{{ p.descripcion }}</p>
       }
 
-      <button pButton type="button" class="hoja__agregar" [rounded]="true" [fluid]="true" [disabled]="true">
-        <i class="pi pi-shopping-cart" aria-hidden="true"></i>
-        Agregar al carrito
-      </button>
+      <div class="hoja__acciones">
+        <button
+          pButton
+          type="button"
+          id="hoja-agregar"
+          class="hoja__agregar"
+          [rounded]="true"
+          [fluid]="true"
+          [disabled]="ocupado()"
+          (click)="agregar.emit(p.id)"
+        >
+          <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+          Agregar al carrito
+        </button>
+        <button
+          pButton
+          type="button"
+          id="hoja-guardar"
+          severity="secondary"
+          [outlined]="true"
+          [rounded]="true"
+          [fluid]="true"
+          [disabled]="ocupado() || guardado()"
+          [attr.aria-pressed]="guardado()"
+          (click)="guardar.emit(p.id)"
+        >
+          <i [class]="guardado() ? 'pi pi-heart-fill' : 'pi pi-heart'" aria-hidden="true"></i>
+          {{ guardado() ? 'Ya está en guardados' : 'Guardar para después' }}
+        </button>
+      </div>
       <p class="hoja__aviso cs-ayuda">
-        <i class="pi pi-clock" aria-hidden="true"></i>
-        Próximamente: el carrito llegará en una próxima versión.
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        El precio y la disponibilidad finales se confirman al enviar el pedido.
       </p>
     </article>
   }

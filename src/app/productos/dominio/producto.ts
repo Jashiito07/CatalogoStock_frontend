@@ -35,6 +35,8 @@ export interface Producto {
   readonly descripcion: string;
   readonly disponibilidad: Disponibilidad;
   readonly imagenes: readonly ImagenProducto[];
+  /** Código del catálogo de la marca (D-57); único por marca. `null` o ausente si no tiene. */
+  readonly codigo?: string | null;
 }
 
 /** Datos del producto como llegan de la API, antes de convertir el precio. */
@@ -46,6 +48,7 @@ export interface ProductoRemoto {
   readonly descripcion: string;
   readonly disponibilidad: Disponibilidad;
   readonly imagenes: readonly ImagenProducto[];
+  readonly codigo?: string | null;
 }
 
 export function esDisponibilidad(valor: unknown): valor is Disponibilidad {
@@ -78,13 +81,22 @@ export function esProductoRemoto(valor: unknown): valor is ProductoRemoto {
     typeof p['descripcion'] === 'string' &&
     esDisponibilidad(p['disponibilidad']) &&
     Array.isArray(p['imagenes']) &&
-    p['imagenes'].every(esImagen)
+    p['imagenes'].every(esImagen) &&
+    (p['codigo'] === undefined || p['codigo'] === null || typeof p['codigo'] === 'string')
   );
 }
 
 /** Convierte el producto de la API en el del dominio (precio exacto). */
 export function crearProducto(remoto: ProductoRemoto): Producto {
   return { ...remoto, precio: Dinero.desdeTexto(remoto.precio) };
+}
+
+/**
+ * D-90: código listo para comparar: sin espacios y en mayúsculas («12 345» = «12345»). Vacío si
+ * no hay código.
+ */
+export function normalizarCodigo(codigo: string | null | undefined): string {
+  return (codigo ?? '').replace(/\s+/g, '').toUpperCase();
 }
 
 /** Imagen principal: la marcada como principal o, si no hay, la de menor orden. */

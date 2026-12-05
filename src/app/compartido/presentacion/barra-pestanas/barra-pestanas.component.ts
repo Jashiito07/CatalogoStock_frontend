@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Badge } from 'primeng/badge';
+
+import { CONTADOR_CARRITO } from '../../compartido.providers';
 
 interface Pestana {
   readonly etiqueta: string;
@@ -9,15 +12,15 @@ interface Pestana {
 }
 
 /**
- * Pestañas de la app del Cliente. Carrito y Guardados se activan en sus fases (Fase 5).
+ * Pestañas de la app del Cliente. Carrito muestra la insignia con las unidades (RNF-12).
  * «Catálogos» lleva a los PDF de campaña (P-033, D-65).
  */
 const PESTANAS: readonly Pestana[] = [
   { etiqueta: 'Inicio', icono: 'pi pi-home', ruta: '/inicio' },
   { etiqueta: 'Explorar', icono: 'pi pi-search', ruta: '/catalogo' },
   { etiqueta: 'Catálogos', icono: 'pi pi-file-pdf', ruta: '/catalogos' },
-  { etiqueta: 'Carrito', icono: 'pi pi-shopping-cart', ruta: null },
-  { etiqueta: 'Guardados', icono: 'pi pi-heart', ruta: null },
+  { etiqueta: 'Carrito', icono: 'pi pi-shopping-cart', ruta: '/carrito' },
+  { etiqueta: 'Guardados', icono: 'pi pi-heart', ruta: '/guardados' },
   { etiqueta: 'Cuenta', icono: 'pi pi-user', ruta: '/cuenta' },
 ];
 
@@ -28,11 +31,12 @@ const PESTANAS: readonly Pestana[] = [
  */
 @Component({
   selector: 'app-barra-pestanas',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, Badge],
   templateUrl: './barra-pestanas.component.html',
   styleUrl: './barra-pestanas.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BarraPestanasComponent {
   protected readonly pestanas = PESTANAS;
+  protected readonly contadorCarrito = inject(CONTADOR_CARRITO);
 }
