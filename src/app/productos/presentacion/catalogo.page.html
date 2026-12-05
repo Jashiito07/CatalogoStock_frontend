@@ -178,7 +178,14 @@
     }
   </main>
 
-  <app-hoja-producto [producto]="seleccionado()" [(visible)]="hojaAbierta" />
+  <app-hoja-producto
+    [producto]="seleccionado()"
+    [(visible)]="hojaAbierta"
+    [guardado]="acciones.estaGuardado(seleccionado()?.id)"
+    [ocupado]="acciones.ocupado()"
+    (agregar)="acciones.agregar($event)"
+    (guardar)="acciones.guardar($event)"
+  />
   <p-confirmdialog key="fotos" />
 </ion-content>
 

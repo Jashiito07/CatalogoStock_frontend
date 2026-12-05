@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Mock, vi } from 'vitest';
+import { AccionesProducto } from '../../carrito/presentacion/acciones-producto';
+import { accionesFalsas } from '../../carrito/pruebas/dobles';
 import { crearEstadoCatalogoLocalFalso } from '../../productos/pruebas/estado-catalogo-local-falso';
 
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
@@ -65,6 +67,8 @@ describe('InicioClientePage (rediseño etapa 3, RF-CAT-03, RF-CAT-05, D-10)', { 
     marcas = vi.fn(async () => MARCAS_DE_PRUEBA);
     TestBed.configureTestingModule({
       providers: [
+        // F5: el detalle del producto agrega al carrito; aquí basta un doble.
+        { provide: AccionesProducto, useValue: accionesFalsas() },
         provideRouter([{ path: 'catalogo', children: [] }]),
         { provide: GestorSesion, useValue: null },
         { provide: CONECTIVIDAD, useValue: conectividad },
@@ -177,7 +181,7 @@ describe('InicioClientePage (rediseño etapa 3, RF-CAT-03, RF-CAT-05, D-10)', { 
     expect(enlace?.getAttribute('href')).toBe('/catalogos');
   });
 
-  it('el detalle se abre en una hoja inferior con foto, precio, disponibilidad y el carrito «Próximamente»', async () => {
+  it('el detalle se abre en una hoja inferior con foto, precio, disponibilidad y «Agregar al carrito» (F5)', async () => {
     const { fixture, elemento } = await abrir();
 
     elemento.querySelector<HTMLButtonElement>('.inicio__marca app-tarjeta-producto button')?.click();
@@ -188,10 +192,10 @@ describe('InicioClientePage (rediseño etapa 3, RF-CAT-03, RF-CAT-05, D-10)', { 
     expect(hoja?.textContent).toContain('Crema hidratante');
     expect(hoja?.textContent).toContain('$12.50');
     expect(hoja?.textContent).toContain('Disponible');
-    expect(hoja?.textContent).toContain('Próximamente');
+    expect(hoja?.textContent).toContain('El precio y la disponibilidad finales se confirman al enviar el pedido.');
     expect(hoja?.querySelector('img')?.getAttribute('src')).toBe('http://api/i/1.jpg');
     const agregar = hoja?.querySelector<HTMLButtonElement>('.hoja__agregar');
-    expect(agregar?.disabled).toBe(true);
+    expect(agregar?.disabled).toBe(false);
     // El producto no inventa datos: no hay tallas, existencias ni cuentas regresivas.
     expect(hoja?.textContent).not.toMatch(/talla|quedan|oferta/i);
   });
@@ -202,7 +206,7 @@ describe('InicioClientePage (rediseño etapa 3, RF-CAT-03, RF-CAT-05, D-10)', { 
     const enlaces = Array.from(elemento.querySelectorAll('app-barra-pestanas a')).map((a) =>
       a.getAttribute('href'),
     );
-    expect(enlaces).toEqual(['/inicio', '/catalogo', '/catalogos', '/cuenta']);
+    expect(enlaces).toEqual(['/inicio', '/catalogo', '/catalogos', '/carrito', '/guardados', '/cuenta']);
   });
 
   it('estado vacío: «Aún no hay productos» cuando no hay ninguno', async () => {

@@ -12,6 +12,7 @@ import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 
+import { AccionesProducto } from '../../carrito/presentacion/acciones-producto';
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { ErrorSinConexion } from '../../compartido/dominio/error-api';
 import { BandaMarcaComponent } from '../../compartido/presentacion/banda-marca/banda-marca.component';
@@ -85,6 +86,8 @@ export class InicioClientePage implements OnInit {
   protected readonly marcas = signal<readonly VistaMarca[]>([]);
   protected readonly bloques = signal<readonly BloqueMarca[]>([]);
 
+  /** F5: agregar al carrito y guardar desde el detalle (RF-CAR-01, RF-CAR-05). */
+  protected readonly acciones = inject(AccionesProducto);
   protected readonly seleccionado = signal<VistaProducto | null>(null);
   protected readonly hojaAbierta = signal(false);
 

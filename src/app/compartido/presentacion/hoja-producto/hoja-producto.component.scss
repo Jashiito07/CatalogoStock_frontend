@@ -68,6 +68,12 @@
   align-self: stretch;
 }
 
+.hoja__acciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-2);
+}
+
 .hoja__aviso {
   display: flex;
   align-items: center;

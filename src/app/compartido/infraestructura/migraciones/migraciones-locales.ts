@@ -77,4 +77,47 @@ export const MIGRACIONES_LOCALES: readonly MigracionLocal[] = [
       )`,
     ],
   },
+  {
+    // F5 / D-86 a D-89: carrito y guardados de cada cuenta (RF-CAR-01 a RF-CAR-06, RNF-08).
+    // Guardan una copia del nombre y la marca para mostrarlos aunque el producto ya no esté
+    // en el catálogo (D-88). El precio es texto decimal (sin flotantes).
+    version: 4,
+    nombre: '004-carrito',
+    sentencias: [
+      `CREATE TABLE IF NOT EXISTS carrito_items (
+        usuario_id TEXT NOT NULL,
+        producto_id TEXT NOT NULL,
+        cantidad INTEGER NOT NULL CHECK (cantidad BETWEEN 1 AND 99),
+        precio_al_agregar TEXT NOT NULL,
+        nombre TEXT NOT NULL,
+        marca_id TEXT NOT NULL,
+        marca_nombre TEXT NOT NULL,
+        agregado_en TEXT NOT NULL,
+        actualizado_en TEXT NOT NULL,
+        PRIMARY KEY (usuario_id, producto_id)
+      )`,
+      `CREATE TABLE IF NOT EXISTS guardados (
+        usuario_id TEXT NOT NULL,
+        producto_id TEXT NOT NULL,
+        precio_al_guardar TEXT NOT NULL,
+        nombre TEXT NOT NULL,
+        marca_id TEXT NOT NULL,
+        marca_nombre TEXT NOT NULL,
+        guardado_en TEXT NOT NULL,
+        PRIMARY KEY (usuario_id, producto_id)
+      )`,
+    ],
+  },
+  {
+    // D-90: «Agregar por código». El código del catálogo de la marca y su forma normalizada
+    // (sin espacios, en mayúsculas) para buscar sin conexión. Se llenan en la siguiente
+    // actualización del catálogo (D-81).
+    version: 5,
+    nombre: '005-codigo-producto',
+    sentencias: [
+      `ALTER TABLE productos_locales ADD COLUMN codigo TEXT`,
+      `ALTER TABLE productos_locales ADD COLUMN codigo_busqueda TEXT`,
+      `CREATE INDEX IF NOT EXISTS ix_productos_locales_codigo ON productos_locales (marca_id, codigo_busqueda)`,
+    ],
+  },
 ];

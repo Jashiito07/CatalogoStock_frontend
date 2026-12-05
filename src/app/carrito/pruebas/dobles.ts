@@ -1,0 +1,102 @@
+import { signal } from '@angular/core';
+import { vi } from 'vitest';
+
+import { Dinero } from '../../compartido/dominio/dinero';
+import {
+  CatalogoParaCarrito,
+  ConsultaDisponibilidad,
+  ProductoParaCarrito,
+  RepositorioCarrito,
+} from '../aplicacion/puertos/carrito.puertos';
+import { EstadoRemoto, ItemCarrito, ItemGuardado } from '../dominio/carrito';
+
+/** Dobles de prueba del módulo carrito. Datos ficticios. */
+
+export function accionesFalsas() {
+  return {
+    ocupado: signal(false),
+    estaGuardado: vi.fn(() => false),
+    agregar: vi.fn(async () => undefined),
+    guardar: vi.fn(async () => undefined),
+  };
+}
+
+export function productoParaCarrito(id: string, precio: string, nombre = `Producto ${id}`): ProductoParaCarrito {
+  return {
+    id,
+    precio: Dinero.desdeTexto(precio),
+    imagenUrl: `https://fotos.ejemplo.test/${id}.webp`,
+    copia: { productoId: id, nombre, marcaId: 'marca-1', marcaNombre: 'Yanbal' },
+  };
+}
+
+export class CatalogoParaCarritoFalso implements CatalogoParaCarrito {
+  constructor(public productos: ProductoParaCarrito[] = []) {}
+
+  async buscar(ids: readonly string[]): Promise<ReadonlyMap<string, ProductoParaCarrito>> {
+    return new Map(this.productos.filter((p) => ids.includes(p.id)).map((p) => [p.id, p]));
+  }
+}
+
+export class ConsultaDisponibilidadFalsa implements ConsultaDisponibilidad {
+  llamadas: string[][] = [];
+  fallo: Error | null = null;
+  constructor(public estados: Record<string, EstadoRemoto> = {}) {}
+
+  async consultar(ids: readonly string[]): Promise<ReadonlyMap<string, EstadoRemoto>> {
+    this.llamadas.push([...ids]);
+    if (this.fallo) throw this.fallo;
+    return new Map(ids.filter((id) => this.estados[id]).map((id) => [id, this.estados[id]]));
+  }
+}
+
+/** Repositorio en memoria con el mismo comportamiento que SQLite (por cuenta, D-89). */
+export class RepositorioCarritoEnMemoria implements RepositorioCarrito {
+  readonly carrito = new Map<string, ItemCarrito[]>();
+  readonly guardados = new Map<string, ItemGuardado[]>();
+
+  async listarCarrito(usuarioId: string): Promise<ItemCarrito[]> {
+    return [...(this.carrito.get(usuarioId) ?? [])];
+  }
+
+  async listarGuardados(usuarioId: string): Promise<ItemGuardado[]> {
+    return [...(this.guardados.get(usuarioId) ?? [])];
+  }
+
+  async guardarEnCarrito(usuarioId: string, item: ItemCarrito): Promise<void> {
+    const lista = this.carrito.get(usuarioId) ?? [];
+    const indice = lista.findIndex((i) => i.productoId === item.productoId);
+    if (indice >= 0) lista[indice] = { ...lista[indice], cantidad: item.cantidad };
+    else lista.push(item);
+    this.carrito.set(usuarioId, lista);
+  }
+
+  async quitarDelCarrito(usuarioId: string, productoId: string): Promise<void> {
+    this.carrito.set(usuarioId, (this.carrito.get(usuarioId) ?? []).filter((i) => i.productoId !== productoId));
+  }
+
+  async guardarParaDespues(usuarioId: string, item: ItemGuardado): Promise<void> {
+    const lista = this.guardados.get(usuarioId) ?? [];
+    if (!lista.some((i) => i.productoId === item.productoId)) lista.push(item);
+    this.guardados.set(usuarioId, lista);
+  }
+
+  async quitarGuardado(usuarioId: string, productoId: string): Promise<void> {
+    this.guardados.set(usuarioId, (this.guardados.get(usuarioId) ?? []).filter((i) => i.productoId !== productoId));
+  }
+
+  async moverAGuardados(usuarioId: string, item: ItemGuardado): Promise<void> {
+    await this.guardarParaDespues(usuarioId, item);
+    await this.quitarDelCarrito(usuarioId, item.productoId);
+  }
+
+  async moverAlCarrito(usuarioId: string, item: ItemCarrito): Promise<void> {
+    await this.guardarEnCarrito(usuarioId, item);
+    await this.quitarGuardado(usuarioId, item.productoId);
+  }
+
+  async borrarDeCuenta(usuarioId: string): Promise<void> {
+    this.carrito.delete(usuarioId);
+    this.guardados.delete(usuarioId);
+  }
+}

@@ -6,8 +6,24 @@
         [routerLink]="ruta"
         routerLinkActive="barra__pestana--activa"
         ariaCurrentWhenActive="page"
+        [attr.aria-label]="
+          ruta === '/carrito' && contadorCarrito() > 0
+            ? 'Carrito, ' + contadorCarrito() + ' en el carrito'
+            : null
+        "
       >
-        <i [class]="pestana.icono" aria-hidden="true"></i>
+        <span class="barra__icono">
+          <i [class]="pestana.icono" aria-hidden="true"></i>
+          @if (ruta === '/carrito' && contadorCarrito() > 0) {
+            <p-badge
+              aria-hidden="true"
+              class="barra__insignia"
+              [value]="contadorCarrito() > 99 ? '99+' : contadorCarrito()"
+              severity="warn"
+              data-prueba="contador-carrito"
+            />
+          }
+        </span>
         <span class="barra__etiqueta">{{ pestana.etiqueta }}</span>
       </a>
     } @else {

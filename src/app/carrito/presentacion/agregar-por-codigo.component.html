@@ -1,0 +1,137 @@
+<p-panel header="Agregar por código" [toggleable]="true" toggler="header" [(collapsed)]="colapsado" styleClass="por-codigo">
+  <p class="cs-ayuda por-codigo__ayuda">
+    Elige la marca y escribe el código que ves en su catálogo impreso o en PDF.
+  </p>
+
+  @if (marcas().length === 0) {
+    <p-message severity="info" icon="pi pi-info-circle" size="small">
+      Aún no hay un catálogo descargado. Conéctate a internet y abre Explorar para descargarlo.
+    </p-message>
+  } @else {
+    <form class="por-codigo__formulario" (ngSubmit)="buscar()">
+      <div class="por-codigo__campo">
+        <label for="por-codigo-marca">Marca</label>
+        <p-select
+          inputId="por-codigo-marca"
+          [options]="marcas()"
+          optionLabel="nombre"
+          optionValue="id"
+          placeholder="Elige la marca"
+          [ngModel]="marcaId()"
+          (ngModelChange)="cambiarMarca($event)"
+          name="marca"
+          [fluid]="true"
+        />
+      </div>
+      <div class="por-codigo__campo">
+        <label for="por-codigo-codigo">Código</label>
+        <input
+          pInputText
+          id="por-codigo-codigo"
+          name="codigo"
+          inputmode="text"
+          autocomplete="off"
+          maxlength="40"
+          placeholder="Por ejemplo, 12345"
+          [ngModel]="codigo()"
+          (ngModelChange)="cambiarCodigo($event)"
+          [fluid]="true"
+        />
+      </div>
+      <button
+        pButton
+        type="submit"
+        id="por-codigo-buscar"
+        [rounded]="true"
+        [disabled]="!puedeBuscar()"
+        [loading]="busqueda().tipo === 'buscando'"
+      >
+        <i class="pi pi-search" aria-hidden="true"></i>
+        Buscar
+      </button>
+    </form>
+
+    <div aria-live="polite">
+      @switch (busqueda().tipo) {
+        @case ('encontrado') {
+          @if (busqueda(); as resultado) {
+            @if (resultado.tipo === 'encontrado') {
+              <article class="por-codigo__resultado" data-prueba="resultado-codigo">
+                <div class="por-codigo__fila">
+                  <div class="por-codigo__imagen" aria-hidden="true">
+                    @if (resultado.producto.imagenUrl) {
+                      <img [src]="resultado.producto.imagenUrl" alt="" />
+                    } @else {
+                      <i class="pi pi-image"></i>
+                    }
+                  </div>
+                  <div class="por-codigo__datos">
+                    <span class="por-codigo__marca">
+                      {{ resultado.producto.marca.nombre }} · Código {{ resultado.codigo }}
+                    </span>
+                    <h3 class="por-codigo__nombre">{{ resultado.producto.nombre }}</h3>
+                    <div class="por-codigo__precio-fila">
+                      <span class="cs-cifra">{{ resultado.producto.precio }}</span>
+                      <app-etiqueta-estado
+                        [texto]="resultado.producto.estado.texto"
+                        [icono]="resultado.producto.estado.icono"
+                        [tipo]="resultado.producto.estado.tipo"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <p class="por-codigo__pregunta">¿Es este el producto que buscas?</p>
+                <div class="por-codigo__acciones">
+                  <button
+                    pButton
+                    type="button"
+                    id="por-codigo-agregar"
+                    [rounded]="true"
+                    [disabled]="acciones.ocupado()"
+                    (click)="agregar(resultado.producto)"
+                  >
+                    <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+                    Agregar al carrito
+                  </button>
+                  <button
+                    pButton
+                    type="button"
+                    severity="secondary"
+                    [outlined]="true"
+                    [rounded]="true"
+                    (click)="hojaAbierta.set(true)"
+                  >
+                    Ver más
+                  </button>
+                </div>
+              </article>
+              <app-hoja-producto
+                [producto]="resultado.producto"
+                [(visible)]="hojaAbierta"
+                [guardado]="acciones.estaGuardado(resultado.producto.id)"
+                [ocupado]="acciones.ocupado()"
+                (agregar)="acciones.agregar($event)"
+                (guardar)="acciones.guardar($event)"
+              />
+            }
+          }
+        }
+        @case ('no-encontrado') {
+          @if (busqueda(); as resultado) {
+            @if (resultado.tipo === 'no-encontrado') {
+              <p-message severity="warn" icon="pi pi-exclamation-triangle" data-prueba="codigo-no-encontrado">
+                No encontramos el código {{ resultado.codigo }} en {{ resultado.marca }}. Revisa el número o la
+                marca. Si el producto está agotado, tampoco aparece: pregunta a tu vendedor.
+              </p-message>
+            }
+          }
+        }
+        @case ('error') {
+          <p-message severity="error" icon="pi pi-times-circle" role="alert">
+            No se pudo buscar en el catálogo del celular. Inténtalo de nuevo.
+          </p-message>
+        }
+      }
+    </div>
+  }
+</p-panel>

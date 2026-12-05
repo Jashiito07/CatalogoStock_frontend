@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Mock, vi } from 'vitest';
+import { AccionesProducto } from '../../carrito/presentacion/acciones-producto';
+import { accionesFalsas } from '../../carrito/pruebas/dobles';
 import { crearEstadoCatalogoLocalFalso } from '../pruebas/estado-catalogo-local-falso';
 import { MessageService } from 'primeng/api';
 
@@ -59,6 +61,8 @@ describe('CatalogoPage (RF-CAT-03, RF-CAT-05, D-42)', { timeout: 30000 }, () => 
     marcas = vi.fn(async () => MARCAS_DE_PRUEBA);
     TestBed.configureTestingModule({
       providers: [
+        // F5: el detalle del producto agrega al carrito; aquí basta un doble.
+        { provide: AccionesProducto, useValue: accionesFalsas() },
         provideRouter([{ path: 'inicio', children: [] }]),
         { provide: CONECTIVIDAD, useValue: conectividad },
         { provide: ConsultarProductos, useValue: { ejecutar: productos } },
@@ -309,7 +313,7 @@ describe('CatalogoPage (RF-CAT-03, RF-CAT-05, D-42)', { timeout: 30000 }, () => 
     expect(hoja?.querySelector('p-image.p-image-preview, .p-image-preview')).not.toBeNull();
     expect(hoja?.querySelector('img')?.classList.contains('hoja__foto')).toBe(true);
     expect(hoja?.querySelector('img')?.getAttribute('alt')).toContain('Toca para verla completa');
-    expect(hoja?.querySelector<HTMLButtonElement>('.hoja__agregar')?.disabled).toBe(true);
+    expect(hoja?.querySelector<HTMLButtonElement>('.hoja__agregar')?.disabled).toBe(false);
   });
 
   it('una agotada se muestra con la imagen atenuada y la etiqueta «Agotado» con ícono', async () => {

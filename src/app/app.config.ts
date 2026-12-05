@@ -15,6 +15,7 @@ import { providePrimeNG } from 'primeng/config';
 
 import { LICENCIA_PRIMENG } from '../environments/licencia-primeng';
 import { routes } from './app.routes';
+import { proveerCarrito } from './carrito/carrito.providers';
 import { proveerCatalogos } from './catalogos/catalogos.providers';
 import { proveerCompartido } from './compartido/compartido.providers';
 import { opcionesLicencia } from './compartido/presentacion/tema/licencia-primeng';
@@ -62,5 +63,6 @@ export const appConfig: ApplicationConfig = {
     proveerUsuarios(),
     proveerProductos(),
     proveerCatalogos(),
+    proveerCarrito(),
   ],
 };
