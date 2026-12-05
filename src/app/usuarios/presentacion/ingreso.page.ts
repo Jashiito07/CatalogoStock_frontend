@@ -22,6 +22,7 @@ import { map } from 'rxjs';
 import { URL_PANEL } from '../../compartido/compartido.providers';
 import { CODIGOS_ERROR, ErrorApi } from '../../compartido/dominio/error-api';
 import { LogoComponent } from '../../compartido/presentacion/logo/logo.component';
+import { BotonGoogleComponent } from './boton-google.component';
 import { IniciarSesion } from '../aplicacion/casos-uso/iniciar-sesion.caso-uso';
 import { ErrorDatosFormulario } from '../dominio/errores';
 import { mensajeDeError, MENSAJES_ERROR } from '../dominio/mensajes-error';
@@ -62,6 +63,7 @@ interface AvisoIngreso {
   imports: [
     IonContent,
     LogoComponent,
+    BotonGoogleComponent,
     ReactiveFormsModule,
     RouterLink,
     Card,

@@ -21,3 +21,23 @@ export class ErrorDatosFormulario extends Error {
     this.name = 'ErrorDatosFormulario';
   }
 }
+
+/** D-83: la persona cerró la ventana de Google sin elegir una cuenta. No se muestra error. */
+export class ErrorGoogleCancelado extends Error {
+  constructor() {
+    super('Ingreso con Google cancelado.');
+    this.name = 'ErrorGoogleCancelado';
+  }
+}
+
+/** D-83: Google no entregó el comprobante (cuenta del dispositivo o configuración). */
+export class ErrorGoogleNoDisponible extends Error {
+  /**
+   * @param detalle Motivo técnico que dio Google o el plugin (por ejemplo, «[28444] Developer
+   *   console is not set up correctly»). Solo se muestra en las compilaciones de prueba.
+   */
+  constructor(readonly detalle: string | null = null) {
+    super('No pudimos conectar con tu cuenta de Google.');
+    this.name = 'ErrorGoogleNoDisponible';
+  }
+}

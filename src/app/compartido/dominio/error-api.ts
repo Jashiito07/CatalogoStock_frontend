@@ -70,5 +70,11 @@ export const CODIGOS_ERROR = {
   // correo.md (RF-USU-05, D-50).
   correoYaVerificado: 'CORREO_YA_VERIFICADO',
   correoNoDisponible: 'CORREO_NO_DISPONIBLE',
+  // google-y-verificacion.md (D-83, D-84).
+  registroIncompleto: 'REGISTRO_INCOMPLETO',
+  tokenGoogleInvalido: 'TOKEN_GOOGLE_INVALIDO',
+  correoGoogleNoVerificado: 'CORREO_GOOGLE_NO_VERIFICADO',
+  googleNoConfigurado: 'GOOGLE_NO_CONFIGURADO',
+  correoNoVerificado: 'CORREO_NO_VERIFICADO',
   errorInterno: 'ERROR_INTERNO',
 } as const;

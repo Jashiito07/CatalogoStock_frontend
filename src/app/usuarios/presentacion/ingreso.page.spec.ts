@@ -5,6 +5,7 @@ import { MessageService } from 'primeng/api';
 
 import { URL_PANEL } from '../../compartido/compartido.providers';
 import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
+import { IngresarConGoogle } from '../aplicacion/casos-uso/ingresar-con-google.caso-uso';
 import { IniciarSesion } from '../aplicacion/casos-uso/iniciar-sesion.caso-uso';
 import { SESION_DE_PRUEBA } from '../pruebas/datos-de-prueba';
 import { IngresoPage } from './ingreso.page';
@@ -48,6 +49,8 @@ describe('IngresoPage (RF-USU-01, CA-01, D-01, D-19)', () => {
         ]),
         MessageService,
         { provide: IniciarSesion, useValue: { ejecutar } },
+        // D-83: en la web el botón de Google no se muestra.
+        { provide: IngresarConGoogle, useValue: { disponible: false, ejecutar: vi.fn() } },
         { provide: URL_PANEL, useValue: 'http://10.0.2.2:4201' },
       ],
     });

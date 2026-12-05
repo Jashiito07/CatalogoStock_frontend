@@ -8,6 +8,7 @@ import { CambiarClave } from './aplicacion/casos-uso/cambiar-clave.caso-uso';
 import { CerrarSesion } from './aplicacion/casos-uso/cerrar-sesion.caso-uso';
 import { ConsultarAvisoPrivacidad } from './aplicacion/casos-uso/consultar-aviso-privacidad.caso-uso';
 import { ConfirmarVerificacionCorreo } from './aplicacion/casos-uso/confirmar-verificacion-correo.caso-uso';
+import { IngresarConGoogle } from './aplicacion/casos-uso/ingresar-con-google.caso-uso';
 import { IniciarSesion } from './aplicacion/casos-uso/iniciar-sesion.caso-uso';
 import { SolicitarCodigoRecuperacion } from './aplicacion/casos-uso/solicitar-codigo-recuperacion.caso-uso';
 import { SolicitarVerificacionCorreo } from './aplicacion/casos-uso/solicitar-verificacion-correo.caso-uso';
@@ -20,6 +21,7 @@ import { CacheAvisoPrivacidad } from './aplicacion/puertos/cache-aviso-privacida
 import { AlmacenSesionSeguro } from './infraestructura/almacen-sesion-seguro';
 import { ApiUsuariosHttp } from './infraestructura/api-usuarios.http';
 import { CacheAvisoPrivacidadSqlite } from './infraestructura/cache-aviso-privacidad.sqlite';
+import { ProveedorGoogleCapacitor } from './infraestructura/proveedor-google.capacitor';
 
 export const API_USUARIOS = new InjectionToken<ApiUsuarios>('API_USUARIOS');
 export const ALMACEN_SESION = new InjectionToken<AlmacenSesion>('ALMACEN_SESION');
@@ -47,6 +49,17 @@ export function proveerUsuarios(): Provider[] {
       provide: IniciarSesion,
       useFactory: () =>
         new IniciarSesion(inject(API_USUARIOS), inject(GestorSesion), inject(CONECTIVIDAD)),
+    },
+    {
+      // D-83: ingreso y registro con Google (solo en Android).
+      provide: IngresarConGoogle,
+      useFactory: () =>
+        new IngresarConGoogle(
+          inject(ProveedorGoogleCapacitor),
+          inject(API_USUARIOS),
+          inject(GestorSesion),
+          inject(CONECTIVIDAD),
+        ),
     },
     {
       provide: RegistrarCliente,

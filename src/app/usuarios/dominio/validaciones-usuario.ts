@@ -11,6 +11,7 @@ export const MENSAJES_VALIDACION = {
   clave: 'La clave debe tener entre 8 y 72 caracteres, con letras y números.',
   confirmacionClave: 'Las claves no coinciden.',
   aceptaPrivacidad: 'Debe aceptar el aviso de privacidad para crear su cuenta.',
+  declaraMayorEdad: 'Confirma que eres mayor de 18 años y que tus datos son verdaderos.',
   correoIngreso: 'Ingrese su correo.',
   claveIngreso: 'Ingrese su clave.',
   codigoRecuperacion: 'El código tiene 6 dígitos.',
@@ -178,6 +179,8 @@ export interface DatosFormularioRegistro {
   readonly confirmacionClave: string;
   /** D-72: `AAAA-MM-DD`. */
   readonly fechaNacimiento: string;
+  /** D-85: «Declaro que soy mayor de 18 años y que mis datos son verdaderos». */
+  readonly declaraMayorEdad: boolean;
   readonly aceptaPrivacidad: boolean;
 }
 
@@ -198,9 +201,39 @@ export function validarRegistro(
   }
   const fecha = problemaFechaNacimiento(datos.fechaNacimiento, ahora);
   if (fecha !== null) errores.fechaNacimiento = fecha;
+  if (datos.declaraMayorEdad !== true) {
+    errores.declaraMayorEdad = MENSAJES_VALIDACION.declaraMayorEdad;
+  }
   if (datos.aceptaPrivacidad !== true) {
     errores.aceptaPrivacidad = MENSAJES_VALIDACION.aceptaPrivacidad;
   }
+  return errores;
+}
+
+/** D-83: datos que completa quien crea la cuenta con Google (nombre y correo vienen de Google). */
+export interface DatosCompletarGoogle {
+  readonly nombre: string;
+  readonly telefono: string;
+  /** `AAAA-MM-DD`. */
+  readonly fechaNacimiento: string;
+  readonly declaraMayorEdad: boolean;
+  readonly aceptaPrivacidad: boolean;
+}
+
+export type CampoCompletarGoogle = keyof DatosCompletarGoogle;
+
+/** Errores por campo del registro con Google; vacío si todo es válido (mismas reglas que la API). */
+export function validarCompletarGoogle(
+  datos: DatosCompletarGoogle,
+  ahora: Date = new Date(),
+): Partial<Record<CampoCompletarGoogle, string>> {
+  const errores: Partial<Record<CampoCompletarGoogle, string>> = {};
+  if (!esNombreValido(datos.nombre)) errores.nombre = MENSAJES_VALIDACION.nombre;
+  if (!esTelefonoValido(datos.telefono)) errores.telefono = MENSAJES_VALIDACION.telefono;
+  const fecha = problemaFechaNacimiento(datos.fechaNacimiento, ahora);
+  if (fecha !== null) errores.fechaNacimiento = fecha;
+  if (datos.declaraMayorEdad !== true) errores.declaraMayorEdad = MENSAJES_VALIDACION.declaraMayorEdad;
+  if (datos.aceptaPrivacidad !== true) errores.aceptaPrivacidad = MENSAJES_VALIDACION.aceptaPrivacidad;
   return errores;
 }
 

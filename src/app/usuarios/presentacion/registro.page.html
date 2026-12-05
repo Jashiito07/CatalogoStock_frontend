@@ -157,6 +157,22 @@
           }
         </div>
 
+        <!-- D-85: declaración de mayoría de edad (además de la fecha de nacimiento, D-72). -->
+        <div class="cs-campo">
+          <div class="cs-casilla">
+            <p-checkbox
+              inputId="registro-mayoria-edad"
+              formControlName="declaraMayorEdad"
+              [binary]="true"
+              [invalid]="!!errorDe('declaraMayorEdad')"
+            />
+            <label for="registro-mayoria-edad">Declaro que soy mayor de 18 años y que mis datos son verdaderos <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+          </div>
+          @if (errorDe('declaraMayorEdad'); as mensaje) {
+            <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+          }
+        </div>
+
         <!-- RNF-16 / PA-12: aceptación del aviso de privacidad. -->
         <div class="cs-campo">
           <div class="cs-casilla">
@@ -229,6 +245,8 @@
           </a>
         </div>
       </form>
+      <!-- D-83: crear la cuenta con Google (solo en Android); el correo llega verificado. -->
+      <app-boton-google />
     </p-card>
   </main>
 </ion-content>

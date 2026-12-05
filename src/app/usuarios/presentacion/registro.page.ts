@@ -31,6 +31,7 @@ import { ProgressSpinner } from 'primeng/progressspinner';
 import { URLS_POLITICAS } from '../../compartido/compartido.providers';
 import { CODIGOS_ERROR, ErrorApi } from '../../compartido/dominio/error-api';
 import { LogoComponent } from '../../compartido/presentacion/logo/logo.component';
+import { BotonGoogleComponent } from './boton-google.component';
 import {
   ConsultarAvisoPrivacidad,
   ResultadoAviso,
@@ -65,6 +66,7 @@ type CampoRegistro =
   | 'clave'
   | 'confirmacionClave'
   | 'fechaNacimiento'
+  | 'declaraMayorEdad'
   | 'aceptaPrivacidad';
 
 type EstadoAviso =
@@ -83,6 +85,7 @@ type EstadoAviso =
   imports: [
     IonContent,
     LogoComponent,
+    BotonGoogleComponent,
     ReactiveFormsModule,
     RouterLink,
     Card,
@@ -128,6 +131,7 @@ export class RegistroPage implements OnInit {
         },
       ],
     ],
+    declaraMayorEdad: [false, [casillaMarcada(MENSAJES_VALIDACION.declaraMayorEdad)]],
     aceptaPrivacidad: [false, [casillaMarcada(MENSAJES_VALIDACION.aceptaPrivacidad)]],
   });
 

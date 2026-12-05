@@ -18,4 +18,5 @@ export const environment: ConfiguracionEntorno = {
   // Panel del Vendedor (`npm start` en CatalogoStock_admin, puerto 4201; D-37). En el
   // navegador del celular, el host se ajusta igual que el de la API.
   urlPanel: 'http://localhost:4201',
+  googleClientIdWeb: '139012365246-89q8ijcd9nodhfhrh5rksk6m8o4aor0d.apps.googleusercontent.com',
 };

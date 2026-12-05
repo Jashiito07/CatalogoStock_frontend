@@ -1,5 +1,5 @@
 import { CODIGOS_ERROR, ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
-import { ErrorSesionExpirada } from './errores';
+import { ErrorGoogleNoDisponible, ErrorSesionExpirada } from './errores';
 
 /** Dónde ocurrió el error: cambia el mensaje de «sin conexión». */
 export type ContextoError =
@@ -9,6 +9,7 @@ export type ContextoError =
   | 'clave'
   | 'verificacion'
   | 'recuperacionCorreo'
+  | 'google'
   | 'general';
 
 export const MENSAJES_ERROR = {
@@ -43,6 +44,15 @@ export const MENSAJES_ERROR = {
   /** Respuesta idéntica exista o no la cuenta, para no revelar qué correos están registrados. */
   recuperacionSolicitada: 'Si el correo está registrado y verificado, te enviamos un código.',
   sinConexion: 'No hay conexión con el servidor. Inténtalo de nuevo.',
+  /** google-y-verificacion.md (D-83). */
+  googleSinConexion: 'Necesitas conexión para continuar con Google.',
+  googleNoDisponible:
+    'No pudimos conectar con tu cuenta de Google. Revisa que el teléfono tenga una cuenta de Google o ingresa con tu correo.',
+  tokenGoogleInvalido: 'No pudimos comprobar tu cuenta de Google. Inténtalo de nuevo.',
+  correoGoogleNoVerificado:
+    'Tu cuenta de Google no tiene el correo verificado. Usa otra cuenta o crea una con tu correo.',
+  googleNoConfigurado: 'El ingreso con Google no está disponible por ahora. Ingresa con tu correo y clave.',
+  vendedorConGoogle: 'Esta cuenta es la del vendedor: ingresa desde el panel web.',
   inesperado: 'No se pudo completar la operación. Inténtalo de nuevo.',
 } as const;
 
@@ -64,12 +74,24 @@ export function mensajeDeError(error: unknown, contexto: ContextoError = 'genera
         return MENSAJES_ERROR.claveSinConexion;
       case 'verificacion':
         return MENSAJES_ERROR.verificacionSinConexion;
+      case 'google':
+        return MENSAJES_ERROR.googleSinConexion;
       default:
         return MENSAJES_ERROR.sinConexion;
     }
   }
   if (error instanceof ErrorSesionExpirada) return MENSAJES_ERROR.sesionExpirada;
+  if (error instanceof ErrorGoogleNoDisponible) return MENSAJES_ERROR.googleNoDisponible;
   if (!(error instanceof ErrorApi)) return MENSAJES_ERROR.inesperado;
+  // D-83: errores propios del ingreso con Google.
+  if (error.codigo === CODIGOS_ERROR.googleNoConfigurado) return MENSAJES_ERROR.googleNoConfigurado;
+  if (error.codigo === CODIGOS_ERROR.tokenGoogleInvalido) return MENSAJES_ERROR.tokenGoogleInvalido;
+  if (error.codigo === CODIGOS_ERROR.correoGoogleNoVerificado) {
+    return MENSAJES_ERROR.correoGoogleNoVerificado;
+  }
+  if (contexto === 'google' && error.codigo === CODIGOS_ERROR.noAutorizado) {
+    return MENSAJES_ERROR.vendedorConGoogle;
+  }
   // 503: el servicio de correo falló; no se pierde nada y se puede reintentar.
   if (error.codigo === CODIGOS_ERROR.correoNoDisponible || error.estado === 503) {
     return MENSAJES_ERROR.correoNoDisponible;

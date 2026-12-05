@@ -19,4 +19,5 @@ export const environment: ConfiguracionEntorno = {
   // BlueStacks o el de Android Studio, la PC es `10.0.2.2`: usa `http://10.0.2.2:4201`
   // (y `http://10.0.2.2:3000/api/v1` en `apiUrl`).
   urlPanel: 'http://192.168.X.X:4201',
+  googleClientIdWeb: '139012365246-89q8ijcd9nodhfhrh5rksk6m8o4aor0d.apps.googleusercontent.com',
 };

@@ -1,6 +1,11 @@
 import { Routes } from '@angular/router';
 
-import { conSesionGuard, sinSesionGuard } from './usuarios/presentacion/guards-sesion';
+import {
+  conSesionGuard,
+  correoVerificadoGuard,
+  sinSesionGuard,
+  sinVerificarGuard,
+} from './usuarios/presentacion/guards-sesion';
 
 /**
  * Rutas de la app del Cliente. PA-12: sin sesión solo se ven Bienvenida, Registro,
@@ -31,6 +36,14 @@ export const routes: Routes = [
       import('./usuarios/presentacion/ingreso.page').then((m) => m.IngresoPage),
   },
   {
+    // D-83: completar la cuenta nueva creada con Google (celular, fecha, declaración, aviso).
+    path: 'completar-registro',
+    title: 'Completa tu cuenta · CatálogoStock',
+    canActivate: [sinSesionGuard],
+    loadComponent: () =>
+      import('./usuarios/presentacion/completar-google.page').then((m) => m.CompletarGooglePage),
+  },
+  {
     // RF-USU-05: pública (sin sesión), con el código que genera el Vendedor.
     path: 'recuperar-clave',
     title: 'Recuperar clave · CatálogoStock',
@@ -49,7 +62,7 @@ export const routes: Routes = [
   {
     path: 'inicio',
     title: 'Inicio · CatálogoStock',
-    canActivate: [conSesionGuard],
+    canActivate: [conSesionGuard, correoVerificadoGuard],
     loadComponent: () =>
       import('./inicio/presentacion/inicio-cliente.page').then((m) => m.InicioClientePage),
   },
@@ -57,7 +70,7 @@ export const routes: Routes = [
     // RF-CAT-03 / RF-CAT-05: lista de productos en línea (subfase 2.7; sin conexión en F4).
     path: 'catalogo',
     title: 'Catálogo · CatálogoStock',
-    canActivate: [conSesionGuard],
+    canActivate: [conSesionGuard, correoVerificadoGuard],
     loadComponent: () =>
       import('./productos/presentacion/catalogo.page').then((m) => m.CatalogoPage),
   },
@@ -65,9 +78,17 @@ export const routes: Routes = [
     // P-033 / D-65: catálogos de campaña en PDF (descargar, abrir sin conexión, quitar).
     path: 'catalogos',
     title: 'Catálogos · CatálogoStock',
-    canActivate: [conSesionGuard],
+    canActivate: [conSesionGuard, correoVerificadoGuard],
     loadComponent: () =>
       import('./catalogos/presentacion/catalogos.page').then((m) => m.CatalogosPage),
+  },
+  {
+    // D-84: sin el correo verificado no se usa el catálogo; aquí se confirma el código.
+    path: 'verifica-tu-correo',
+    title: 'Verifica tu correo · CatálogoStock',
+    canActivate: [conSesionGuard, sinVerificarGuard],
+    loadComponent: () =>
+      import('./usuarios/presentacion/verifica-correo.page').then((m) => m.VerificaCorreoPage),
   },
   {
     // RF-USU-05, N2: perfil, verificación de correo, tema y cierre de sesión.

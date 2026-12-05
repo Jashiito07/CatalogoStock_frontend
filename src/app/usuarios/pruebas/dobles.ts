@@ -23,6 +23,7 @@ export function crearApiFalsa(): Mocked<ApiUsuarios> {
   return {
     registrar: vi.fn<ApiUsuarios['registrar']>(async () => SESION_DE_PRUEBA.usuario),
     ingresarCliente: vi.fn<ApiUsuarios['ingresarCliente']>(async () => SESION_DE_PRUEBA),
+    ingresarConGoogle: vi.fn<ApiUsuarios['ingresarConGoogle']>(async () => SESION_DE_PRUEBA),
     renovar: vi.fn<ApiUsuarios['renovar']>(async () => SESION_DE_PRUEBA),
     salir: vi.fn<ApiUsuarios['salir']>(async () => undefined),
     obtenerUsuarioActual: vi.fn<ApiUsuarios['obtenerUsuarioActual']>(

@@ -12,6 +12,7 @@ import {
   normalizarTelefono,
   problemaFechaNacimiento,
   validarCambioClave,
+  validarCompletarGoogle,
   validarMisDatos,
   validarRecuperacion,
   validarRegistro,
@@ -97,6 +98,7 @@ describe('Validaciones de usuario (contrato de usuarios, RNF-03)', () => {
       clave: 'Catalogo2026',
       confirmacionClave: 'Catalogo2026',
       fechaNacimiento: '1990-05-10',
+      declaraMayorEdad: true,
       aceptaPrivacidad: true,
     };
 
@@ -107,6 +109,12 @@ describe('Validaciones de usuario (contrato de usuarios, RNF-03)', () => {
     it('RNF-16: exige aceptar el aviso de privacidad', () => {
       expect(validarRegistro({ ...validos, aceptaPrivacidad: false })).toEqual({
         aceptaPrivacidad: MENSAJES_VALIDACION.aceptaPrivacidad,
+      });
+    });
+
+    it('D-85: exige declarar la mayoría de edad', () => {
+      expect(validarRegistro({ ...validos, declaraMayorEdad: false })).toEqual({
+        declaraMayorEdad: 'Confirma que eres mayor de 18 años y que tus datos son verdaderos.',
       });
     });
 
@@ -124,6 +132,7 @@ describe('Validaciones de usuario (contrato de usuarios, RNF-03)', () => {
         clave: 'corta',
         confirmacionClave: 'corta',
         fechaNacimiento: '',
+        declaraMayorEdad: true,
         aceptaPrivacidad: true,
       });
       expect(errores).toEqual({
@@ -232,5 +241,45 @@ describe('Validaciones de recuperación y cambio de clave (RF-USU-05, D-39)', ()
         confirmacionClave: 'NuevaClave2026',
       }),
     ).toEqual({});
+  });
+});
+describe('D-83, D-85: completar el registro con Google', () => {
+  const ahora = new Date('2026-12-05T12:00:00-05:00');
+  const validos = {
+    nombre: 'Ana Google',
+    telefono: '0997654321',
+    fechaNacimiento: '1995-04-10',
+    declaraMayorEdad: true,
+    aceptaPrivacidad: true,
+  };
+
+  it('no devuelve errores con datos válidos', () => {
+    expect(validarCompletarGoogle(validos, ahora)).toEqual({});
+  });
+
+  it('devuelve juntos todos los errores, con los mensajes de la API', () => {
+    expect(
+      validarCompletarGoogle(
+        {
+          nombre: 'A',
+          telefono: '022345678',
+          fechaNacimiento: '2015-01-01',
+          declaraMayorEdad: false,
+          aceptaPrivacidad: false,
+        },
+        ahora,
+      ),
+    ).toEqual({
+      nombre: MENSAJES_VALIDACION.nombre,
+      telefono: MENSAJES_VALIDACION.telefono,
+      fechaNacimiento: problemaFechaNacimiento('2015-01-01', ahora),
+      declaraMayorEdad: MENSAJES_VALIDACION.declaraMayorEdad,
+      aceptaPrivacidad: MENSAJES_VALIDACION.aceptaPrivacidad,
+    });
+  });
+
+  it('la declaración no reemplaza la fecha: un menor de edad no pasa aunque la marque', () => {
+    const errores = validarCompletarGoogle({ ...validos, fechaNacimiento: '2010-06-01' }, ahora);
+    expect(Object.keys(errores)).toEqual(['fechaNacimiento']);
   });
 });

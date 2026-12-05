@@ -19,6 +19,11 @@ export interface ConfiguracionEntorno {
    * `apiEnMismoHost` está activo, el host se ajusta igual que el de la API.
    */
   readonly urlPanel: string;
+  /**
+   * D-83: ID de cliente **web** de Google Cloud para «Continuar con Google». Es público
+   * (no es un secreto). Si falta, el botón no se muestra.
+   */
+  readonly googleClientIdWeb?: string;
   /*
    * Demostración por internet (`environment.demo.ts`): `apiUrl` puede ser relativa
    * (`/api/v1`) y se resuelve contra el origen de la página; `urlPanel` vacío oculta el

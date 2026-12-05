@@ -44,6 +44,7 @@ export class RegistrarCliente {
       telefono: normalizarTelefono(datos.telefono) ?? datos.telefono,
       clave: datos.clave,
       fechaNacimiento: datos.fechaNacimiento.trim(),
+      declaraMayorEdad: true,
       aceptaPrivacidad: true,
       versionPrivacidad,
     });

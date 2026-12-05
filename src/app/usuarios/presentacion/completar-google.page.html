@@ -1,0 +1,114 @@
+<ion-content>
+  <main class="cs-pagina cs-acceso">
+    <header class="cs-acceso__cabecera">
+      <a pButton routerLink="/ingreso" class="cs-acceso__volver" severity="secondary" [text]="true">
+        <i class="pi pi-arrow-left" aria-hidden="true"></i>
+        Volver
+      </a>
+      <app-logo variante="icono" />
+      <h1 class="cs-titulo">Completa tu cuenta</h1>
+      @if (pendiente(); as datos) {
+        <p class="cs-ayuda" id="completar-correo">
+          Vas a crear tu cuenta con <strong>{{ datos.correo }}</strong> (verificado por Google).
+        </p>
+      }
+      <p class="cs-ayuda">Los campos con <span class="cs-obligatorio" aria-hidden="true">*</span> son obligatorios.</p>
+    </header>
+
+    <p-card>
+      <form class="cs-formulario" [formGroup]="formulario" (ngSubmit)="completar()" novalidate>
+        <div class="cs-campo">
+          <label for="completar-nombre">Nombre <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+          <input pInputText id="completar-nombre" autocomplete="name" formControlName="nombre" [fluid]="true" [invalid]="!!errorDe('nombre')" />
+          @if (errorDe('nombre'); as mensaje) {
+            <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+          }
+        </div>
+
+        <div class="cs-campo">
+          <label for="completar-telefono">Celular <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+          <input
+            pInputText
+            id="completar-telefono"
+            type="tel"
+            inputmode="tel"
+            autocomplete="tel-national"
+            placeholder="0991234567"
+            formControlName="telefono"
+            [fluid]="true"
+            [invalid]="!!errorDe('telefono')"
+          />
+          <p class="cs-ayuda">Celular de Ecuador. Lo usaremos para coordinar tus pedidos por WhatsApp.</p>
+          @if (errorDe('telefono'); as mensaje) {
+            <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+          }
+        </div>
+
+        <div class="cs-campo">
+          <label for="completar-nacimiento">Fecha de nacimiento <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+          <p-inputmask
+            inputId="completar-nacimiento"
+            formControlName="fechaNacimiento"
+            mask="99/99/9999"
+            slotChar="dd/mm/aaaa"
+            placeholder="dd/mm/aaaa"
+            type="tel"
+            autocomplete="bday"
+            [autoClear]="false"
+            [fluid]="true"
+            [invalid]="!!errorDe('fechaNacimiento')"
+            ariaLabel="Fecha de nacimiento"
+            (onBlur)="refrescarVista()"
+            (onComplete)="refrescarVista()"
+          />
+          <p class="cs-ayuda">Debes ser mayor de 18 años.</p>
+          @if (errorDe('fechaNacimiento'); as mensaje) {
+            <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+          }
+        </div>
+
+        <div class="cs-campo">
+          <div class="cs-casilla">
+            <p-checkbox inputId="completar-mayoria-edad" formControlName="declaraMayorEdad" [binary]="true" [invalid]="!!errorDe('declaraMayorEdad')" />
+            <label for="completar-mayoria-edad">Declaro que soy mayor de 18 años y que mis datos son verdaderos <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+          </div>
+          @if (errorDe('declaraMayorEdad'); as mensaje) {
+            <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+          }
+        </div>
+
+        <div class="cs-campo">
+          <div class="cs-casilla">
+            <p-checkbox inputId="completar-privacidad" formControlName="aceptaPrivacidad" [binary]="true" [invalid]="!!errorDe('aceptaPrivacidad')" />
+            <label for="completar-privacidad">He leído y acepto el aviso de privacidad y los términos de uso <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+          </div>
+          <a pButton [link]="true" [href]="urlsPoliticas.privacidad" target="_blank" rel="noopener">
+            <i class="pi pi-external-link" aria-hidden="true"></i>
+            Leer el aviso de privacidad
+          </a>
+          <a pButton [link]="true" [href]="urlsPoliticas.terminos" target="_blank" rel="noopener">
+            <i class="pi pi-external-link" aria-hidden="true"></i>
+            Leer los términos de uso
+          </a>
+          @if (errorDe('aceptaPrivacidad'); as mensaje) {
+            <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+          }
+          @if (errorAviso(); as mensaje) {
+            <p-message severity="warn">{{ mensaje }}</p-message>
+          }
+        </div>
+
+        @if (errorGeneral(); as mensaje) {
+          <p-message severity="error" role="alert">{{ mensaje }}</p-message>
+        }
+
+        <div class="cs-acciones">
+          <button pButton type="submit" id="completar-crear" [rounded]="true" [fluid]="true" [loading]="enviando()">
+            <i class="pi pi-check" aria-hidden="true"></i>
+            Crear mi cuenta
+          </button>
+        </div>
+      </form>
+    </p-card>
+  </main>
+</ion-content>

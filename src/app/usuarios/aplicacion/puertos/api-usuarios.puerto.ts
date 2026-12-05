@@ -1,6 +1,20 @@
 import { AvisoPrivacidad } from '../../dominio/aviso-privacidad';
 import { Sesion, Usuario } from '../../dominio/sesion';
 
+/**
+ * Cuerpo de `POST /autenticacion/google` (contrato google-y-verificacion, D-83). Solo
+ * `idToken` es obligatorio; el resto completa el registro de una cuenta nueva.
+ */
+export interface SolicitudGoogle {
+  readonly idToken: string;
+  readonly nombre?: string;
+  readonly telefono?: string;
+  readonly fechaNacimiento?: string;
+  readonly declaraMayorEdad?: true;
+  readonly aceptaPrivacidad?: true;
+  readonly versionPrivacidad?: string;
+}
+
 /** Cuerpo de `POST /usuarios/registro` (contrato de usuarios). */
 export interface SolicitudRegistro {
   readonly nombre: string;
@@ -9,6 +23,8 @@ export interface SolicitudRegistro {
   readonly clave: string;
   /** D-72: `AAAA-MM-DD`. */
   readonly fechaNacimiento: string;
+  /** D-85: declaración de mayoría de edad. */
+  readonly declaraMayorEdad: true;
   readonly aceptaPrivacidad: true;
   readonly versionPrivacidad: string;
 }
@@ -51,6 +67,8 @@ export interface ApiUsuarios {
   registrar(solicitud: SolicitudRegistro): Promise<Usuario>;
   /** Solo `POST /autenticacion/ingreso/cliente` (D-19). */
   ingresarCliente(credenciales: Credenciales): Promise<Sesion>;
+  /** D-83: ingreso o registro con Google (200 o 201 con la sesión; 422 `REGISTRO_INCOMPLETO`). */
+  ingresarConGoogle(solicitud: SolicitudGoogle): Promise<Sesion>;
   renovar(tokenRenovacion: string): Promise<Sesion>;
   salir(tokenRenovacion: string): Promise<void>;
   obtenerUsuarioActual(): Promise<Usuario>;
