@@ -114,6 +114,56 @@ describe('RepositorioCarritoSqlite (migración 004, D-89)', () => {
     expect(transacciones[0]).toEqual([
       { sql: 'DELETE FROM carrito_items WHERE usuario_id = ?', parametros: ['ana'] },
       { sql: 'DELETE FROM guardados WHERE usuario_id = ?', parametros: ['ana'] },
+      { sql: 'DELETE FROM carrito_encargos WHERE usuario_id = ?', parametros: ['ana'] },
+    ]);
+  });
+
+  it('F5b: guarda un encargo conservando su precio al agregar y lo vuelve a leer con sus dos códigos', async () => {
+    const { base, ejecutar } = crearBase([
+      {
+        clave: 'cat:4683+5104',
+        catalogo_id: 'cat',
+        marca_id: 'm1',
+        marca_nombre: 'Yanbal',
+        codigos: '4683+5104',
+        nombre: 'Set: Rímel + Delineador',
+        precio_al_agregar: '19.50',
+        precio_normal: '39.00',
+        dos_por_uno: 0,
+        cantidad: 2,
+        agregado_en: '2026-12-05T10:00:00.000Z',
+      },
+    ]);
+    const repositorio = new RepositorioCarritoSqlite(base);
+
+    const [leido] = await repositorio.listarEncargos('ana');
+    expect(leido).toMatchObject({ clave: 'cat:4683+5104', codigos: ['4683', '5104'], cantidad: 2 });
+    expect(leido?.precio.aTexto()).toBe('19.50');
+    expect(leido?.precioNormal?.aTexto()).toBe('39.00');
+
+    await repositorio.guardarEncargo('ana', leido!, '2026-12-05T11:00:00.000Z');
+    const [sql, parametros] = ejecutar.mock.calls[0] ?? [];
+    expect(sql).toContain('ON CONFLICT (usuario_id, clave) DO UPDATE SET cantidad = excluded.cantidad');
+    expect(parametros).toEqual([
+      'ana',
+      'cat:4683+5104',
+      'cat',
+      'm1',
+      'Yanbal',
+      '4683+5104',
+      'Set: Rímel + Delineador',
+      '19.50',
+      '39.00',
+      0,
+      2,
+      '2026-12-05T10:00:00.000Z',
+      '2026-12-05T11:00:00.000Z',
+    ]);
+
+    await repositorio.quitarEncargo('ana', 'cat:4683+5104');
+    expect(ejecutar.mock.calls[1]).toEqual([
+      'DELETE FROM carrito_encargos WHERE usuario_id = ? AND clave = ?',
+      ['ana', 'cat:4683+5104'],
     ]);
   });
 });

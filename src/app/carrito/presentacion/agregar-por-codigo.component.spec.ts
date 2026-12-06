@@ -1,96 +1,166 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MessageService } from 'primeng/api';
 
-import { Dinero } from '../../compartido/dominio/dinero';
-import { BuscarPorCodigo } from '../../productos/aplicacion/casos-uso/buscar-por-codigo.caso-uso';
-import { Producto } from '../../productos/dominio/producto';
-import { accionesFalsas } from '../pruebas/dobles';
-import { AccionesProducto } from './acciones-producto';
+import { IndiceEncargo } from '../../catalogos/aplicacion/casos-uso/indice-encargo.caso-uso';
+import {
+  CAMPANIA_YANBAL,
+  CODIGOS_YANBAL,
+  codigosYanbalLocales,
+  crearApiCatalogosFalsa,
+  ID_YANBAL,
+  IndiceEncargoEnMemoria,
+} from '../../catalogos/pruebas/datos-de-prueba';
+import { ConectividadFalsa } from '../../usuarios/pruebas/dobles';
 import { AgregarPorCodigoComponent } from './agregar-por-codigo.component';
+import { CarritoEnPantalla } from './carrito-en-pantalla';
 
 const esperar = () => new Promise((resolver) => setTimeout(resolver, 0));
-const MARCA = { id: 'yanbal', nombre: 'Yanbal', color: '#FC5823', colorAcento: null, textoSobreColor: '#1E293B', textoSobreAcento: null, activa: true, orden: 0 };
-const CCORI = {
-  id: 'ccori',
-  nombre: 'Ccori Rosa, perfume 50 ml',
-  marca: MARCA,
-  precio: Dinero.desdeTexto('32.90'),
-  descripcion: '',
-  disponibilidad: 'DISPONIBLE',
-  imagenes: [],
-  codigo: '12345',
-} as unknown as Producto;
 
-describe('AgregarPorCodigoComponent (D-90)', () => {
-  let ejecutar: ReturnType<typeof vi.fn>;
-  let acciones: ReturnType<typeof accionesFalsas>;
+describe('AgregarPorCodigoComponent (F5b: D-91, D-94, D-103, D-109, D-111)', () => {
+  let local: IndiceEncargoEnMemoria;
+  let conectividad: ConectividadFalsa;
+  let carrito: { agregarEncargo: ReturnType<typeof vi.fn> };
+  let avisos: { add: ReturnType<typeof vi.fn> };
   let fixture: ComponentFixture<AgregarPorCodigoComponent>;
   let elemento: HTMLElement;
 
-  async function abrir(marcas = [MARCA], abierto: boolean | null = true): Promise<void> {
+  async function abrir(abierto: boolean | null = true): Promise<void> {
+    const indice = new IndiceEncargo(
+      crearApiCatalogosFalsa([CAMPANIA_YANBAL], { [ID_YANBAL]: CODIGOS_YANBAL }),
+      local,
+      conectividad,
+    );
     TestBed.configureTestingModule({
       providers: [
-        { provide: BuscarPorCodigo, useValue: { marcas: vi.fn(async () => marcas), ejecutar } },
-        { provide: AccionesProducto, useValue: acciones },
+        { provide: IndiceEncargo, useValue: indice },
+        { provide: CarritoEnPantalla, useValue: carrito },
+        { provide: MessageService, useValue: avisos },
       ],
     });
     fixture = TestBed.createComponent(AgregarPorCodigoComponent);
     fixture.componentRef.setInput('abierto', abierto);
     elemento = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
-    await esperar();
+    await refrescar();
+  }
+
+  async function refrescar(): Promise<void> {
+    for (let i = 0; i < 4; i++) await esperar();
+    fixture.detectChanges();
+  }
+
+  async function escribir(selector: string, texto: string): Promise<void> {
+    const campo = elemento.querySelector<HTMLInputElement>(selector);
+    if (!campo) throw new Error(`No existe ${selector}`);
+    campo.value = texto;
+    campo.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   }
 
   async function buscar(codigo: string): Promise<void> {
-    const campo = elemento.querySelector<HTMLInputElement>('#por-codigo-codigo');
-    if (!campo) throw new Error('No existe el campo del código');
-    campo.value = codigo;
-    campo.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    await escribir('#por-codigo-codigo', codigo);
     elemento.querySelector('form')?.dispatchEvent(new Event('submit'));
-    await esperar();
-    await esperar();
-    fixture.detectChanges();
+    await refrescar();
   }
 
   beforeEach(() => {
-    ejecutar = vi.fn(async () => CCORI);
-    acciones = accionesFalsas();
+    local = new IndiceEncargoEnMemoria();
+    local.codigos = codigosYanbalLocales();
+    conectividad = new ConectividadFalsa(false);
+    carrito = { agregarEncargo: vi.fn(async () => 'agregado') };
+    avisos = { add: vi.fn() };
   });
 
-  it('con una sola marca la elige sola; muestra el producto para confirmarlo y lo agrega', async () => {
+  it('busca sin conexión en el índice del celular: nombre, precio, normal tachado y aviso por encargo', async () => {
     await abrir();
 
-    await buscar('12 345');
+    await buscar(' 20 37 ');
 
-    expect(ejecutar).toHaveBeenCalledWith('yanbal', '12345');
     const resultado = elemento.querySelector('[data-prueba="resultado-codigo"]');
-    expect(resultado?.textContent).toContain('Yanbal · Código 12345');
-    expect(resultado?.textContent).toContain('Ccori Rosa, perfume 50 ml');
-    expect(resultado?.textContent).toContain('$32.90');
-    expect(resultado?.textContent).toContain('¿Es este el producto que buscas?');
+    expect(resultado?.textContent).toContain('Yanbal · Código 2037 · Pág. 127');
+    expect(resultado?.textContent).toContain('Ohm Now Parfum');
+    expect(resultado?.querySelector('[data-prueba="precio-codigo"]')?.textContent).toContain('$39.00');
+    expect(resultado?.querySelector('[data-prueba="precio-normal"]')?.textContent).toContain('$78.00');
+    expect(resultado?.querySelector('[data-prueba="aviso-encargo"]')?.textContent).toContain(
+      'Por encargo: tu vendedor confirma la disponibilidad con la marca.',
+    );
 
     elemento.querySelector<HTMLButtonElement>('#por-codigo-agregar')?.click();
-    await esperar();
-    expect(acciones.agregar).toHaveBeenCalledWith('ccori');
+    await refrescar();
+    expect(carrito.agregarEncargo).toHaveBeenCalledWith(expect.objectContaining({ codigo: '2037' }), null);
+    expect(avisos.add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Agregado por encargo' }));
+    // El formulario queda listo para el siguiente código.
+    expect(elemento.querySelector<HTMLInputElement>('#por-codigo-codigo')?.value).toBe('');
+    expect(elemento.querySelector('[data-prueba="resultado-codigo"]')).toBeNull();
   });
 
-  it('si no lo encuentra, lo explica con la marca y el código', async () => {
-    ejecutar.mockResolvedValue(null);
+  it('D-103 y D-109: un set muestra lo que incluye; una oferta 2 X 1 lleva su nota', async () => {
+    await abrir();
+
+    await buscar('79968');
+    expect(
+      Array.from(elemento.querySelectorAll('[data-prueba="partes-set"] li')).map((l) => l.textContent?.trim()),
+    ).toEqual(['Ccori Parfum 50 ml', 'Loción Perfumada 200 ml']);
+
+    await buscar('4082');
+    expect(elemento.querySelector('[data-prueba="nota-dos-por-uno"]')?.textContent).toContain(
+      'Producto en oferta 2x1 (cualquier combinación es posible).',
+    );
+  });
+
+  it('D-111: en un SET de combinación pide el código de la otra parte y agrega los dos juntos', async () => {
+    await abrir();
+
+    await buscar('4683');
+    expect(elemento.querySelector('[data-prueba="aviso-set"]')?.textContent).toContain('$19.50');
+    expect(elemento.querySelector('[data-prueba="opciones-set"]')?.textContent).toContain(
+      'Delineador Tattoo · Código 5104',
+    );
+    expect(elemento.querySelector('#por-codigo-agregar')).toBeNull();
+
+    // Un código de la misma parte no completa el SET.
+    await escribir('#por-codigo-otra-parte', '5013');
+    elemento.querySelector<HTMLButtonElement>('#por-codigo-agregar-set')?.click();
+    await refrescar();
+    expect(elemento.querySelector('[data-prueba="error-otra-parte"]')?.textContent).toContain(
+      'El código 5013 no es del otro producto de este SET.',
+    );
+    expect(carrito.agregarEncargo).not.toHaveBeenCalled();
+
+    await escribir('#por-codigo-otra-parte', '5104');
+    elemento.querySelector<HTMLButtonElement>('#por-codigo-agregar-set')?.click();
+    await refrescar();
+    expect(carrito.agregarEncargo).toHaveBeenCalledWith(
+      expect.objectContaining({ codigo: '4683' }),
+      expect.objectContaining({ codigo: '5104' }),
+    );
+  });
+
+  it('si no lo encuentra o el texto no es un código, lo explica', async () => {
     await abrir();
 
     await buscar('99999');
-
     expect(elemento.querySelector('[data-prueba="codigo-no-encontrado"]')?.textContent).toContain(
-      'No encontramos el código 99999 en Yanbal.',
+      'No encontramos el código 99999 en el catálogo vigente de Yanbal.',
     );
-    expect(acciones.agregar).not.toHaveBeenCalled();
+
+    await buscar('CÓD. 2037');
+    expect(elemento.querySelector('[data-prueba="codigo-invalido"]')).not.toBeNull();
+    expect(carrito.agregarEncargo).not.toHaveBeenCalled();
   });
 
-  it('sin catálogo descargado pide conectarse para descargarlo', async () => {
-    await abrir([]);
-    expect(elemento.textContent).toContain('Aún no hay un catálogo descargado.');
+  it('sin índice guardado ni conexión pide conectarse; con conexión lo descarga y ya se puede buscar', async () => {
+    local.codigos = [];
+    await abrir();
+    expect(elemento.querySelector('[data-prueba="sin-indice"]')).not.toBeNull();
     expect(elemento.querySelector('#por-codigo-codigo')).toBeNull();
+
+    TestBed.resetTestingModule();
+    conectividad = new ConectividadFalsa(true);
+    await abrir();
+    expect(elemento.querySelector('[data-prueba="sin-indice"]')).toBeNull();
+    await buscar('2037');
+    expect(elemento.querySelector('[data-prueba="resultado-codigo"]')?.textContent).toContain('Ohm Now Parfum');
   });
 
   function formularioVisible(): boolean {
@@ -98,14 +168,13 @@ describe('AgregarPorCodigoComponent (D-90)', () => {
   }
 
   it('el estado inicial se decide una vez: espera mientras carga y no se cierra solo al agregar', async () => {
-    await abrir([MARCA], null);
+    await abrir(null);
     expect(formularioVisible()).toBe(false);
 
     fixture.componentRef.setInput('abierto', true);
     fixture.detectChanges();
     expect(formularioVisible()).toBe(true);
 
-    // Al agregar el primer producto el carrito deja de estar vacío: el panel sigue abierto.
     fixture.componentRef.setInput('abierto', false);
     fixture.detectChanges();
     expect(formularioVisible()).toBe(true);

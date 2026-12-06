@@ -6,7 +6,8 @@ import { URL_API } from '../../compartido/compartido.providers';
 import { ErrorApi } from '../../compartido/dominio/error-api';
 import { convertirErrorHttp } from '../../compartido/infraestructura/error-http';
 import { ApiCatalogos } from '../aplicacion/puertos/api-catalogos.puerto';
-import { Catalogo, esCatalogo } from '../dominio/catalogo';
+import { Catalogo, esCatalogo, esIdCatalogo } from '../dominio/catalogo';
+import { CodigoRemoto, esCodigoRemoto } from '../dominio/codigo-encargo';
 
 /** Rutas del contrato de catálogos (relativas a `/api/v1`). */
 export const RUTAS_CATALOGOS = {
@@ -57,5 +58,23 @@ export class ApiCatalogosHttp implements ApiCatalogos {
     const elementos = (cuerpo as Record<string, unknown>)['elementos'];
     if (!Array.isArray(elementos) || !elementos.every(esCatalogo)) throw respuestaInvalida();
     return elementos;
+  }
+
+  async listarCodigos(catalogoId: string): Promise<readonly CodigoRemoto[]> {
+    if (!esIdCatalogo(catalogoId)) throw respuestaInvalida();
+    let cuerpo: unknown;
+    try {
+      cuerpo = await firstValueFrom(
+        this.http.get<unknown>(`${this.urlApi}${RUTAS_CATALOGOS.catalogos}/${catalogoId}/codigos`),
+        { defaultValue: null },
+      );
+    } catch (error) {
+      throw convertirErrorHttp(error);
+    }
+    if (typeof cuerpo !== 'object' || cuerpo === null) throw respuestaInvalida();
+    const elementos = (cuerpo as Record<string, unknown>)['elementos'];
+    if (!Array.isArray(elementos)) throw respuestaInvalida();
+    // Un elemento raro no tumba todo el índice: se descarta (el servidor verifica al pedir, RN-07).
+    return elementos.filter(esCodigoRemoto);
   }
 }

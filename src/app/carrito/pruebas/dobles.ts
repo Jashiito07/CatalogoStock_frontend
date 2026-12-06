@@ -9,6 +9,7 @@ import {
   RepositorioCarrito,
 } from '../aplicacion/puertos/carrito.puertos';
 import { EstadoRemoto, ItemCarrito, ItemGuardado } from '../dominio/carrito';
+import { ItemEncargo } from '../dominio/encargo';
 
 /** Dobles de prueba del módulo carrito. Datos ficticios. */
 
@@ -54,6 +55,23 @@ export class ConsultaDisponibilidadFalsa implements ConsultaDisponibilidad {
 export class RepositorioCarritoEnMemoria implements RepositorioCarrito {
   readonly carrito = new Map<string, ItemCarrito[]>();
   readonly guardados = new Map<string, ItemGuardado[]>();
+  readonly encargos = new Map<string, ItemEncargo[]>();
+
+  async listarEncargos(usuarioId: string): Promise<ItemEncargo[]> {
+    return [...(this.encargos.get(usuarioId) ?? [])];
+  }
+
+  async guardarEncargo(usuarioId: string, item: ItemEncargo): Promise<void> {
+    const lista = this.encargos.get(usuarioId) ?? [];
+    const indice = lista.findIndex((i) => i.clave === item.clave);
+    if (indice >= 0) lista[indice] = { ...(lista[indice] as ItemEncargo), cantidad: item.cantidad };
+    else lista.push(item);
+    this.encargos.set(usuarioId, lista);
+  }
+
+  async quitarEncargo(usuarioId: string, clave: string): Promise<void> {
+    this.encargos.set(usuarioId, (this.encargos.get(usuarioId) ?? []).filter((i) => i.clave !== clave));
+  }
 
   async listarCarrito(usuarioId: string): Promise<ItemCarrito[]> {
     return [...(this.carrito.get(usuarioId) ?? [])];
@@ -98,5 +116,6 @@ export class RepositorioCarritoEnMemoria implements RepositorioCarrito {
   async borrarDeCuenta(usuarioId: string): Promise<void> {
     this.carrito.delete(usuarioId);
     this.guardados.delete(usuarioId);
+    this.encargos.delete(usuarioId);
   }
 }

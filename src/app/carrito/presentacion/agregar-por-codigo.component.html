@@ -1,12 +1,14 @@
 <p-panel header="Agregar por código" [toggleable]="true" toggler="header" [(collapsed)]="colapsado" styleClass="por-codigo">
   <p class="cs-ayuda por-codigo__ayuda">
-    Elige la marca y escribe el código que ves en su catálogo impreso o en PDF.
+    ¿Viste un producto en el catálogo de la marca? Elige la marca y escribe su código para pedirlo por encargo.
   </p>
 
   @if (marcas().length === 0) {
-    <p-message severity="info" icon="pi pi-info-circle" size="small">
-      Aún no hay un catálogo descargado. Conéctate a internet y abre Explorar para descargarlo.
-    </p-message>
+    @if (!cargandoMarcas()) {
+      <p-message severity="info" icon="pi pi-info-circle" size="small" data-prueba="sin-indice">
+        Aún no tienes los códigos de los catálogos en el celular. Conéctate a internet y vuelve a abrir el carrito.
+      </p-message>
+    }
   } @else {
     <form class="por-codigo__formulario" (ngSubmit)="buscar()">
       <div class="por-codigo__campo">
@@ -32,7 +34,7 @@
           inputmode="text"
           autocomplete="off"
           maxlength="40"
-          placeholder="Por ejemplo, 12345"
+          placeholder="Por ejemplo, 2037"
           [ngModel]="codigo()"
           (ngModelChange)="cambiarCodigo($event)"
           [fluid]="true"
@@ -57,62 +59,69 @@
           @if (busqueda(); as resultado) {
             @if (resultado.tipo === 'encontrado') {
               <article class="por-codigo__resultado" data-prueba="resultado-codigo">
-                <div class="por-codigo__fila">
-                  <div class="por-codigo__imagen" aria-hidden="true">
-                    @if (resultado.producto.imagenUrl) {
-                      <img [src]="resultado.producto.imagenUrl" alt="" />
-                    } @else {
-                      <i class="pi pi-image"></i>
-                    }
-                  </div>
-                  <div class="por-codigo__datos">
-                    <span class="por-codigo__marca">
-                      {{ resultado.producto.marca.nombre }} · Código {{ resultado.codigo }}
-                    </span>
-                    <h3 class="por-codigo__nombre">{{ resultado.producto.nombre }}</h3>
-                    <div class="por-codigo__precio-fila">
-                      <span class="cs-cifra">{{ resultado.producto.precio }}</span>
-                      <app-etiqueta-estado
-                        [texto]="resultado.producto.estado.texto"
-                        [icono]="resultado.producto.estado.icono"
-                        [tipo]="resultado.producto.estado.tipo"
-                      />
-                    </div>
-                  </div>
-                </div>
+                <ng-container *ngTemplateOutlet="ficha; context: { $implicit: resultado.vista }" />
                 <p class="por-codigo__pregunta">¿Es este el producto que buscas?</p>
-                <div class="por-codigo__acciones">
-                  <button
-                    pButton
-                    type="button"
-                    id="por-codigo-agregar"
-                    [rounded]="true"
-                    [disabled]="acciones.ocupado()"
-                    (click)="agregar(resultado.producto)"
-                  >
-                    <i class="pi pi-shopping-cart" aria-hidden="true"></i>
-                    Agregar al carrito
-                  </button>
-                  <button
-                    pButton
-                    type="button"
-                    severity="secondary"
-                    [outlined]="true"
-                    [rounded]="true"
-                    (click)="hojaAbierta.set(true)"
-                  >
-                    Ver más
-                  </button>
-                </div>
+                <button
+                  pButton
+                  type="button"
+                  id="por-codigo-agregar"
+                  [rounded]="true"
+                  [disabled]="ocupado()"
+                  (click)="agregar(resultado.vista.codigo)"
+                >
+                  <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+                  Agregar por encargo
+                </button>
               </article>
-              <app-hoja-producto
-                [producto]="resultado.producto"
-                [(visible)]="hojaAbierta"
-                [guardado]="acciones.estaGuardado(resultado.producto.id)"
-                [ocupado]="acciones.ocupado()"
-                (agregar)="acciones.agregar($event)"
-                (guardar)="acciones.guardar($event)"
-              />
+            }
+          }
+        }
+        @case ('set') {
+          @if (busqueda(); as resultado) {
+            @if (resultado.tipo === 'set') {
+              <article class="por-codigo__resultado" data-prueba="resultado-set">
+                <ng-container *ngTemplateOutlet="ficha; context: { $implicit: resultado.vista }" />
+                <p-message severity="info" icon="pi pi-box" size="small" data-prueba="aviso-set">
+                  Este producto viene en un SET: el precio {{ resultado.vista.precio }} es por los dos productos
+                  juntos. Escribe el código del otro producto del SET.
+                </p-message>
+                @if (resultado.opciones.length > 0) {
+                  <div class="por-codigo__opciones">
+                    <span class="por-codigo__opciones-titulo">Opciones para completar el SET:</span>
+                    <ul data-prueba="opciones-set">
+                      @for (opcion of resultado.opciones; track opcion.codigo) {
+                        <li>{{ opcion.nombre }} · <strong>Código {{ opcion.codigo }}</strong></li>
+                      }
+                    </ul>
+                  </div>
+                }
+                <form class="por-codigo__formulario" (ngSubmit)="agregarSet(resultado.vista.codigo)">
+                  <div class="por-codigo__campo">
+                    <label for="por-codigo-otra-parte">Código del otro producto</label>
+                    <input
+                      pInputText
+                      id="por-codigo-otra-parte"
+                      name="otraParte"
+                      inputmode="text"
+                      autocomplete="off"
+                      maxlength="40"
+                      [ngModel]="codigoOtraParte()"
+                      (ngModelChange)="cambiarCodigoOtraParte($event)"
+                      [fluid]="true"
+                      [attr.aria-invalid]="errorOtraParte() !== null"
+                    />
+                  </div>
+                  @if (errorOtraParte(); as error) {
+                    <p-message severity="warn" icon="pi pi-exclamation-triangle" size="small" data-prueba="error-otra-parte">
+                      {{ error }}
+                    </p-message>
+                  }
+                  <button pButton type="submit" id="por-codigo-agregar-set" [rounded]="true" [disabled]="ocupado()">
+                    <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+                    Agregar el SET por encargo
+                  </button>
+                </form>
+              </article>
             }
           }
         }
@@ -120,18 +129,58 @@
           @if (busqueda(); as resultado) {
             @if (resultado.tipo === 'no-encontrado') {
               <p-message severity="warn" icon="pi pi-exclamation-triangle" data-prueba="codigo-no-encontrado">
-                No encontramos el código {{ resultado.codigo }} en {{ resultado.marca }}. Revisa el número o la
-                marca. Si el producto está agotado, tampoco aparece: pregunta a tu vendedor.
+                No encontramos el código {{ resultado.codigo }} en el catálogo vigente de {{ resultado.marca }}.
+                Revisa el número o la marca, o pregunta a tu vendedor.
               </p-message>
             }
           }
         }
+        @case ('invalido') {
+          <p-message severity="warn" icon="pi pi-exclamation-triangle" data-prueba="codigo-invalido">
+            Escribe solo el código, con letras y números, como aparece en el catálogo (por ejemplo, 2037).
+          </p-message>
+        }
         @case ('error') {
           <p-message severity="error" icon="pi pi-times-circle" role="alert">
-            No se pudo buscar en el catálogo del celular. Inténtalo de nuevo.
+            No se pudo buscar en el celular. Inténtalo de nuevo.
           </p-message>
         }
       }
     </div>
   }
 </p-panel>
+
+<ng-template #ficha let-vista>
+  <div class="por-codigo__datos">
+    <span class="por-codigo__marca">
+      {{ vista.codigo.marcaNombre }} · Código {{ vista.codigo.codigo }} · Pág. {{ vista.codigo.pagina }}
+    </span>
+    <h3 class="por-codigo__nombre">{{ vista.partes.length > 0 ? 'Set' : vista.codigo.nombre }}</h3>
+    @if (vista.partes.length > 0) {
+      <ul class="por-codigo__partes" data-prueba="partes-set">
+        @for (parte of vista.partes; track $index) {
+          <li>{{ parte }}</li>
+        }
+      </ul>
+    }
+    <div class="por-codigo__precio-fila">
+      <span class="cs-cifra" data-prueba="precio-codigo">{{ vista.precio }}</span>
+      @if (vista.precioNormal) {
+        <s
+          class="por-codigo__precio-normal cs-cifra"
+          data-prueba="precio-normal"
+          [attr.aria-label]="'Precio normal ' + vista.precioNormal"
+          >{{ vista.precioNormal }}</s
+        >
+      }
+    </div>
+  </div>
+  @if (vista.codigo.dosPorUno) {
+    <p-message severity="success" icon="pi pi-tag" size="small" data-prueba="nota-dos-por-uno">
+      {{ notaDosPorUno }}
+    </p-message>
+  }
+  <p-message severity="info" icon="pi pi-truck" size="small" data-prueba="aviso-encargo">
+    {{ avisoPorEncargo }}
+  </p-message>
+</ng-template>

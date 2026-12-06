@@ -3,7 +3,9 @@ import { Mocked, vi } from 'vitest';
 import { ApiCatalogos } from '../aplicacion/puertos/api-catalogos.puerto';
 import { ArchivosCatalogo } from '../aplicacion/puertos/archivos-catalogo.puerto';
 import { RepositorioCatalogosDescargados } from '../aplicacion/puertos/repositorio-catalogos.puerto';
+import { ClaveCodigo, IndiceEncargoLocal, MarcaConIndice } from '../aplicacion/puertos/indice-encargo.puerto';
 import { Catalogo, CatalogoDescargado } from '../dominio/catalogo';
+import { aCodigoEncargo, CodigoEncargo, CodigoRemoto } from '../dominio/codigo-encargo';
 
 export const ID_YANBAL = '0b5b6f0e-1111-4c4c-9a9a-000000000001';
 export const ID_LEONISA = '0b5b6f0e-2222-4c4c-9a9a-000000000002';
@@ -51,8 +53,78 @@ export function descargado(c: Catalogo): CatalogoDescargado {
 
 export function crearApiCatalogosFalsa(
   catalogos: readonly Catalogo[] = [CAMPANIA_YANBAL, CAMPANIA_LEONISA],
+  codigos: Readonly<Record<string, readonly CodigoRemoto[]>> = {},
 ): Mocked<ApiCatalogos> {
-  return { listar: vi.fn<ApiCatalogos['listar']>(async () => catalogos) };
+  return {
+    listar: vi.fn<ApiCatalogos['listar']>(async () => catalogos),
+    listarCodigos: vi.fn<ApiCatalogos['listarCodigos']>(async (id) => codigos[id] ?? []),
+  };
+}
+
+/** Código del índice tal como lo entrega `GET /catalogos/{id}/codigos` al Cliente. Ficticio. */
+export function codigoRemoto(codigo: string, nombre: string, precio: string, extra: Partial<CodigoRemoto> = {}): CodigoRemoto {
+  return { codigo, nombre, precio, precioNormal: null, pagina: 1, dosPorUno: false, combinacion: null, ...extra };
+}
+
+/** Índice de prueba de la campaña Yanbal: suelto, set, 2 X 1 y SET de combinación (D-103, D-109, D-111). */
+export const CODIGOS_YANBAL: readonly CodigoRemoto[] = [
+  codigoRemoto('2037', 'Ohm Now Parfum', '39.00', { precioNormal: '78.00', pagina: 127 }),
+  codigoRemoto('79968', 'Set: Ccori Parfum 50 ml + Loción Perfumada 200 ml', '44.50', { pagina: 10 }),
+  codigoRemoto('4082', 'Hydra-Lip Labial – Rosa', '18.00', { dosPorUno: true, pagina: 71 }),
+  codigoRemoto('4683', 'Rímel Alargador – Negro', '19.50', {
+    precioNormal: '39.00',
+    pagina: 66,
+    combinacion: { grupo: 'p66-1', parte: 1 },
+  }),
+  codigoRemoto('5013', 'Rímel Alargador – Marrón', '19.50', {
+    precioNormal: '39.00',
+    pagina: 66,
+    combinacion: { grupo: 'p66-1', parte: 1 },
+  }),
+  codigoRemoto('5104', 'Delineador Tattoo', '19.50', {
+    precioNormal: '39.00',
+    pagina: 66,
+    combinacion: { grupo: 'p66-1', parte: 2 },
+  }),
+];
+
+/** Índice local en memoria con el mismo comportamiento que el de SQLite. */
+export class IndiceEncargoEnMemoria implements IndiceEncargoLocal {
+  codigos: CodigoEncargo[] = [];
+  fecha: string | null = null;
+
+  async reemplazar(codigos: readonly CodigoEncargo[], actualizadoEn: string): Promise<void> {
+    this.codigos = [...codigos];
+    this.fecha = actualizadoEn;
+  }
+
+  async actualizadoEn(): Promise<string | null> {
+    return this.fecha;
+  }
+
+  async marcas(): Promise<MarcaConIndice[]> {
+    const mapa = new Map(this.codigos.map((c) => [c.marcaId, c.marcaNombre]));
+    return [...mapa].map(([id, nombre]) => ({ id, nombre }));
+  }
+
+  async buscar(marcaId: string, codigo: string): Promise<CodigoEncargo[]> {
+    return this.codigos.filter((c) => c.marcaId === marcaId && c.codigo === codigo);
+  }
+
+  async delGrupo(catalogoId: string, grupo: string): Promise<CodigoEncargo[]> {
+    return this.codigos.filter((c) => c.catalogoId === catalogoId && c.combinacion?.grupo === grupo);
+  }
+
+  async buscarClaves(claves: readonly ClaveCodigo[]): Promise<CodigoEncargo[]> {
+    return this.codigos.filter((c) => claves.some((k) => k.catalogoId === c.catalogoId && k.codigo === c.codigo));
+  }
+}
+
+/** El índice de Yanbal ya convertido a códigos locales. */
+export function codigosYanbalLocales(): CodigoEncargo[] {
+  return CODIGOS_YANBAL.map((r) =>
+    aCodigoEncargo(r, { id: ID_YANBAL, nombre: 'Campaña 12', marcaId: 'm-yanbal', marcaNombre: 'Yanbal' }),
+  );
 }
 
 /** Repositorio en memoria con las mismas operaciones que el de SQLite. */
