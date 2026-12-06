@@ -216,17 +216,6 @@ export class CatalogoLocalSqlite implements CatalogoLocal {
     return filas.map(aProducto);
   }
 
-  async buscarPorCodigo(marcaId: string, codigo: string): Promise<Producto | null> {
-    const clave = normalizarCodigo(codigo);
-    if (clave === '') return null;
-    const [fila] = await this.baseDatos.consultar<FilaProducto>(
-      `SELECT ${COLUMNAS_PRODUCTO} FROM productos_locales p ` +
-        'JOIN marcas_locales m ON m.id = p.marca_id WHERE p.marca_id = ? AND p.codigo_busqueda = ? LIMIT 1',
-      [marcaId, clave],
-    );
-    return fila ? aProducto(fila) : null;
-  }
-
   async actualizadoEn(): Promise<string | null> {
     const [fila] = await this.baseDatos.consultar<{ valor: string }>(
       'SELECT valor FROM metadatos WHERE clave = ?',

@@ -2,6 +2,37 @@ import { BaseDatosLocal, SentenciaSql } from '../../compartido/aplicacion/puerto
 import { Dinero } from '../../compartido/dominio/dinero';
 import { RepositorioCarrito } from '../aplicacion/puertos/carrito.puertos';
 import { ItemCarrito, ItemGuardado, limitarCantidad } from '../dominio/carrito';
+import { ItemEncargo } from '../dominio/encargo';
+
+interface FilaEncargo {
+  readonly clave: string;
+  readonly catalogo_id: string;
+  readonly marca_id: string;
+  readonly marca_nombre: string;
+  readonly codigos: string;
+  readonly nombre: string;
+  readonly precio_al_agregar: string;
+  readonly precio_normal: string | null;
+  readonly dos_por_uno: number;
+  readonly cantidad: number;
+  readonly agregado_en: string;
+}
+
+function aItemEncargo(fila: FilaEncargo): ItemEncargo {
+  return {
+    clave: fila.clave,
+    catalogoId: fila.catalogo_id,
+    marcaId: fila.marca_id,
+    marcaNombre: fila.marca_nombre,
+    codigos: fila.codigos.split('+').filter((c) => c !== ''),
+    nombre: fila.nombre,
+    precio: Dinero.desdeTexto(fila.precio_al_agregar),
+    precioNormal: fila.precio_normal === null ? null : Dinero.desdeTexto(fila.precio_normal),
+    dosPorUno: Number(fila.dos_por_uno) === 1,
+    cantidad: limitarCantidad(Number(fila.cantidad)),
+    agregadoEn: fila.agregado_en,
+  };
+}
 
 interface FilaCarrito {
   readonly producto_id: string;
@@ -150,10 +181,54 @@ export class RepositorioCarritoSqlite implements RepositorioCarrito {
     ]);
   }
 
+  async listarEncargos(usuarioId: string): Promise<ItemEncargo[]> {
+    const filas = await this.baseDatos.consultar<FilaEncargo>(
+      'SELECT clave, catalogo_id, marca_id, marca_nombre, codigos, nombre, precio_al_agregar, ' +
+        'precio_normal, dos_por_uno, cantidad, agregado_en FROM carrito_encargos ' +
+        'WHERE usuario_id = ? ORDER BY agregado_en, clave',
+      [usuarioId],
+    );
+    return filas.map(aItemEncargo);
+  }
+
+  async guardarEncargo(usuarioId: string, item: ItemEncargo, ahora: string): Promise<void> {
+    // Conserva el precio y la fecha con que se agregó si ya estaba (D-86 compara con ese precio).
+    await this.baseDatos.ejecutar(
+      'INSERT INTO carrito_encargos (usuario_id, clave, catalogo_id, marca_id, marca_nombre, codigos, ' +
+        'nombre, precio_al_agregar, precio_normal, dos_por_uno, cantidad, agregado_en, actualizado_en) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+        'ON CONFLICT (usuario_id, clave) DO UPDATE SET cantidad = excluded.cantidad, ' +
+        'actualizado_en = excluded.actualizado_en',
+      [
+        usuarioId,
+        item.clave,
+        item.catalogoId,
+        item.marcaId,
+        item.marcaNombre,
+        item.codigos.join('+'),
+        item.nombre,
+        item.precio.aTexto(),
+        item.precioNormal?.aTexto() ?? null,
+        item.dosPorUno ? 1 : 0,
+        limitarCantidad(item.cantidad),
+        item.agregadoEn,
+        ahora,
+      ],
+    );
+  }
+
+  async quitarEncargo(usuarioId: string, clave: string): Promise<void> {
+    await this.baseDatos.ejecutar('DELETE FROM carrito_encargos WHERE usuario_id = ? AND clave = ?', [
+      usuarioId,
+      clave,
+    ]);
+  }
+
   borrarDeCuenta(usuarioId: string): Promise<void> {
     return this.baseDatos.ejecutarTransaccion([
       { sql: 'DELETE FROM carrito_items WHERE usuario_id = ?', parametros: [usuarioId] },
       { sql: 'DELETE FROM guardados WHERE usuario_id = ?', parametros: [usuarioId] },
+      { sql: 'DELETE FROM carrito_encargos WHERE usuario_id = ?', parametros: [usuarioId] },
     ]);
   }
 }

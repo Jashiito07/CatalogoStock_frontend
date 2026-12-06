@@ -150,3 +150,36 @@
     margin: 0;
   }
 }
+
+/* D-95: secciones «Entrega inmediata» y «Por encargo». */
+.carrito__seccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-3);
+}
+
+.carrito__seccion-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-espacio-2);
+  margin: var(--cs-espacio-2) 0 0;
+  font-size: 1.125rem;
+  color: var(--cs-texto);
+}
+
+.carrito__partes {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: var(--cs-texto-sm);
+}
+
+.carrito__precio-normal {
+  margin-left: var(--cs-espacio-2);
+  font-size: var(--cs-texto-sm);
+}
+
+.carrito__subtotal--total {
+  padding-top: var(--cs-espacio-2);
+  border-top: 1px solid var(--cs-borde);
+  font-weight: 700;
+}
