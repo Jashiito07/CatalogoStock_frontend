@@ -22,8 +22,6 @@ export interface CatalogoLocal {
   listarTodos(): Promise<readonly Producto[]>;
   /** F5 / D-88: los productos guardados con esos ids (los que no están se omiten). */
   buscarPorIds(ids: readonly string[]): Promise<readonly Producto[]>;
-  /** D-90: el producto de esa marca con ese código (normalizado), o `null`. */
-  buscarPorCodigo(marcaId: string, codigo: string): Promise<Producto | null>;
   /** Fecha ISO de la última descarga, o `null` si nunca se descargó. */
   actualizadoEn(): Promise<string | null>;
 }

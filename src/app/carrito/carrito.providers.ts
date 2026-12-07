@@ -6,8 +6,10 @@ import {
   CONTADOR_CARRITO,
   LIMPIEZAS_DE_CUENTA,
 } from '../compartido/compartido.providers';
+import { IndiceEncargo } from '../catalogos/aplicacion/casos-uso/indice-encargo.caso-uso';
 import { CATALOGO_LOCAL, FOTOS_LOCALES } from '../productos/productos.providers';
 import { GestionCarrito } from './aplicacion/gestion-carrito';
+import { GestionEncargos } from './aplicacion/gestion-encargos';
 import { RepositorioCarrito } from './aplicacion/puertos/carrito.puertos';
 import { CatalogoParaCarritoLocal } from './infraestructura/catalogo-para-carrito';
 import { ConsultaDisponibilidadHttp } from './infraestructura/consulta-disponibilidad.http';
@@ -32,6 +34,11 @@ export function proveerCarrito(): Provider[] {
           inject(ConsultaDisponibilidadHttp),
           inject(CONECTIVIDAD),
         ),
+    },
+    {
+      // F5b: encargos por código (sección «Por encargo», D-95).
+      provide: GestionEncargos,
+      useFactory: () => new GestionEncargos(inject(REPOSITORIO_CARRITO), inject(IndiceEncargo)),
     },
     { provide: CONTADOR_CARRITO, useFactory: () => inject(CarritoEnPantalla).contador },
     {

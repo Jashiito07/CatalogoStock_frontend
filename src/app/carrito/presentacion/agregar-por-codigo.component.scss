@@ -99,3 +99,25 @@ p-message {
   flex-wrap: wrap;
   gap: var(--cs-espacio-2);
 }
+
+.por-codigo__precio-normal {
+  font-size: var(--cs-texto-sm);
+  color: var(--cs-texto2);
+}
+
+.por-codigo__partes,
+.por-codigo__opciones ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: var(--cs-texto-sm);
+}
+
+.por-codigo__opciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-1);
+}
+
+.por-codigo__opciones-titulo {
+  font-weight: 600;
+}

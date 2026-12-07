@@ -1,51 +1,77 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Panel } from 'primeng/panel';
 import { Select } from 'primeng/select';
 
-import { EtiquetaEstadoComponent } from '../../compartido/presentacion/etiqueta-estado/etiqueta-estado.component';
-import { HojaProductoComponent } from '../../compartido/presentacion/hoja-producto/hoja-producto.component';
-import { VistaProducto } from '../../compartido/presentacion/vistas';
-import { BuscarPorCodigo } from '../../productos/aplicacion/casos-uso/buscar-por-codigo.caso-uso';
-import { Marca } from '../../productos/dominio/marca';
-import { normalizarCodigo } from '../../productos/dominio/producto';
-import { aVistaProducto } from '../../productos/presentacion/vista-producto';
-import { AccionesProducto } from './acciones-producto';
+import { IndiceEncargo } from '../../catalogos/aplicacion/casos-uso/indice-encargo.caso-uso';
+import { MarcaConIndice } from '../../catalogos/aplicacion/puertos/indice-encargo.puerto';
+import {
+  AVISO_POR_ENCARGO,
+  CodigoEncargo,
+  NOTA_DOS_POR_UNO,
+  partesDelSet,
+} from '../../catalogos/dominio/codigo-encargo';
+import { CANTIDAD_MAXIMA } from '../dominio/carrito';
+import { CarritoEnPantalla } from './carrito-en-pantalla';
+import { enDolares } from './vista-carrito';
+
+/** Lo que se muestra de un código encontrado. */
+export interface VistaCodigo {
+  readonly codigo: CodigoEncargo;
+  readonly precio: string;
+  readonly precioNormal: string | null;
+  /** D-103: lo que incluye un set con un solo código. */
+  readonly partes: readonly string[];
+}
 
 type Busqueda =
   | { readonly tipo: 'inicial' }
   | { readonly tipo: 'buscando' }
-  | { readonly tipo: 'encontrado'; readonly producto: VistaProducto; readonly codigo: string }
+  | { readonly tipo: 'encontrado'; readonly vista: VistaCodigo }
+  | {
+      readonly tipo: 'set';
+      readonly vista: VistaCodigo;
+      readonly opciones: readonly CodigoEncargo[];
+    }
   | { readonly tipo: 'no-encontrado'; readonly codigo: string; readonly marca: string }
+  | { readonly tipo: 'invalido' }
   | { readonly tipo: 'error' };
 
+function aVista(codigo: CodigoEncargo): VistaCodigo {
+  return {
+    codigo,
+    precio: enDolares(codigo.precio),
+    precioNormal: codigo.precioNormal === null ? null : enDolares(codigo.precioNormal),
+    partes: partesDelSet(codigo.nombre),
+  };
+}
+
 /**
- * D-90: «Agregar por código». El Cliente elige la marca, escribe el código que ve en el
- * catálogo impreso o PDF y confirma el producto antes de agregarlo. Sin conexión usa el
- * catálogo descargado. No cambia de marca sola si el código es de otra.
+ * F5b / D-91: «Agregar por código» para pedir **por encargo** lo que está en el PDF de la marca.
+ * El Cliente elige la marca y escribe el código; la app lo busca en el índice descargado (también
+ * sin conexión), muestra nombre y precio y lo agrega a la sección «Por encargo» (D-94, D-95). Los
+ * productos en stock no se buscan por código (D-96). En un SET de combinación pide el código de la
+ * otra parte (D-111).
  */
 @Component({
   selector: 'app-agregar-por-codigo',
-  imports: [
-    FormsModule,
-    ButtonDirective,
-    InputText,
-    Message,
-    Panel,
-    Select,
-    EtiquetaEstadoComponent,
-    HojaProductoComponent,
-  ],
+  imports: [NgTemplateOutlet, FormsModule, ButtonDirective, InputText, Message, Panel, Select],
   templateUrl: './agregar-por-codigo.component.html',
   styleUrl: './agregar-por-codigo.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AgregarPorCodigoComponent implements OnInit {
-  private readonly buscador = inject(BuscarPorCodigo);
-  protected readonly acciones = inject(AccionesProducto);
+  private readonly indice = inject(IndiceEncargo);
+  private readonly carrito = inject(CarritoEnPantalla);
+  private readonly mensajes = inject(MessageService);
+
+  protected readonly avisoPorEncargo = AVISO_POR_ENCARGO;
+  protected readonly notaDosPorUno = NOTA_DOS_POR_UNO;
 
   /**
    * Estado inicial: abierto si el carrito está vacío. `null` mientras el carrito carga. Solo se
@@ -64,22 +90,37 @@ export class AgregarPorCodigoComponent implements OnInit {
     });
   }
 
-  protected readonly marcas = signal<Marca[]>([]);
+  protected readonly marcas = signal<MarcaConIndice[]>([]);
+  protected readonly cargandoMarcas = signal(true);
   protected readonly marcaId = signal<string | null>(null);
   protected readonly codigo = signal('');
+  protected readonly codigoOtraParte = signal('');
+  protected readonly errorOtraParte = signal<string | null>(null);
   protected readonly busqueda = signal<Busqueda>({ tipo: 'inicial' });
-  protected readonly hojaAbierta = signal(false);
-  protected readonly puedeBuscar = computed(
-    () => this.marcaId() !== null && normalizarCodigo(this.codigo()) !== '',
-  );
+  protected readonly ocupado = signal(false);
+  protected readonly puedeBuscar = computed(() => this.marcaId() !== null && this.codigo().trim() !== '');
 
   async ngOnInit(): Promise<void> {
+    await this.cargarMarcas();
+    // Con conexión, trae el índice nuevo en segundo plano; sin conexión se usa el guardado.
     try {
-      const marcas = await this.buscador.marcas();
-      this.marcas.set([...marcas]);
-      if (marcas.length === 1) this.marcaId.set(marcas[0]?.id ?? null);
+      if ((await this.indice.actualizar()) !== null) await this.cargarMarcas();
+    } catch {
+      // Se queda el índice guardado: la búsqueda sigue funcionando.
+    }
+  }
+
+  private async cargarMarcas(): Promise<void> {
+    try {
+      const marcas = await this.indice.marcas();
+      this.marcas.set(marcas);
+      const elegida = this.marcaId();
+      if (elegida !== null && !marcas.some((m) => m.id === elegida)) this.marcaId.set(null);
+      if (this.marcaId() === null && marcas.length === 1) this.marcaId.set(marcas[0]?.id ?? null);
     } catch {
       this.marcas.set([]);
+    } finally {
+      this.cargandoMarcas.set(false);
     }
   }
 
@@ -93,28 +134,103 @@ export class AgregarPorCodigoComponent implements OnInit {
     if (this.busqueda().tipo !== 'inicial') this.busqueda.set({ tipo: 'inicial' });
   }
 
+  protected cambiarCodigoOtraParte(texto: string): void {
+    this.codigoOtraParte.set(texto);
+    this.errorOtraParte.set(null);
+  }
+
   protected async buscar(): Promise<void> {
     const marcaId = this.marcaId();
-    const codigo = normalizarCodigo(this.codigo());
-    if (marcaId === null || codigo === '' || this.busqueda().tipo === 'buscando') return;
+    if (marcaId === null || !this.puedeBuscar() || this.busqueda().tipo === 'buscando') return;
     this.busqueda.set({ tipo: 'buscando' });
+    this.codigoOtraParte.set('');
+    this.errorOtraParte.set(null);
     try {
-      const producto = await this.buscador.ejecutar(marcaId, codigo);
-      this.busqueda.set(
-        producto === null
-          ? {
-              tipo: 'no-encontrado',
-              codigo,
-              marca: this.marcas().find((m) => m.id === marcaId)?.nombre ?? 'esta marca',
-            }
-          : { tipo: 'encontrado', producto: aVistaProducto(producto), codigo },
-      );
+      const resultado = await this.indice.buscar(marcaId, this.codigo());
+      if (resultado.tipo === 'invalido') {
+        this.busqueda.set({ tipo: 'invalido' });
+      } else if (resultado.tipo === 'no-encontrado') {
+        this.busqueda.set({
+          tipo: 'no-encontrado',
+          codigo: resultado.codigo,
+          marca: this.marcas().find((m) => m.id === marcaId)?.nombre ?? 'esta marca',
+        });
+      } else if (resultado.codigo.combinacion !== null) {
+        this.busqueda.set({ tipo: 'set', vista: aVista(resultado.codigo), opciones: resultado.otraParte });
+      } else {
+        this.busqueda.set({ tipo: 'encontrado', vista: aVista(resultado.codigo) });
+      }
     } catch {
       this.busqueda.set({ tipo: 'error' });
     }
   }
 
-  protected async agregar(producto: VistaProducto): Promise<void> {
-    await this.acciones.agregar(producto.id);
+  protected async agregar(codigo: CodigoEncargo): Promise<void> {
+    await this.agregarAlCarrito(codigo, null);
+  }
+
+  /** D-111: busca el código de la otra parte y agrega los dos juntos. */
+  protected async agregarSet(primero: CodigoEncargo): Promise<void> {
+    if (this.ocupado()) return;
+    const texto = this.codigoOtraParte();
+    if (texto.trim() === '') {
+      this.errorOtraParte.set('Escribe el código del otro producto del SET.');
+      return;
+    }
+    try {
+      const resultado = await this.indice.buscarOtraParte(primero, texto);
+      if (resultado.tipo !== 'encontrado') {
+        this.errorOtraParte.set(
+          resultado.tipo === 'invalido'
+            ? 'Escribe solo letras y números, como aparece en el catálogo.'
+            : `El código ${resultado.codigo} no es del otro producto de este SET.`,
+        );
+        return;
+      }
+      await this.agregarAlCarrito(primero, resultado.codigo);
+    } catch {
+      this.errorOtraParte.set('No se pudo buscar en el celular. Inténtalo de nuevo.');
+    }
+  }
+
+  /** Tras agregar, el formulario queda listo para el siguiente código (la marca se mantiene). */
+  private limpiar(): void {
+    this.codigo.set('');
+    this.codigoOtraParte.set('');
+    this.errorOtraParte.set(null);
+    this.busqueda.set({ tipo: 'inicial' });
+  }
+
+  private async agregarAlCarrito(codigo: CodigoEncargo, otraParte: CodigoEncargo | null): Promise<void> {
+    if (this.ocupado()) return;
+    this.ocupado.set(true);
+    try {
+      const resultado = await this.carrito.agregarEncargo(codigo, otraParte);
+      if (resultado !== 'maximo') this.limpiar();
+      this.mensajes.add(
+        resultado === 'maximo'
+          ? {
+              severity: 'warn',
+              summary: 'Llegaste al máximo',
+              detail: `Puedes pedir hasta ${CANTIDAD_MAXIMA} unidades de cada producto.`,
+              life: 4000,
+            }
+          : {
+              severity: 'success',
+              summary: resultado === 'agregado' ? 'Agregado por encargo' : 'Sumaste una unidad',
+              detail: 'Está en la sección «Por encargo» de tu carrito.',
+              life: 3000,
+            },
+      );
+    } catch {
+      this.mensajes.add({
+        severity: 'error',
+        summary: 'No se pudo agregar al carrito',
+        detail: 'No se pudo guardar en el celular. Inténtalo de nuevo.',
+        life: 5000,
+      });
+    } finally {
+      this.ocupado.set(false);
+    }
   }
 }

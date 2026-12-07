@@ -15,12 +15,14 @@ import { CANTIDAD_MAXIMA, CANTIDAD_MINIMA } from '../dominio/carrito';
 import { AgregarPorCodigoComponent } from './agregar-por-codigo.component';
 import { CarritoEnPantalla } from './carrito-en-pantalla';
 import { recargarAlActualizarCatalogo } from './recargar-al-actualizar-catalogo';
-import { aVistaLinea, enDolares, VistaLinea } from './vista-carrito';
+import { AVISO_POR_ENCARGO, NOTA_DOS_POR_UNO } from '../../catalogos/dominio/codigo-encargo';
+import { aVistaEncargo, aVistaLinea, enDolares, VistaEncargo, VistaLinea } from './vista-carrito';
 
 /**
  * Carrito (F5: RF-CAR-01 a RF-CAR-05; CA-13, CA-14; D-86 a D-88). Funciona sin conexión: lee
  * y escribe en SQLite. El subtotal es exacto y se recalcula al momento; eliminar pide
  * confirmación (RNF-12). El precio y la disponibilidad finales los decide el servidor (F6).
+ * D-95: dos secciones, «Entrega inmediata» (stock) y «Por encargo» (código del PDF, F5b).
  */
 @Component({
   selector: 'app-carrito',
@@ -57,6 +59,14 @@ export class CarritoPage {
   protected readonly lineas = computed<VistaLinea[]>(() => this.carrito.lineas().map(aVistaLinea));
   protected readonly subtotal = computed(() => enDolares(this.carrito.subtotal()));
   protected readonly resumen = this.carrito.resumen;
+  /** F5b / D-95: sección «Por encargo». */
+  protected readonly encargos = computed<VistaEncargo[]>(() => this.carrito.encargos().map(aVistaEncargo));
+  protected readonly secciones = this.carrito.secciones;
+  protected readonly subtotalEncargos = computed(() => enDolares(this.secciones().encargo.subtotal));
+  protected readonly total = computed(() => enDolares(this.carrito.total()));
+  protected readonly vacio = computed(() => this.lineas().length === 0 && this.encargos().length === 0);
+  protected readonly avisoPorEncargo = AVISO_POR_ENCARGO;
+  protected readonly notaDosPorUno = NOTA_DOS_POR_UNO;
   /** Producto con una acción en curso (evita el doble toque). */
   protected readonly ocupado = signal<string | null>(null);
 
@@ -91,6 +101,52 @@ export class CarritoPage {
         summary: 'No se pudo actualizar el carrito',
         detail: 'Inténtalo de nuevo.',
         life: 5000,
+      });
+    }
+  }
+
+  protected cambiarCantidadEncargo(encargo: VistaEncargo, valor: number | string | null): Promise<void> {
+    const cantidad = typeof valor === 'number' ? valor : Number(valor);
+    if (!Number.isFinite(cantidad) || cantidad === encargo.cantidad) return this.colaCantidades;
+    this.colaCantidades = this.colaCantidades.then(() => this.guardarCantidadEncargo(encargo.id, cantidad));
+    return this.colaCantidades;
+  }
+
+  private async guardarCantidadEncargo(clave: string, cantidad: number): Promise<void> {
+    try {
+      await this.carrito.cambiarCantidadEncargo(clave, cantidad);
+    } catch {
+      this.mensajes.add({
+        severity: 'error',
+        summary: 'No se pudo actualizar el carrito',
+        detail: 'Inténtalo de nuevo.',
+        life: 5000,
+      });
+    }
+  }
+
+  protected confirmarEliminarEncargo(encargo: VistaEncargo): void {
+    this.confirmacion.confirm({
+      key: 'carrito',
+      header: '¿Quitar del carrito?',
+      message: `Se quitará «${encargo.nombre}» (${encargo.codigos}) de tu carrito.`,
+      icon: 'pi pi-trash',
+      acceptLabel: 'Quitar',
+      rejectLabel: 'Cancelar',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => void this.eliminarEncargo(encargo),
+    });
+  }
+
+  private async eliminarEncargo(encargo: VistaEncargo): Promise<void> {
+    const hecho = await this.ejecutar(encargo, () => this.carrito.eliminarEncargo(encargo.id));
+    if (hecho) {
+      this.mensajes.add({
+        severity: 'info',
+        summary: 'Producto quitado',
+        detail: `«${encargo.nombre}» salió de tu carrito.`,
+        life: 3000,
       });
     }
   }
@@ -133,7 +189,7 @@ export class CarritoPage {
     }
   }
 
-  private async ejecutar(linea: VistaLinea, accion: () => Promise<void>): Promise<boolean> {
+  private async ejecutar(linea: { readonly id: string }, accion: () => Promise<void>): Promise<boolean> {
     if (this.ocupado() !== null) return false;
     this.ocupado.set(linea.id);
     try {

@@ -120,4 +120,45 @@ export const MIGRACIONES_LOCALES: readonly MigracionLocal[] = [
       `CREATE INDEX IF NOT EXISTS ix_productos_locales_codigo ON productos_locales (marca_id, codigo_busqueda)`,
     ],
   },
+  {
+    // F5b / D-91 a D-95, D-103, D-109, D-111: índice de códigos del PDF de cada marca para el
+    // pedido por encargo (se reemplaza entero en cada descarga) y los encargos del carrito de cada
+    // cuenta (RNF-08). Un encargo es un código o, en un SET de combinación, dos códigos («A+B»).
+    version: 6,
+    nombre: '006-por-encargo',
+    sentencias: [
+      `CREATE TABLE IF NOT EXISTS codigos_encargo (
+        catalogo_id TEXT NOT NULL,
+        catalogo_nombre TEXT NOT NULL,
+        marca_id TEXT NOT NULL,
+        marca_nombre TEXT NOT NULL,
+        codigo TEXT NOT NULL,
+        nombre TEXT NOT NULL,
+        precio TEXT NOT NULL,
+        precio_normal TEXT,
+        pagina INTEGER NOT NULL,
+        dos_por_uno INTEGER NOT NULL DEFAULT 0,
+        grupo_combinacion TEXT,
+        parte_combinacion INTEGER,
+        PRIMARY KEY (catalogo_id, codigo)
+      )`,
+      `CREATE INDEX IF NOT EXISTS ix_codigos_encargo_marca ON codigos_encargo (marca_id, codigo)`,
+      `CREATE TABLE IF NOT EXISTS carrito_encargos (
+        usuario_id TEXT NOT NULL,
+        clave TEXT NOT NULL,
+        catalogo_id TEXT NOT NULL,
+        marca_id TEXT NOT NULL,
+        marca_nombre TEXT NOT NULL,
+        codigos TEXT NOT NULL,
+        nombre TEXT NOT NULL,
+        precio_al_agregar TEXT NOT NULL,
+        precio_normal TEXT,
+        dos_por_uno INTEGER NOT NULL DEFAULT 0,
+        cantidad INTEGER NOT NULL CHECK (cantidad BETWEEN 1 AND 99),
+        agregado_en TEXT NOT NULL,
+        actualizado_en TEXT NOT NULL,
+        PRIMARY KEY (usuario_id, clave)
+      )`,
+    ],
+  },
 ];

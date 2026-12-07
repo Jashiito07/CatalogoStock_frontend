@@ -9,7 +9,7 @@ import {
 import { claveDeBusqueda, textoBuscable } from '../dominio/catalogo-local';
 import { ConsultaProductos, PaginaProductos } from '../dominio/consulta';
 import { Marca } from '../dominio/marca';
-import { crearProducto, Disponibilidad, normalizarCodigo, Producto, ProductoRemoto } from '../dominio/producto';
+import { crearProducto, Disponibilidad, Producto, ProductoRemoto } from '../dominio/producto';
 
 /** Marcas de prueba con los colores medidos de docs/diseno/colores-marcas.md (D-43). */
 export const YANBAL: Marca = {
@@ -155,16 +155,6 @@ export class CatalogoLocalEnMemoria implements CatalogoLocal {
 
   async buscarPorIds(ids: readonly string[]): Promise<readonly Producto[]> {
     return (this.guardado?.productos ?? []).filter((p) => ids.includes(p.id));
-  }
-
-  async buscarPorCodigo(marcaId: string, codigo: string): Promise<Producto | null> {
-    const clave = normalizarCodigo(codigo);
-    if (clave === '') return null;
-    return (
-      (this.guardado?.productos ?? []).find(
-        (p) => p.marca.id === marcaId && normalizarCodigo(p.codigo) === clave,
-      ) ?? null
-    );
   }
 
   async actualizadoEn(): Promise<string | null> {

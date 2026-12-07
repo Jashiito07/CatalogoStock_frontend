@@ -6,11 +6,18 @@ import { MessageService } from 'primeng/api';
 import { CONTADOR_CARRITO } from '../../compartido/compartido.providers';
 import { crearEstadoCatalogoLocalFalso } from '../../productos/pruebas/estado-catalogo-local-falso';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
-import { BuscarPorCodigo } from '../../productos/aplicacion/casos-uso/buscar-por-codigo.caso-uso';
+import { IndiceEncargo } from '../../catalogos/aplicacion/casos-uso/indice-encargo.caso-uso';
+import {
+  CAMPANIA_YANBAL,
+  codigosYanbalLocales,
+  crearApiCatalogosFalsa,
+  IndiceEncargoEnMemoria,
+} from '../../catalogos/pruebas/datos-de-prueba';
 import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
 import { SESION_CORREO_VERIFICADO } from '../../usuarios/pruebas/datos-de-prueba';
 import { AlmacenSesionEnMemoria, ConectividadFalsa, crearApiFalsa } from '../../usuarios/pruebas/dobles';
 import { GestionCarrito } from '../aplicacion/gestion-carrito';
+import { GestionEncargos } from '../aplicacion/gestion-encargos';
 import {
   CatalogoParaCarritoFalso,
   ConsultaDisponibilidadFalsa,
@@ -28,7 +35,9 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
   let repositorio: RepositorioCarritoEnMemoria;
   let catalogo: CatalogoParaCarritoFalso;
   let gestion: GestionCarrito;
-  let buscador: { marcas: ReturnType<typeof vi.fn>; ejecutar: ReturnType<typeof vi.fn> };
+  let indiceLocal: IndiceEncargoEnMemoria;
+  let indice: IndiceEncargo;
+  let encargos: GestionEncargos;
   let catalogoLocal: ReturnType<typeof crearEstadoCatalogoLocalFalso>;
 
   async function prepararModulo(): Promise<void> {
@@ -42,7 +51,8 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
         MessageService,
         { provide: GestorSesion, useValue: gestor },
         { provide: GestionCarrito, useValue: gestion },
-        { provide: BuscarPorCodigo, useValue: buscador },
+        { provide: IndiceEncargo, useValue: indice },
+        { provide: GestionEncargos, useValue: encargos },
         { provide: CONTADOR_CARRITO, useFactory: () => TestBed.inject(CarritoEnPantalla).contador },
       ],
     });
@@ -66,8 +76,12 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
   }
 
   beforeEach(async () => {
-    buscador = { marcas: vi.fn(async () => []), ejecutar: vi.fn(async () => null) };
     repositorio = new RepositorioCarritoEnMemoria();
+    indiceLocal = new IndiceEncargoEnMemoria();
+    indiceLocal.codigos = codigosYanbalLocales();
+    // Sin conexión: se usa el índice guardado (no se descarga en las pruebas de la pantalla).
+    indice = new IndiceEncargo(crearApiCatalogosFalsa([CAMPANIA_YANBAL]), indiceLocal, new ConectividadFalsa(false));
+    encargos = new GestionEncargos(repositorio, indice);
     catalogo = new CatalogoParaCarritoFalso([
       productoParaCarrito('crema', '12.50', 'Crema hidratante'),
       productoParaCarrito('labial', '7.99', 'Labial rojo'),
@@ -100,7 +114,8 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
       Array.from(elemento.querySelectorAll('[data-prueba="total-linea"]')).map((e) => e.textContent?.trim()),
     ).toEqual(['$25.00', '$7.99']);
     expect(elemento.querySelector('[data-prueba="subtotal"]')?.textContent).toContain('$32.99');
-    expect(elemento.textContent).toContain('Subtotal (3 unidades)');
+    expect(elemento.textContent).toContain('Entrega inmediata (3 unidades)');
+    expect(elemento.querySelector('[data-prueba="seccion-encargo"]')).toBeNull();
     expect(elemento.textContent).toContain('El precio y la disponibilidad finales se confirman al enviar el pedido.');
     expect(elemento.querySelector('[data-prueba="contador-carrito"]')?.textContent).toContain('3');
   });
@@ -217,6 +232,67 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
 
     expect((await repositorio.listarCarrito(USUARIO)).map((i) => i.productoId)).toEqual(['crema']);
     expect((await repositorio.listarGuardados(USUARIO)).map((i) => i.productoId)).toEqual(['perfume']);
+  });
+
+  const codigo = (c: string) => codigosYanbalLocales().find((x) => x.codigo === c)!;
+
+  it('D-95: carrito con dos secciones, el subtotal de cada una y el total; la insignia suma las dos', async () => {
+    await gestion.agregar(USUARIO, 'crema');
+    await encargos.agregar(USUARIO, codigo('2037'));
+    await encargos.agregar(USUARIO, codigo('2037'));
+    await encargos.agregar(USUARIO, codigo('79968'));
+    await encargos.agregar(USUARIO, codigo('4082'));
+    await encargos.agregar(USUARIO, codigo('4683'), codigo('5104'));
+    const { elemento } = await abrir(CarritoPage);
+
+    const seccion = elemento.querySelector('[data-prueba="seccion-encargo"]');
+    expect(elemento.querySelector('[data-prueba="seccion-inmediata"]')?.textContent).toContain('Crema hidratante');
+    expect(seccion?.textContent).toContain('Por encargo: tu vendedor confirma la disponibilidad con la marca.');
+    const lineas = Array.from(seccion?.querySelectorAll('[data-prueba="linea-encargo"]') ?? []);
+    expect(lineas).toHaveLength(4);
+    // D-93: precio de oferta y el normal tachado.
+    expect(lineas[0]?.textContent).toContain('Código 2037');
+    expect(lineas[0]?.querySelector('s')?.textContent).toContain('$78.00');
+    expect(lineas[0]?.querySelector('[data-prueba="total-encargo"]')?.textContent).toContain('$78.00');
+    // D-103: el set muestra lo que incluye.
+    expect(
+      Array.from(lineas[1]?.querySelectorAll('[data-prueba="partes-encargo"] li') ?? []).map((l) => l.textContent),
+    ).toEqual(['Ccori Parfum 50 ml', 'Loción Perfumada 200 ml']);
+    // D-109: nota del 2 X 1.
+    expect(lineas[2]?.querySelector('[data-prueba="nota-dos-por-uno"]')?.textContent).toContain('2x1');
+    // D-111: el SET de combinación es una sola línea con los dos códigos.
+    expect(lineas[3]?.textContent).toContain('Códigos 4683 + 5104');
+    expect(lineas[3]?.textContent).toContain('Rímel Alargador – Negro');
+    expect(lineas[3]?.textContent).toContain('Delineador Tattoo');
+
+    // 78.00 + 44.50 + 18.00 + 19.50 = 160.00; total = 12.50 + 160.00.
+    expect(elemento.querySelector('[data-prueba="subtotal"]')?.textContent).toContain('$12.50');
+    expect(elemento.querySelector('[data-prueba="subtotal-encargo"]')?.textContent).toContain('$160.00');
+    expect(elemento.textContent).toContain('Por encargo (5 unidades)');
+    expect(elemento.querySelector('[data-prueba="total-carrito"]')?.textContent).toContain('$172.50');
+    expect(elemento.querySelector('[data-prueba="contador-carrito"]')?.textContent).toContain('6');
+  });
+
+  it('F5b: un encargo cuyo código ya no está en el índice vigente no suma; quitarlo pide confirmación', async () => {
+    await encargos.agregar(USUARIO, codigo('2037'));
+    await encargos.agregar(USUARIO, codigo('4082'));
+    indiceLocal.codigos = indiceLocal.codigos.filter((c) => c.codigo !== '2037');
+    const { fixture, elemento } = await abrir(CarritoPage);
+
+    expect(elemento.querySelector('[data-prueba="encargo-no-disponible"]')?.textContent).toContain(
+      'ya no está en el catálogo vigente',
+    );
+    expect(elemento.querySelector('[data-prueba="subtotal-encargo"]')?.textContent).toContain('$18.00');
+
+    elemento.querySelector<HTMLButtonElement>('[data-prueba="eliminar-encargo"]')?.click();
+    await refrescar(fixture);
+    const aceptar = Array.from(document.body.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button')).find(
+      (b) => b.textContent?.includes('Quitar'),
+    );
+    aceptar?.click();
+    await refrescar(fixture);
+
+    expect((await repositorio.listarEncargos(USUARIO)).map((i) => i.codigos)).toEqual([['4082']]);
   });
 
   it('la barra muestra Carrito y Guardados como pestañas activas', async () => {
