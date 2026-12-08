@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { IonContent, IonFooter } from '@ionic/angular';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
@@ -9,8 +9,11 @@ import { ConfirmDialog } from 'primeng/confirmdialog';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
+import { Textarea } from 'primeng/textarea';
 
+import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
+import { PedidosEnPantalla } from '../../pedidos/presentacion/pedidos-en-pantalla';
 import { CANTIDAD_MAXIMA, CANTIDAD_MINIMA } from '../dominio/carrito';
 import { AgregarPorCodigoComponent } from './agregar-por-codigo.component';
 import { CarritoEnPantalla } from './carrito-en-pantalla';
@@ -37,6 +40,7 @@ import { aVistaEncargo, aVistaLinea, enDolares, VistaEncargo, VistaLinea } from 
     InputNumber,
     Message,
     Tag,
+    Textarea,
     BarraPestanasComponent,
     AgregarPorCodigoComponent,
   ],
@@ -66,6 +70,12 @@ export class CarritoPage {
   protected readonly total = computed(() => enDolares(this.carrito.total()));
   protected readonly vacio = computed(() => this.lineas().length === 0 && this.encargos().length === 0);
   protected readonly avisoPorEncargo = AVISO_POR_ENCARGO;
+  private readonly pedidos = inject(PedidosEnPantalla);
+  private readonly conectividad = inject(CONECTIVIDAD);
+  private readonly router = inject(Router);
+  /** D-117: nota opcional para el Vendedor. */
+  protected readonly nota = signal('');
+  protected readonly creando = signal(false);
   protected readonly notaDosPorUno = NOTA_DOS_POR_UNO;
   /** Producto con una acción en curso (evita el doble toque). */
   protected readonly ocupado = signal<string | null>(null);
@@ -148,6 +158,50 @@ export class CarritoPage {
         detail: `«${encargo.nombre}» salió de tu carrito.`,
         life: 3000,
       });
+    }
+  }
+
+  /** RF-PED-01: confirma y crea el pedido con lo disponible del carrito (D-95). */
+  protected confirmarCrearPedido(): void {
+    this.confirmacion.confirm({
+      key: 'carrito',
+      header: '¿Crear el pedido?',
+      message: `Se enviará a tu vendedor con un total de ${this.total()}. Los productos no disponibles se quedan en el carrito.`,
+      icon: 'pi pi-send',
+      acceptLabel: 'Crear pedido',
+      rejectLabel: 'Cancelar',
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => void this.crearPedido(),
+    });
+  }
+
+  private async crearPedido(): Promise<void> {
+    if (this.creando()) return;
+    this.creando.set(true);
+    try {
+      const enLinea = await this.conectividad.estaConectado().catch(() => false);
+      const pedido = await this.pedidos.crear(this.nota());
+      this.nota.set('');
+      this.mensajes.add(
+        enLinea
+          ? { severity: 'success', summary: 'Pedido creado', detail: 'Lo estamos enviando a tu vendedor.', life: 4000 }
+          : {
+              severity: 'warn',
+              summary: 'Pedido guardado sin conexión',
+              detail: 'Se enviará solo cuando vuelva el internet. Aún no está garantizado.',
+              life: 6000,
+            },
+      );
+      await this.router.navigate(['/pedidos', pedido.clave]);
+    } catch {
+      this.mensajes.add({
+        severity: 'error',
+        summary: 'No se pudo crear el pedido',
+        detail: 'Revisa que tu carrito tenga productos disponibles e inténtalo de nuevo.',
+        life: 5000,
+      });
+    } finally {
+      this.creando.set(false);
     }
   }
 

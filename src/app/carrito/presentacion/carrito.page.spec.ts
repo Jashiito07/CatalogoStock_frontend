@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
 
-import { CONTADOR_CARRITO } from '../../compartido/compartido.providers';
+import { CONECTIVIDAD, CONTADOR_CARRITO } from '../../compartido/compartido.providers';
 import { crearEstadoCatalogoLocalFalso } from '../../productos/pruebas/estado-catalogo-local-falso';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
 import { IndiceEncargo } from '../../catalogos/aplicacion/casos-uso/indice-encargo.caso-uso';
@@ -18,6 +18,9 @@ import { SESION_CORREO_VERIFICADO } from '../../usuarios/pruebas/datos-de-prueba
 import { AlmacenSesionEnMemoria, ConectividadFalsa, crearApiFalsa } from '../../usuarios/pruebas/dobles';
 import { GestionCarrito } from '../aplicacion/gestion-carrito';
 import { GestionEncargos } from '../aplicacion/gestion-encargos';
+import { GestionPedidos } from '../../pedidos/aplicacion/gestion-pedidos';
+import { CarritoParaPedidosLocal } from '../../pedidos/infraestructura/carrito-para-pedidos';
+import { crearApiPedidosFalsa, RepositorioPedidosEnMemoria } from '../../pedidos/pruebas/dobles';
 import {
   CatalogoParaCarritoFalso,
   ConsultaDisponibilidadFalsa,
@@ -38,6 +41,10 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
   let indiceLocal: IndiceEncargoEnMemoria;
   let indice: IndiceEncargo;
   let encargos: GestionEncargos;
+  let pedidos: GestionPedidos;
+  let repositorioPedidos: RepositorioPedidosEnMemoria;
+  let api: ReturnType<typeof crearApiPedidosFalsa>;
+  let conectividad: ConectividadFalsa;
   let catalogoLocal: ReturnType<typeof crearEstadoCatalogoLocalFalso>;
 
   async function prepararModulo(): Promise<void> {
@@ -46,13 +53,18 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     catalogoLocal = crearEstadoCatalogoLocalFalso();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'catalogo', children: [] }]),
+        provideRouter([
+          { path: 'catalogo', children: [] },
+          { path: 'pedidos/:clave', children: [] },
+        ]),
         catalogoLocal.proveedor,
         MessageService,
         { provide: GestorSesion, useValue: gestor },
         { provide: GestionCarrito, useValue: gestion },
         { provide: IndiceEncargo, useValue: indice },
         { provide: GestionEncargos, useValue: encargos },
+        { provide: GestionPedidos, useValue: pedidos },
+        { provide: CONECTIVIDAD, useValue: conectividad },
         { provide: CONTADOR_CARRITO, useFactory: () => TestBed.inject(CarritoEnPantalla).contador },
       ],
     });
@@ -82,6 +94,10 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     // Sin conexión: se usa el índice guardado (no se descarga en las pruebas de la pantalla).
     indice = new IndiceEncargo(crearApiCatalogosFalsa([CAMPANIA_YANBAL]), indiceLocal, new ConectividadFalsa(false));
     encargos = new GestionEncargos(repositorio, indice);
+    conectividad = new ConectividadFalsa(false);
+    repositorioPedidos = new RepositorioPedidosEnMemoria();
+    api = crearApiPedidosFalsa();
+    let n = 0;
     catalogo = new CatalogoParaCarritoFalso([
       productoParaCarrito('crema', '12.50', 'Crema hidratante'),
       productoParaCarrito('labial', '7.99', 'Labial rojo'),
@@ -93,6 +109,13 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
         perfume: { disponibilidad: 'PENDIENTE_REPOSICION', fechaReposicion: '2026-12-20' },
       }),
       new ConectividadFalsa(true),
+    );
+    pedidos = new GestionPedidos(
+      repositorioPedidos,
+      api,
+      new CarritoParaPedidosLocal(gestion, encargos),
+      conectividad,
+      () => `6f1c8e2a-1b2c-4d3e-8f90-${String(++n).padStart(12, '0')}`,
     );
     await prepararModulo();
   });
@@ -293,6 +316,32 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     await refrescar(fixture);
 
     expect((await repositorio.listarEncargos(USUARIO)).map((i) => i.codigos)).toEqual([['4082']]);
+  });
+
+  it('RF-PED-01 / CA-16: crear el pedido sin conexión lo guarda pendiente, vacía el carrito y avisa', async () => {
+    await gestion.agregar(USUARIO, 'crema');
+    await encargos.agregar(USUARIO, codigo('2037'));
+    const { fixture, elemento } = await abrir(CarritoPage);
+    const aviso = vi.spyOn(TestBed.inject(MessageService), 'add');
+
+    elemento.querySelector<HTMLButtonElement>('#carrito-crear-pedido')?.click();
+    await refrescar(fixture);
+    expect(document.body.textContent).toContain('¿Crear el pedido?');
+    Array.from(document.body.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button'))
+      .find((b) => b.textContent?.includes('Crear pedido'))
+      ?.click();
+    await refrescar(fixture);
+    await refrescar(fixture);
+
+    const [pedido] = await repositorioPedidos.listar(USUARIO);
+    expect(pedido).toMatchObject({ estado: 'PENDIENTE_SINCRONIZACION', envio: 'PENDIENTE' });
+    expect(pedido?.lineas.map((l) => [l.tipo, l.nombre])).toEqual([
+      ['INMEDIATA', 'Crema hidratante'],
+      ['ENCARGO', 'Ohm Now Parfum'],
+    ]);
+    expect(await repositorio.listarCarrito(USUARIO)).toEqual([]);
+    expect(await repositorio.listarEncargos(USUARIO)).toEqual([]);
+    expect(aviso).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Pedido guardado sin conexión' }));
   });
 
   it('la barra muestra Carrito y Guardados como pestañas activas', async () => {

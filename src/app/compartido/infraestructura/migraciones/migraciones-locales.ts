@@ -161,4 +161,27 @@ export const MIGRACIONES_LOCALES: readonly MigracionLocal[] = [
       )`,
     ],
   },
+  {
+    // F6 / RF-SIN-02, RF-SIN-04, RN-06, RNF-07, RNF-08: pedidos de cada cuenta. Un pedido creado aquí
+    // guarda la solicitud con su UUID (`id_cambio`) hasta que el servidor lo recibe: es la cola de
+    // envío y sobrevive al cierre de la app. `datos` es la última copia (oficial si ya se envió).
+    version: 7,
+    nombre: '007-pedidos',
+    sentencias: [
+      `CREATE TABLE IF NOT EXISTS pedidos_locales (
+        usuario_id TEXT NOT NULL,
+        clave TEXT NOT NULL,
+        id_servidor TEXT,
+        envio TEXT NOT NULL CHECK (envio IN ('PENDIENTE', 'ENVIADO', 'RECHAZADO')),
+        error_envio TEXT,
+        solicitud TEXT,
+        datos TEXT NOT NULL,
+        creado_en TEXT NOT NULL,
+        actualizado_en TEXT NOT NULL,
+        PRIMARY KEY (usuario_id, clave)
+      )`,
+      `CREATE INDEX IF NOT EXISTS ix_pedidos_locales_envio ON pedidos_locales (usuario_id, envio, creado_en)`,
+      `CREATE INDEX IF NOT EXISTS ix_pedidos_locales_servidor ON pedidos_locales (usuario_id, id_servidor)`,
+    ],
+  },
 ];
