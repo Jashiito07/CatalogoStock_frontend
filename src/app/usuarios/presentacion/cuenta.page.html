@@ -38,6 +38,12 @@
       <app-verificar-correo [correo]="usuario()?.correo ?? ''" [enLinea]="enLinea()" />
     }
 
+    <!-- F6: acceso a los pedidos (RF-PED-04). -->
+    <a pButton routerLink="/pedidos" id="cuenta-mis-pedidos" [rounded]="true" [fluid]="true" severity="secondary" [outlined]="true">
+      <i class="pi pi-receipt" aria-hidden="true"></i>
+      Mis pedidos
+    </a>
+
     <section class="cuenta__seccion" aria-labelledby="titulo-apariencia">
       <h2 id="titulo-apariencia" class="cs-kicker">Apariencia</h2>
       <div class="cs-tarjeta">

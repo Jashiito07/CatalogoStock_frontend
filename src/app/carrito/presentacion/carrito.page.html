@@ -233,11 +233,34 @@
           <i class="pi pi-info-circle" aria-hidden="true"></i>
           El precio y la disponibilidad finales se confirman al enviar el pedido.
         </p>
-        <button pButton type="button" [rounded]="true" [fluid]="true" [disabled]="true">
+        <!-- F6 / RF-PED-01: crear el pedido, también sin conexión (RN-06, CA-16). -->
+        <div class="carrito__nota">
+          <label for="carrito-nota">Nota para tu vendedor (opcional)</label>
+          <textarea
+            pTextarea
+            id="carrito-nota"
+            rows="2"
+            maxlength="300"
+            placeholder="Por ejemplo, lo recojo el viernes"
+            [ngModel]="nota()"
+            (ngModelChange)="nota.set($event)"
+            [fluid]="true"
+          ></textarea>
+        </div>
+        <button
+          pButton
+          type="button"
+          id="carrito-crear-pedido"
+          [rounded]="true"
+          [fluid]="true"
+          [disabled]="secciones().unidades === 0 || creando()"
+          [loading]="creando()"
+          (click)="confirmarCrearPedido()"
+        >
           <i class="pi pi-send" aria-hidden="true"></i>
           Crear pedido
         </button>
-        <p class="cs-ayuda">Los pedidos llegan en la próxima versión de la app.</p>
+        <p class="cs-ayuda">Sin conexión, el pedido se guarda en tu celular y se envía solo cuando vuelva el internet.</p>
       </p-card>
     }
   </main>

@@ -183,3 +183,14 @@
   border-top: 1px solid var(--cs-borde);
   font-weight: 700;
 }
+
+.carrito__nota {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-1);
+  margin-bottom: var(--cs-espacio-3);
+
+  label {
+    font-weight: 600;
+  }
+}

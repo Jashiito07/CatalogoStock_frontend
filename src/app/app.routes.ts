@@ -83,6 +83,19 @@ export const routes: Routes = [
   },
   {
     // F5: guardados para después (RF-CAR-05, RF-CAR-06, CA-15).
+    // F6: pedidos del Cliente (RF-PED-02, RF-PED-04, RF-PED-05). Funcionan sin conexión.
+    path: 'pedidos',
+    title: 'Mis pedidos · CatálogoStock',
+    canActivate: [conSesionGuard, correoVerificadoGuard],
+    loadComponent: () => import('./pedidos/presentacion/mis-pedidos.page').then((m) => m.MisPedidosPage),
+  },
+  {
+    path: 'pedidos/:clave',
+    title: 'Pedido · CatálogoStock',
+    canActivate: [conSesionGuard, correoVerificadoGuard],
+    loadComponent: () => import('./pedidos/presentacion/detalle-pedido.page').then((m) => m.DetallePedidoPage),
+  },
+  {
     path: 'guardados',
     title: 'Guardados · CatálogoStock',
     canActivate: [conSesionGuard, correoVerificadoGuard],

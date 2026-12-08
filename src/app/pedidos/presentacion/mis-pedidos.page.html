@@ -1,0 +1,76 @@
+<ion-content>
+  <main class="cs-pagina pedidos">
+    <header class="pedidos__encabezado">
+      <p class="cs-kicker">Tus compras</p>
+      <h1 class="cs-titulo">Mis pedidos</h1>
+      <p class="cs-ayuda">El estado se actualiza solo cuando hay conexión.</p>
+    </header>
+
+    <button
+      pButton
+      type="button"
+      id="pedidos-actualizar"
+      severity="secondary"
+      [outlined]="true"
+      [rounded]="true"
+      [loading]="pedidos.sincronizando()"
+      (click)="actualizar()"
+    >
+      <i class="pi pi-refresh" aria-hidden="true"></i>
+      Actualizar
+    </button>
+
+    @if (enCola() > 0) {
+      <p-message severity="warn" icon="pi pi-cloud-upload" size="small" data-prueba="aviso-cola">
+        {{ enCola() === 1 ? 'Tienes 1 pedido' : 'Tienes ' + enCola() + ' pedidos' }} sin enviar. Se enviarán solos cuando
+        vuelva el internet.
+      </p-message>
+    }
+    @if (pedidos.error(); as error) {
+      <p-message severity="error" icon="pi pi-exclamation-triangle" role="alert">{{ error }}</p-message>
+    }
+
+    @if (vistas().length === 0) {
+      <section class="pedidos__vacio" role="status">
+        <i class="pi pi-receipt" aria-hidden="true"></i>
+        <h2>Aún no tienes pedidos</h2>
+        <p class="cs-ayuda">Arma tu carrito y toca «Crear pedido».</p>
+        <a pButton routerLink="/carrito" [rounded]="true" id="pedidos-ir-carrito">
+          <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+          Ir al carrito
+        </a>
+      </section>
+    } @else {
+      <ul class="pedidos__lista" aria-label="Pedidos">
+        @for (pedido of vistas(); track pedido.clave) {
+          <li data-prueba="pedido">
+            <a class="pedidos__enlace" [routerLink]="['/pedidos', pedido.clave]">
+              <p-card class="pedidos__tarjeta">
+                <div class="pedidos__fila">
+                  <div>
+                    <h2 class="pedidos__titulo">{{ pedido.titulo }}</h2>
+                    <span class="cs-ayuda">{{ pedido.fecha }} · {{ pedido.unidades }} u.</span>
+                  </div>
+                  <strong class="cs-cifra">{{ pedido.total }}</strong>
+                </div>
+                <div class="pedidos__etiquetas">
+                  <p-tag [severity]="pedido.severidad" [value]="pedido.estado" data-prueba="estado" />
+                  @if (pedido.enRevision) {
+                    <p-tag severity="warn" icon="pi pi-search" value="En revisión" />
+                  }
+                  @if (pedido.rechazo) {
+                    <p-tag severity="danger" icon="pi pi-times" value="No enviado" />
+                  }
+                </div>
+              </p-card>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </main>
+</ion-content>
+
+<ion-footer>
+  <app-barra-pestanas />
+</ion-footer>

@@ -1,0 +1,135 @@
+import { vi } from 'vitest';
+
+import { ApiPedidos, PedidoEnCola, RepositorioPedidosLocales } from '../aplicacion/puertos/pedidos.puertos';
+import { PedidoApp, PedidoServidor, SolicitudPedido } from '../dominio/pedido';
+
+/** Dobles de prueba del módulo pedidos. Datos ficticios. */
+
+interface Fila {
+  pedido: PedidoApp;
+  solicitud: SolicitudPedido | null;
+}
+
+/** Repositorio en memoria con el mismo comportamiento que SQLite (por cuenta, D-89). */
+export class RepositorioPedidosEnMemoria implements RepositorioPedidosLocales {
+  readonly filas = new Map<string, Fila[]>();
+
+  private de(usuarioId: string): Fila[] {
+    const lista = this.filas.get(usuarioId) ?? [];
+    this.filas.set(usuarioId, lista);
+    return lista;
+  }
+
+  async listar(usuarioId: string): Promise<PedidoApp[]> {
+    return this.de(usuarioId)
+      .map((f) => f.pedido)
+      .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+  }
+
+  async buscar(usuarioId: string, clave: string): Promise<PedidoApp | null> {
+    return this.de(usuarioId).find((f) => f.pedido.clave === clave || f.pedido.idServidor === clave)?.pedido ?? null;
+  }
+
+  async guardarNuevo(usuarioId: string, pedido: PedidoApp, solicitud: SolicitudPedido): Promise<void> {
+    this.de(usuarioId).push({ pedido, solicitud });
+  }
+
+  async pendientes(usuarioId: string): Promise<PedidoEnCola[]> {
+    return this.de(usuarioId)
+      .filter((f) => f.pedido.envio === 'PENDIENTE' && f.solicitud !== null)
+      .map((f) => ({ clave: f.pedido.clave, solicitud: f.solicitud as SolicitudPedido }));
+  }
+
+  private actualizar(usuarioId: string, clave: string, cambio: (f: Fila) => Fila): void {
+    this.filas.set(usuarioId, this.de(usuarioId).map((f) => (f.pedido.clave === clave ? cambio(f) : f)));
+  }
+
+  async marcarEnviado(usuarioId: string, clave: string, pedido: PedidoApp): Promise<void> {
+    this.filas.set(usuarioId, this.de(usuarioId).filter((f) => f.pedido.clave === clave || f.pedido.idServidor !== pedido.idServidor));
+    this.actualizar(usuarioId, clave, () => ({ pedido, solicitud: null }));
+  }
+
+  async marcarRechazado(usuarioId: string, clave: string, motivo: string): Promise<void> {
+    this.actualizar(usuarioId, clave, (f) => ({ ...f, pedido: { ...f.pedido, envio: 'RECHAZADO', errorEnvio: motivo } }));
+  }
+
+  async registrarError(usuarioId: string, clave: string, motivo: string): Promise<void> {
+    this.actualizar(usuarioId, clave, (f) => ({ ...f, pedido: { ...f.pedido, errorEnvio: motivo } }));
+  }
+
+  async guardarDelServidor(usuarioId: string, pedido: PedidoApp): Promise<void> {
+    const existente = this.de(usuarioId).find((f) => f.pedido.idServidor === pedido.idServidor);
+    if (existente) {
+      this.actualizar(usuarioId, existente.pedido.clave, () => ({ pedido: { ...pedido, clave: existente.pedido.clave }, solicitud: null }));
+    } else {
+      this.de(usuarioId).push({ pedido, solicitud: null });
+    }
+  }
+
+  async borrar(usuarioId: string, clave: string): Promise<void> {
+    this.filas.set(usuarioId, this.de(usuarioId).filter((f) => f.pedido.clave !== clave));
+  }
+
+  async borrarDeCuenta(usuarioId: string): Promise<void> {
+    this.filas.delete(usuarioId);
+  }
+}
+
+/** Respuesta del servidor para una solicitud (precios del servidor = los vistos). */
+export function pedidoServidor(solicitud: SolicitudPedido, parcial: Partial<PedidoServidor> = {}): PedidoServidor {
+  const lineas = solicitud.lineas.map((l) => ({
+    tipo: l.tipo,
+    nombre: l.tipo === 'INMEDIATA' ? `Producto ${l.productoId.slice(0, 4)}` : `Código ${l.codigos.join(' + ')}`,
+    codigos: l.tipo === 'ENCARGO' ? l.codigos : [],
+    cantidad: l.cantidad,
+    precioUnitario: l.precioVisto,
+    total: (Number(l.precioVisto) * l.cantidad).toFixed(2),
+    senal: null,
+    precioAnterior: null,
+  }));
+  const suma = (tipo: string) =>
+    lineas.filter((l) => l.tipo === tipo).reduce((s, l) => s + Number(l.total), 0).toFixed(2);
+  return {
+    id: '9a8b7c6d-1111-4222-8333-444455556666',
+    numero: 'P-000001',
+    estado: 'RECIBIDO',
+    enRevision: false,
+    nota: solicitud.nota ?? null,
+    notaRevision: null,
+    subtotalInmediata: suma('INMEDIATA'),
+    subtotalEncargo: suma('ENCARGO'),
+    total: (Number(suma('INMEDIATA')) + Number(suma('ENCARGO'))).toFixed(2),
+    creadoEnDispositivo: solicitud.creadoEnDispositivo,
+    cancelacion: null,
+    lineas,
+    ...parcial,
+  };
+}
+
+export function crearApiPedidosFalsa() {
+  const recibidos: PedidoServidor[] = [];
+  // RNF-07: el mismo idCambio devuelve el mismo pedido.
+  const porCambio = new Map<string, PedidoServidor>();
+  return {
+    recibidos,
+    crear: vi.fn<ApiPedidos['crear']>(async (solicitud) => {
+      const existente = porCambio.get(solicitud.idCambio);
+      if (existente) return existente;
+      const pedido = pedidoServidor(solicitud, {
+        id: `9a8b7c6d-1111-4222-8333-${String(recibidos.length + 1).padStart(12, '0')}`,
+        numero: `P-${String(recibidos.length + 1).padStart(6, '0')}`,
+      });
+      recibidos.push(pedido);
+      porCambio.set(solicitud.idCambio, pedido);
+      return pedido;
+    }),
+    listar: vi.fn<ApiPedidos['listar']>(async () => [...recibidos].reverse()),
+    cancelar: vi.fn<ApiPedidos['cancelar']>(async (id) => {
+      const pedido = recibidos.find((p) => p.id === id);
+      if (!pedido) throw new Error('no existe');
+      const cancelado: PedidoServidor = { ...pedido, estado: 'CANCELADO', cancelacion: { por: 'CLIENTE', motivo: null } };
+      recibidos.splice(recibidos.indexOf(pedido), 1, cancelado);
+      return cancelado;
+    }),
+  } satisfies ApiPedidos & { recibidos: PedidoServidor[] };
+}

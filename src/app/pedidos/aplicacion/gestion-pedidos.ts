@@ -1,0 +1,156 @@
+import { Conectividad } from '../../compartido/aplicacion/puertos/conectividad.puerto';
+import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
+import { desdeServidor, esCancelable, limpiarNota, nuevoPedido, PedidoApp } from '../dominio/pedido';
+import { ApiPedidos, CarritoParaPedidos, RepositorioPedidosLocales } from './puertos/pedidos.puertos';
+
+export interface ResultadoSincronizacion {
+  readonly enviados: number;
+  readonly rechazados: number;
+  /** Quedan pedidos en la cola (sin conexión o el servidor no respondió). */
+  readonly pendientes: number;
+}
+
+/** No se puede cancelar: ya está Entregado o Cancelado, o hace falta conexión. */
+export class ErrorCancelacion extends Error {
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = 'ErrorCancelacion';
+  }
+}
+
+/** 5xx, 408 y 429: el servidor no pudo atender ahora; se reintenta más tarde. */
+function esReintentable(error: unknown): boolean {
+  return (
+    error instanceof ErrorSinConexion ||
+    !(error instanceof ErrorApi) ||
+    error.estado >= 500 ||
+    error.estado === 408 ||
+    error.estado === 429 ||
+    error.estado === 401
+  );
+}
+
+/**
+ * Pedidos del Cliente en la app (F6; contrato pedidos.md). Crear funciona sin conexión: el pedido
+ * queda en «Pendiente de sincronización» (RN-06, CA-16) y se envía solo al volver la conexión
+ * (CA-17). Reenviarlo no lo duplica: lleva el mismo UUID (RNF-07). El servidor decide precio, stock
+ * y estado (RN-07): al recibirlo, su copia oficial reemplaza a la local (CA-18).
+ */
+export class GestionPedidos {
+  private sincronizando: Promise<ResultadoSincronizacion> | null = null;
+  private repetir = false;
+
+  constructor(
+    private readonly repositorio: RepositorioPedidosLocales,
+    private readonly api: ApiPedidos,
+    private readonly carrito: CarritoParaPedidos,
+    private readonly conectividad: Conectividad,
+    private readonly generarId: () => string,
+    private readonly reloj: () => Date = () => new Date(),
+  ) {}
+
+  listar(usuarioId: string): Promise<PedidoApp[]> {
+    return this.repositorio.listar(usuarioId);
+  }
+
+  buscar(usuarioId: string, clave: string): Promise<PedidoApp | null> {
+    return this.repositorio.buscar(usuarioId, clave);
+  }
+
+  /** RF-PED-01: crea el pedido con lo disponible del carrito y lo quita del carrito. */
+  async crearDesdeCarrito(usuarioId: string, notaTexto: string): Promise<PedidoApp> {
+    const lineas = await this.carrito.lineasParaPedir(usuarioId);
+    const { pedido, solicitud } = nuevoPedido(this.generarId(), lineas, limpiarNota(notaTexto), this.reloj());
+    await this.repositorio.guardarNuevo(usuarioId, pedido, solicitud);
+    await this.carrito.quitarPedidas(usuarioId, lineas);
+    return pedido;
+  }
+
+  /**
+   * RF-SIN-04: envía la cola en orden y trae el estado oficial de los pedidos (CA-17, CA-18). Sin
+   * conexión no hace nada. Si ya hay una en curso, no se envía nada dos veces a la vez: se repite
+   * una vez más al terminar (por ejemplo, volvió la conexión mientras se revisaba sin ella).
+   */
+  sincronizar(usuarioId: string): Promise<ResultadoSincronizacion> {
+    if (this.sincronizando !== null) {
+      this.repetir = true;
+      return this.sincronizando;
+    }
+    this.sincronizando = (async () => {
+      let resultado: ResultadoSincronizacion;
+      do {
+        this.repetir = false;
+        resultado = await this.enviarYActualizar(usuarioId);
+      } while (this.repetir);
+      return resultado;
+    })().finally(() => {
+      this.sincronizando = null;
+    });
+    return this.sincronizando;
+  }
+
+  /**
+   * D-115: un pedido que aún no se envió se cancela en el celular y no se manda; uno ya recibido se
+   * cancela en el servidor (requiere conexión) y devuelve su reserva (CA-22).
+   */
+  async cancelar(usuarioId: string, clave: string, motivoTexto: string): Promise<PedidoApp | null> {
+    await this.sincronizando?.catch(() => undefined);
+    const pedido = await this.repositorio.buscar(usuarioId, clave);
+    if (pedido === null) return null;
+    if (pedido.envio !== 'ENVIADO' || pedido.idServidor === null) {
+      await this.repositorio.borrar(usuarioId, clave);
+      return null;
+    }
+    if (!esCancelable(pedido.estado)) {
+      throw new ErrorCancelacion('Este pedido ya no se puede cancelar.');
+    }
+    if (!(await this.conectividad.estaConectado())) {
+      throw new ErrorCancelacion('Necesitas conexión para cancelar un pedido que ya recibió tu vendedor.');
+    }
+    const servidor = await this.api.cancelar(pedido.idServidor, this.generarId(), limpiarNota(motivoTexto));
+    const actualizado = desdeServidor(servidor, pedido.clave);
+    await this.repositorio.guardarDelServidor(usuarioId, actualizado);
+    return actualizado;
+  }
+
+  private async enviarYActualizar(usuarioId: string): Promise<ResultadoSincronizacion> {
+    let enviados = 0;
+    let rechazados = 0;
+    const cola = await this.repositorio.pendientes(usuarioId);
+    if (!(await this.conectividad.estaConectado())) {
+      return { enviados, rechazados, pendientes: cola.length };
+    }
+    let pendientes = 0;
+    for (const [indice, enCola] of cola.entries()) {
+      try {
+        const servidor = await this.api.crear(enCola.solicitud);
+        await this.repositorio.marcarEnviado(usuarioId, enCola.clave, desdeServidor(servidor, enCola.clave));
+        enviados++;
+      } catch (error) {
+        if (esReintentable(error)) {
+          await this.repositorio.registrarError(usuarioId, enCola.clave, mensajeDe(error));
+          // Sin red o servidor caído: los demás tampoco saldrían ahora; se reintenta luego, en orden.
+          pendientes = cola.length - indice;
+          break;
+        }
+        await this.repositorio.marcarRechazado(usuarioId, enCola.clave, mensajeDe(error));
+        rechazados++;
+      }
+    }
+    if (pendientes === 0) {
+      try {
+        for (const servidor of await this.api.listar()) {
+          await this.repositorio.guardarDelServidor(usuarioId, desdeServidor(servidor, servidor.id));
+        }
+      } catch {
+        // El estado oficial se trae en la próxima sincronización.
+      }
+    }
+    return { enviados, rechazados, pendientes };
+  }
+}
+
+function mensajeDe(error: unknown): string {
+  if (error instanceof ErrorSinConexion) return 'Sin conexión con el servidor.';
+  return error instanceof Error && error.message !== '' ? error.message : 'Error desconocido.';
+}

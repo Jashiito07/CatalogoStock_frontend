@@ -1,0 +1,89 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { IonContent, IonFooter } from '@ionic/angular';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { ConfirmDialog } from 'primeng/confirmdialog';
+import { Message } from 'primeng/message';
+import { Tag } from 'primeng/tag';
+
+import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
+import { ErrorCancelacion } from '../aplicacion/gestion-pedidos';
+import { PedidosEnPantalla } from './pedidos-en-pantalla';
+import { aVistaPedido } from './vista-pedido';
+
+/**
+ * Detalle de un pedido (RF-PED-02, RF-PED-05): líneas por sección (D-95), avisos de revisión y
+ * cancelar (RF-PED-07, D-115) con confirmación (RNF-12).
+ */
+@Component({
+  selector: 'app-detalle-pedido',
+  imports: [IonContent, IonFooter, RouterLink, ButtonDirective, Card, ConfirmDialog, Message, Tag, BarraPestanasComponent],
+  templateUrl: './detalle-pedido.page.html',
+  styleUrl: './pedidos.page.scss',
+  providers: [ConfirmationService],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DetallePedidoPage {
+  /** Parámetro de la ruta `/pedidos/:clave`. */
+  protected readonly clave = toSignal(
+    inject(ActivatedRoute).paramMap.pipe(map((parametros) => parametros.get('clave') ?? '')),
+    { initialValue: '' },
+  );
+
+  protected readonly pedidos = inject(PedidosEnPantalla);
+  private readonly confirmacion = inject(ConfirmationService);
+  private readonly mensajes = inject(MessageService);
+  private readonly router = inject(Router);
+
+  protected readonly cancelando = signal(false);
+  protected readonly vista = computed(() => {
+    const clave = this.clave();
+    const pedido = this.pedidos.pedidos().find((p) => p.clave === clave || p.idServidor === clave);
+    return pedido === undefined ? null : aVistaPedido(pedido);
+  });
+
+  ionViewWillEnter(): void {
+    void this.pedidos.recargar();
+  }
+
+  protected confirmarCancelar(): void {
+    const vista = this.vista();
+    if (vista === null) return;
+    this.confirmacion.confirm({
+      key: 'pedido',
+      header: '¿Cancelar el pedido?',
+      message: vista.pendienteEnvio
+        ? 'Este pedido aún no se envía: se borrará de tu celular y no llegará a tu vendedor.'
+        : 'Tu vendedor verá el pedido como cancelado. Esto no se puede deshacer.',
+      icon: 'pi pi-times-circle',
+      acceptLabel: 'Cancelar pedido',
+      rejectLabel: 'Volver',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => void this.cancelar(),
+    });
+  }
+
+  private async cancelar(): Promise<void> {
+    if (this.cancelando()) return;
+    this.cancelando.set(true);
+    try {
+      const resultado = await this.pedidos.cancelar(this.clave(), '');
+      this.mensajes.add({ severity: 'info', summary: 'Pedido cancelado', life: 3000 });
+      if (resultado === null) await this.router.navigate(['/pedidos']);
+    } catch (error) {
+      this.mensajes.add({
+        severity: 'error',
+        summary: 'No se pudo cancelar',
+        detail: error instanceof ErrorCancelacion ? error.message : 'Revisa tu conexión e inténtalo de nuevo.',
+        life: 5000,
+      });
+    } finally {
+      this.cancelando.set(false);
+    }
+  }
+}

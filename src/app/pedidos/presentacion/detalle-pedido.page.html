@@ -1,0 +1,110 @@
+<ion-content>
+  <main class="cs-pagina pedidos">
+    <a class="pedidos__volver" routerLink="/pedidos"><i class="pi pi-arrow-left" aria-hidden="true"></i> Mis pedidos</a>
+
+    @if (vista(); as pedido) {
+      <header class="pedidos__encabezado">
+        <h1 class="cs-titulo" data-prueba="titulo-pedido">{{ pedido.titulo }}</h1>
+        <span class="cs-ayuda">{{ pedido.fecha }}</span>
+        <div class="pedidos__etiquetas">
+          <p-tag [severity]="pedido.severidad" [value]="pedido.estado" data-prueba="estado" />
+          @if (pedido.enRevision) {
+            <p-tag severity="warn" icon="pi pi-search" value="En revisión" />
+          }
+        </div>
+      </header>
+
+      @if (pedido.pendienteEnvio) {
+        <!-- RN-06 / CA-16 -->
+        <p-message severity="warn" icon="pi pi-cloud-upload" data-prueba="aviso-sin-enviar">
+          Aún no llega a tu vendedor: se enviará solo cuando haya conexión. Mientras tanto no garantiza el stock ni la
+          confirmación.
+        </p-message>
+      }
+      @if (pedido.rechazo; as rechazo) {
+        <p-message severity="error" icon="pi pi-times-circle" data-prueba="aviso-rechazo">
+          No se pudo enviar: {{ rechazo }} Puedes cancelarlo y volver a pedir.
+        </p-message>
+      }
+      @if (pedido.enRevision) {
+        <p-message severity="warn" icon="pi pi-search" data-prueba="aviso-revision">
+          Tu vendedor está revisando este pedido y te propondrá una alternativa o una fecha.
+        </p-message>
+      }
+      @if (pedido.notaRevision; as propuesta) {
+        <p-message severity="info" icon="pi pi-comment" data-prueba="propuesta">Propuesta de tu vendedor: {{ propuesta }}</p-message>
+      }
+      @if (pedido.cancelado; as cancelado) {
+        <p-message severity="secondary" icon="pi pi-ban">{{ cancelado }}</p-message>
+      }
+
+      @for (seccion of [{ titulo: 'Entrega inmediata', lineas: pedido.inmediata, subtotal: pedido.subtotalInmediata }, { titulo: 'Por encargo', lineas: pedido.encargo, subtotal: pedido.subtotalEncargo }]; track seccion.titulo) {
+        @if (seccion.lineas.length > 0) {
+          <section class="pedidos__seccion" [attr.aria-label]="seccion.titulo">
+            <h2 class="pedidos__seccion-titulo">{{ seccion.titulo }}</h2>
+            <p-card>
+              <ul class="pedidos__lineas">
+                @for (linea of seccion.lineas; track $index) {
+                  <li data-prueba="linea-pedido">
+                    <div class="pedidos__fila">
+                      <span class="pedidos__nombre">{{ linea.nombre }}</span>
+                      <strong class="cs-cifra">{{ linea.total }}</strong>
+                    </div>
+                    <span class="cs-ayuda">{{ linea.detalle }}</span>
+                    @if (linea.cambioPrecio; as cambio) {
+                      <p-tag severity="info" icon="pi pi-info-circle" [value]="cambio" />
+                    }
+                    @if (linea.aviso; as aviso) {
+                      <p-message severity="warn" size="small" icon="pi pi-exclamation-triangle">{{ aviso }}</p-message>
+                    }
+                  </li>
+                }
+              </ul>
+              <div class="pedidos__fila pedidos__subtotal">
+                <span>Subtotal</span>
+                <strong class="cs-cifra">{{ seccion.subtotal }}</strong>
+              </div>
+            </p-card>
+          </section>
+        }
+      }
+
+      <p-card class="pedidos__resumen">
+        <div class="pedidos__fila pedidos__total">
+          <span>Total</span>
+          <strong class="cs-cifra" data-prueba="total-pedido">{{ pedido.total }}</strong>
+        </div>
+        @if (pedido.nota; as nota) {
+          <p class="cs-ayuda">Tu nota: {{ nota }}</p>
+        }
+        @if (pedido.cancelable) {
+          <button
+            pButton
+            type="button"
+            id="pedido-cancelar"
+            severity="danger"
+            [outlined]="true"
+            [rounded]="true"
+            [fluid]="true"
+            [loading]="cancelando()"
+            (click)="confirmarCancelar()"
+          >
+            <i class="pi pi-times" aria-hidden="true"></i>
+            Cancelar pedido
+          </button>
+        }
+      </p-card>
+    } @else {
+      <section class="pedidos__vacio" role="status">
+        <h2>No encontramos este pedido</h2>
+        <a pButton routerLink="/pedidos" [rounded]="true">Ver mis pedidos</a>
+      </section>
+    }
+  </main>
+</ion-content>
+
+<ion-footer>
+  <app-barra-pestanas />
+</ion-footer>
+
+<p-confirmdialog key="pedido" />
