@@ -1,0 +1,158 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MessageService } from 'primeng/api';
+
+import { ErrorApi } from '../../../compartido/dominio/error-api';
+import { EstadoPedido } from '../../../pedidos/dominio/pedido';
+import { ConectividadFalsa } from '../../../usuarios/pruebas/dobles';
+import { GestionPagos } from '../../aplicacion/gestion-pagos';
+import { MENSAJE_COMPROBANTE_FALTA, MENSAJE_COMPROBANTE_TIPO, MENSAJE_MONTO, MENSAJE_REFERENCIA } from '../../dominio/pago';
+import { ApiPagosFalsa, ID_PEDIDO, pagoServidor } from '../../pruebas/dobles';
+import { PagoPedidoComponent } from './pago-pedido.component';
+
+const esperar = () => new Promise((resolver) => setTimeout(resolver, 0));
+
+describe('PagoPedidoComponent (F7: CA-24, CA-25, RN-01, PA-05)', () => {
+  let api: ApiPagosFalsa;
+  let avisos: { add: ReturnType<typeof vi.fn> };
+  let fixture: ComponentFixture<PagoPedidoComponent>;
+  let elemento: HTMLElement;
+  let cambios: number;
+
+  async function crear(estado: EstadoPedido, enRevision = false): Promise<void> {
+    avisos = { add: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MessageService, useValue: avisos },
+        { provide: GestionPagos, useValue: new GestionPagos(api, new ConectividadFalsa(true), () => 'd0a10000-0000-4000-8000-000000000001') },
+      ],
+    });
+    fixture = TestBed.createComponent(PagoPedidoComponent);
+    fixture.componentRef.setInput('idPedido', ID_PEDIDO);
+    fixture.componentRef.setInput('estado', estado);
+    fixture.componentRef.setInput('enRevision', enRevision);
+    cambios = 0;
+    fixture.componentInstance.cambiado.subscribe(() => cambios++);
+    elemento = fixture.nativeElement as HTMLElement;
+    await refrescar();
+  }
+
+  async function refrescar(): Promise<void> {
+    fixture.detectChanges();
+    for (let i = 0; i < 4; i++) await esperar();
+    fixture.detectChanges();
+  }
+
+  const prueba = (id: string) => elemento.querySelector<HTMLElement>(`[data-prueba="${id}"]`);
+  const escribir = (id: string, valor: string) => {
+    const campo = elemento.querySelector<HTMLInputElement>(`#${id}`);
+    if (campo === null) throw new Error(`Falta el campo ${id}`);
+    campo.value = valor;
+    campo.dispatchEvent(new Event('input'));
+  };
+  const elegirArchivo = (archivo: File) =>
+    (fixture.componentInstance as unknown as { alSeleccionar(e: { currentFiles: File[] }): void }).alSeleccionar({
+      currentFiles: [archivo],
+    });
+
+  beforeEach(() => {
+    api = new ApiPagosFalsa();
+  });
+
+  it('D-124: con el pedido en revisión solo avisa que podrá pagar después', async () => {
+    await crear('RECIBIDO', true);
+    expect(prueba('pago-espera-revision')).not.toBeNull();
+    expect(elemento.querySelector('#pago-transferencia')).toBeNull();
+    expect(api.llamadas).toHaveLength(0);
+  });
+
+  it('CA-24: «Pagar por transferencia» elige el método y avisa a la pantalla', async () => {
+    await crear('RECIBIDO');
+    elemento.querySelector<HTMLButtonElement>('#pago-transferencia')?.click();
+    await refrescar();
+    expect(api.llamadas[0]).toMatchObject({ metodo: 'elegir', idPedido: ID_PEDIDO });
+    expect(cambios).toBe(1);
+  });
+
+  it('muestra el error claro si el Vendedor no tiene cuentas', async () => {
+    api.error = new ErrorApi(409, 'SIN_CUENTAS_BANCARIAS', 'x');
+    await crear('RECIBIDO');
+    elemento.querySelector<HTMLButtonElement>('#pago-transferencia')?.click();
+    await refrescar();
+    expect(prueba('pago-error')?.textContent).toContain('todavía no registró una cuenta');
+    expect(cambios).toBe(0);
+  });
+
+  it('RF-PAG-02: en Pendiente de pago muestra el total y las cuentas, con el monto ya escrito', async () => {
+    await crear('PENDIENTE_PAGO');
+    expect(prueba('pago-total')?.textContent).toContain('$25.00');
+    expect(prueba('pago-cuenta')?.textContent).toContain('2200123456');
+    expect(prueba('pago-cuenta')?.textContent).toContain('Ahorros');
+    expect(elemento.querySelector<HTMLInputElement>('#pago-monto')?.value).toBe('25.00');
+  });
+
+  it('valida antes de enviar: monto, referencia y comprobante', async () => {
+    await crear('PENDIENTE_PAGO');
+    escribir('pago-monto', '0');
+    escribir('pago-referencia', 'x');
+    elemento.querySelector<HTMLButtonElement>('#pago-enviar')?.click();
+    await refrescar();
+    const textos = Array.from(elemento.querySelectorAll('[role="alert"]')).map((e) => e.textContent?.trim());
+    expect(textos).toEqual(expect.arrayContaining([MENSAJE_MONTO, MENSAJE_REFERENCIA, MENSAJE_COMPROBANTE_FALTA]));
+    elegirArchivo(new File(['x'], 'foto.gif', { type: 'image/gif' }));
+    await refrescar();
+    expect(elemento.textContent).toContain(MENSAJE_COMPROBANTE_TIPO);
+    expect(api.llamadas.filter((l) => l.metodo === 'registrar')).toHaveLength(0);
+  });
+
+  it('CA-25 / RN-01: envía monto, fecha, referencia y comprobante; queda en revisión', async () => {
+    await crear('PENDIENTE_PAGO');
+    escribir('pago-monto', '25,5');
+    escribir('pago-referencia', ' REF-777 ');
+    elegirArchivo(new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
+    await refrescar();
+    expect(prueba('pago-archivo')?.textContent).toContain('foto.jpg');
+    elemento.querySelector<HTMLButtonElement>('#pago-enviar')?.click();
+    await refrescar();
+    const registro = api.llamadas.find((l) => l.metodo === 'registrar');
+    expect(registro?.datos).toMatchObject({ monto: '25.50', referencia: 'REF-777', nombreComprobante: 'foto.jpg' });
+    expect(avisos.add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Comprobante enviado' }));
+    expect(cambios).toBe(1);
+  });
+
+  it('en Pago en revisión avisa la espera y el monto distinto (D-123)', async () => {
+    api.pagos = [pagoServidor({ monto: '24.00', montoCoincide: false })];
+    await crear('PAGO_EN_REVISION');
+    expect(prueba('pago-verificando')).not.toBeNull();
+    expect(prueba('pago-monto-distinto')?.textContent).toContain('no coincide');
+    expect(elemento.querySelectorAll('[data-prueba="pago-historial"]')).toHaveLength(1);
+  });
+
+  it('PA-05: rechazado muestra el motivo y permite volver a pagar', async () => {
+    api.pagos = [pagoServidor({ estado: 'RECHAZADO', motivoRechazo: 'No llegó a mi cuenta' })];
+    await crear('PAGO_RECHAZADO');
+    expect(prueba('pago-rechazado')?.textContent).toContain('No llegó a mi cuenta');
+    elemento.querySelector<HTMLButtonElement>('#pago-reintentar')?.click();
+    await refrescar();
+    expect(api.llamadas.some((l) => l.metodo === 'elegir')).toBe(true);
+    expect(cambios).toBe(1);
+  });
+
+  it('al cambiar de paso queda un solo aviso, el del estado nuevo', async () => {
+    api.pagos = [pagoServidor()];
+    await crear('PAGO_EN_REVISION');
+    expect(prueba('pago-verificando')).not.toBeNull();
+    api.pagos = [pagoServidor({ estado: 'CONFIRMADO' })];
+    fixture.componentRef.setInput('estado', 'PAGO_CONFIRMADO');
+    await refrescar();
+    expect(prueba('pago-verificando')).toBeNull();
+    expect(prueba('pago-confirmado')?.textContent).toContain('confirmó el pago');
+    expect(elemento.querySelectorAll('p-message[role="status"]')).toHaveLength(1);
+  });
+
+  it('con el pago confirmado lo dice y no pide las cuentas', async () => {
+    api.pagos = [pagoServidor({ estado: 'CONFIRMADO' })];
+    await crear('PREPARADO');
+    expect(prueba('pago-confirmado')).not.toBeNull();
+    expect(api.llamadas.some((l) => l.metodo === 'transferencia')).toBe(false);
+  });
+});

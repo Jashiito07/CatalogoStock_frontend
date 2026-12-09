@@ -1,0 +1,194 @@
+<!--
+  Avisos siempre presentes y ocultos con [hidden]: cambian de texto sin quitarse del DOM, así no dependen de la
+  animación de salida de p-message (que puede no terminar y dejar un aviso viejo en pantalla).
+-->
+<div [hidden]="aviso() === null">
+  <p-message
+    [severity]="aviso()?.severidad ?? 'info'"
+    [icon]="aviso()?.icono ?? 'pi pi-info-circle'"
+    [attr.data-prueba]="aviso()?.prueba ?? null"
+    role="status"
+  >
+    {{ aviso()?.texto }}
+    @if (aviso()?.detalle; as detalle) {
+      <small class="pago__detalle" data-prueba="pago-monto-distinto">{{ detalle }}</small>
+    }
+  </p-message>
+</div>
+<div [hidden]="error() === null">
+  <p-message severity="error" icon="pi pi-times-circle" role="alert" [attr.data-prueba]="error() === null ? null : 'pago-error'">
+    {{ error() }}
+  </p-message>
+</div>
+
+@switch (etapa()) {
+  @case ('ELEGIR') {
+    <p-card class="pago" data-prueba="pago-elegir">
+      <h2 class="pago__titulo">Pagar</h2>
+      <p class="cs-ayuda">
+        Paga por transferencia bancaria. Verás las cuentas de tu vendedor y luego subes la foto del comprobante.
+      </p>
+      <button
+        pButton
+        type="button"
+        id="pago-transferencia"
+        [rounded]="true"
+        [fluid]="true"
+        [loading]="enviando()"
+        (click)="pagarPorTransferencia()"
+      >
+        <i class="pi pi-building-columns" aria-hidden="true"></i>
+        Pagar por transferencia
+      </button>
+    </p-card>
+  }
+  @case ('REGISTRAR') {
+    <p-card class="pago" data-prueba="pago-registrar">
+      <h2 class="pago__titulo">Transfiere a tu vendedor</h2>
+      @if (total(); as total) {
+        <p class="pago__monto">Total a transferir: <strong class="cs-cifra" data-prueba="pago-total">{{ formatear(total) }}</strong></p>
+      }
+      <ul class="pago__cuentas">
+        @for (cuenta of cuentas(); track cuenta.id) {
+          <li class="pago__cuenta" data-prueba="pago-cuenta">
+            <strong>{{ cuenta.banco }}</strong>
+            <span>Cuenta de {{ etiquetaTipo(cuenta.tipo) }}: <span class="cs-cifra">{{ cuenta.numero }}</span></span>
+            <span class="cs-ayuda">{{ cuenta.titular }} · C.I./RUC {{ cuenta.identificacion }}</span>
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              [rounded]="true"
+              [attr.aria-label]="'Copiar el número de la cuenta de ' + cuenta.banco"
+              (click)="copiar(cuenta)"
+            >
+              <i class="pi pi-copy" aria-hidden="true"></i> Copiar número
+            </button>
+          </li>
+        }
+      </ul>
+
+      <h3 class="pago__subtitulo">Registra tu transferencia</h3>
+      <div class="pago__campo">
+        <label for="pago-monto">Monto transferido</label>
+        <input
+          pInputText
+          id="pago-monto"
+          inputmode="decimal"
+          autocomplete="off"
+          [ngModel]="monto()"
+          (ngModelChange)="monto.set($event)"
+          [attr.aria-invalid]="errores().monto ? 'true' : null"
+        />
+        @if (errores().monto; as mensaje) {
+          <small class="pago__error" role="alert">{{ mensaje }}</small>
+        }
+      </div>
+      <div class="pago__campo">
+        <label for="pago-fecha">Fecha de la transferencia</label>
+        <input
+          pInputText
+          id="pago-fecha"
+          type="date"
+          [max]="hoy"
+          [ngModel]="fecha()"
+          (ngModelChange)="fecha.set($event)"
+          [attr.aria-invalid]="errores().fecha ? 'true' : null"
+        />
+        @if (errores().fecha; as mensaje) {
+          <small class="pago__error" role="alert">{{ mensaje }}</small>
+        }
+      </div>
+      <div class="pago__campo">
+        <label for="pago-referencia">Número de referencia o comprobante</label>
+        <input
+          pInputText
+          id="pago-referencia"
+          autocomplete="off"
+          maxlength="40"
+          [ngModel]="referencia()"
+          (ngModelChange)="referencia.set($event)"
+          [attr.aria-invalid]="errores().referencia ? 'true' : null"
+        />
+        @if (errores().referencia; as mensaje) {
+          <small class="pago__error" role="alert">{{ mensaje }}</small>
+        }
+      </div>
+      <div class="pago__campo">
+        <span>Comprobante (foto o PDF, hasta 5 MB)</span>
+        @if (archivo(); as elegido) {
+          <div class="pago__archivo" data-prueba="pago-archivo">
+            <i class="pi pi-file" aria-hidden="true"></i>
+            <span>{{ elegido.name }} · {{ tamanio(elegido.size) }}</span>
+            <button pButton type="button" size="small" severity="secondary" [text]="true" (click)="quitarArchivo()">
+              Quitar
+            </button>
+          </div>
+        } @else {
+          <p-fileupload
+            #cargador
+            mode="basic"
+            name="comprobante"
+            [customUpload]="true"
+            [auto]="false"
+            [accept]="acepta"
+            chooseLabel="Adjuntar comprobante"
+            chooseIcon="pi pi-camera"
+            (onSelect)="alSeleccionar($event)"
+          />
+        }
+        @if (errores().comprobante; as mensaje) {
+          <small class="pago__error" role="alert">{{ mensaje }}</small>
+        }
+      </div>
+      <p class="cs-ayuda">Tu pago quedará en revisión hasta que tu vendedor confirme que recibió el dinero.</p>
+      <button
+        pButton
+        type="button"
+        id="pago-enviar"
+        [rounded]="true"
+        [fluid]="true"
+        [loading]="enviando()"
+        (click)="enviar()"
+      >
+        <i class="pi pi-send" aria-hidden="true"></i>
+        Enviar comprobante
+      </button>
+    </p-card>
+  }
+  @case ('RECHAZADO') {
+    <button
+      pButton
+      type="button"
+      id="pago-reintentar"
+      [rounded]="true"
+      [fluid]="true"
+      [loading]="enviando()"
+      (click)="pagarPorTransferencia()"
+    >
+      <i class="pi pi-refresh" aria-hidden="true"></i>
+      Volver a pagar
+    </button>
+  }
+}
+
+
+@if (pagos().length > 0 && etapa() !== 'SIN_PAGO') {
+  <section class="pago__historial" aria-label="Pagos registrados">
+    <h3 class="pago__subtitulo">Pagos registrados</h3>
+    <ul>
+      @for (pago of pagos(); track pago.id) {
+        <li data-prueba="pago-historial">
+          <span>{{ pago.fecha }} · Ref. {{ pago.referencia }}</span>
+          <span class="cs-cifra">{{ formatear(pago.monto) }}</span>
+          <p-tag
+            [value]="etiquetaEstado(pago.estado)"
+            [severity]="pago.estado === 'CONFIRMADO' ? 'success' : pago.estado === 'RECHAZADO' ? 'danger' : 'warn'"
+          />
+        </li>
+      }
+    </ul>
+  </section>
+}
