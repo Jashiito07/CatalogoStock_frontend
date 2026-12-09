@@ -11,6 +11,7 @@ import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
 
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
+import { PagoPedidoComponent } from '../../pagos/presentacion/pago-pedido/pago-pedido.component';
 import { ErrorCancelacion } from '../aplicacion/gestion-pedidos';
 import { PedidosEnPantalla } from './pedidos-en-pantalla';
 import { aVistaPedido } from './vista-pedido';
@@ -21,7 +22,18 @@ import { aVistaPedido } from './vista-pedido';
  */
 @Component({
   selector: 'app-detalle-pedido',
-  imports: [IonContent, IonFooter, RouterLink, ButtonDirective, Card, ConfirmDialog, Message, Tag, BarraPestanasComponent],
+  imports: [
+    IonContent,
+    IonFooter,
+    RouterLink,
+    ButtonDirective,
+    Card,
+    ConfirmDialog,
+    Message,
+    Tag,
+    BarraPestanasComponent,
+    PagoPedidoComponent,
+  ],
   templateUrl: './detalle-pedido.page.html',
   styleUrl: './pedidos.page.scss',
   providers: [ConfirmationService],
@@ -40,11 +52,20 @@ export class DetallePedidoPage {
   private readonly router = inject(Router);
 
   protected readonly cancelando = signal(false);
-  protected readonly vista = computed(() => {
+  /** El pedido oficial guardado en el celular (CA-18). */
+  protected readonly pedidoOficial = computed(() => {
     const clave = this.clave();
-    const pedido = this.pedidos.pedidos().find((p) => p.clave === clave || p.idServidor === clave);
-    return pedido === undefined ? null : aVistaPedido(pedido);
+    return this.pedidos.pedidos().find((p) => p.clave === clave || p.idServidor === clave) ?? null;
   });
+  protected readonly vista = computed(() => {
+    const pedido = this.pedidoOficial();
+    return pedido === null ? null : aVistaPedido(pedido);
+  });
+
+  /** F7: tras elegir transferencia o enviar el comprobante se trae el estado oficial. */
+  protected alCambiarPago(): void {
+    void this.pedidos.sincronizar();
+  }
 
   ionViewWillEnter(): void {
     void this.pedidos.recargar();

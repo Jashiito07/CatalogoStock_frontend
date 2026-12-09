@@ -9,6 +9,8 @@ import { Dinero } from '../../compartido/dominio/dinero';
 import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
 import { SESION_CORREO_VERIFICADO } from '../../usuarios/pruebas/datos-de-prueba';
 import { AlmacenSesionEnMemoria, ConectividadFalsa, crearApiFalsa } from '../../usuarios/pruebas/dobles';
+import { GestionPagos } from '../../pagos/aplicacion/gestion-pagos';
+import { ApiPagosFalsa } from '../../pagos/pruebas/dobles';
 import { GestionPedidos } from '../aplicacion/gestion-pedidos';
 import { crearApiPedidosFalsa, RepositorioPedidosEnMemoria } from '../pruebas/dobles';
 import { DetallePedidoPage } from './detalle-pedido.page';
@@ -34,6 +36,7 @@ describe('Mis pedidos y detalle (F6: CA-16, CA-18, RF-PED-07)', () => {
         { provide: GestorSesion, useValue: gestor },
         { provide: GestionPedidos, useValue: gestion },
         { provide: CONECTIVIDAD, useValue: conectividad },
+        { provide: GestionPagos, useValue: new GestionPagos(new ApiPagosFalsa(), conectividad, () => 'id') },
         { provide: CarritoEnPantalla, useValue: { recargar: vi.fn(async () => undefined) } },
         { provide: CONTADOR_CARRITO, useValue: () => 0 },
         { provide: ActivatedRoute, useValue: { paramMap: parametros.asObservable() } },

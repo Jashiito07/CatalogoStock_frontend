@@ -69,6 +69,20 @@
         }
       }
 
+      @if (pedidoOficial(); as oficial) {
+        @if (oficial.envio === 'ENVIADO' && oficial.estado !== 'CANCELADO') {
+          <!-- F7: RF-PAG-01 a RF-PAG-05 -->
+          <section class="pedidos__seccion" aria-label="Pago">
+            <app-pago-pedido
+              [idPedido]="oficial.idServidor"
+              [estado]="oficial.estado"
+              [enRevision]="oficial.enRevision"
+              (cambiado)="alCambiarPago()"
+            />
+          </section>
+        }
+      }
+
       <p-card class="pedidos__resumen">
         <div class="pedidos__fila pedidos__total">
           <span>Total</span>
