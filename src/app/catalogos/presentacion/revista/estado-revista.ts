@@ -5,6 +5,8 @@ import { API_TIENDA } from '../../../usuarios/usuarios.providers';
 import { IndiceEncargo } from '../../aplicacion/casos-uso/indice-encargo.caso-uso';
 import { API_CATALOGOS } from '../../catalogos.providers';
 import { Catalogo } from '../../dominio/catalogo';
+import { CodigoEncargo } from '../../dominio/codigo-encargo';
+import { BotonPedir, botonesDePagina } from '../../dominio/pedir-revista';
 import { PaginaRevista, TamanioPagina, tituloRevista } from '../../dominio/revista';
 
 export type CargaRevista = 'cargando' | 'lista' | 'noLista' | 'sinConexion' | 'error';
@@ -34,6 +36,17 @@ export class EstadoRevista {
   /** Datos del catálogo para el encabezado (nombre y marca); `null` hasta que lleguen. */
   readonly catalogo = signal<Catalogo | null>(null);
   readonly titulo = computed(() => tituloRevista(this.nombreComercial()));
+  /** D-119, parte D: los códigos del catálogo guardados en el celular (para los botones «Pedir»). */
+  readonly codigos = signal<readonly CodigoEncargo[]>([]);
+  private readonly botonesPorPagina = computed(() => {
+    const porPagina = new Map<number, CodigoEncargo[]>();
+    for (const codigo of this.codigos()) {
+      const lista = porPagina.get(codigo.pagina);
+      if (lista) lista.push(codigo);
+      else porPagina.set(codigo.pagina, [codigo]);
+    }
+    return new Map([...porPagina].map(([pagina, codigos]) => [pagina, botonesDePagina(codigos, pagina)]));
+  });
 
   /** URL `blob:` de cada imagen ya descargada, por `<numero>-<tamaño>`. */
   private readonly imagenes = signal<ReadonlyMap<string, string>>(new Map());
@@ -58,6 +71,7 @@ export class EstadoRevista {
     this.carga.set('cargando');
     // La revista se ve con conexión: se aprovecha para traer el índice de códigos al día.
     this.indiceAlDia = this.indice.actualizar().catch(() => null);
+    void this.leerCodigos(catalogoId);
     // El nombre es solo para el encabezado: si falla, la revista se ve igual.
     void this.tienda
       .nombreComercial()
@@ -140,6 +154,26 @@ export class EstadoRevista {
     for (let i = 0; i < orden.length && !this.destruido; i += MINIATURAS_A_LA_VEZ) {
       await Promise.all(orden.slice(i, i + MINIATURAS_A_LA_VEZ).map((n) => this.pedir(n, 'miniatura')));
     }
+  }
+
+  /** Los botones «Pedir» de una página (vacío si sus códigos no tienen zona). */
+  botones(numero: number): readonly BotonPedir[] {
+    return this.botonesPorPagina().get(numero) ?? [];
+  }
+
+  /** Lee los códigos guardados y, cuando termina la descarga del índice, los vuelve a leer. */
+  private async leerCodigos(catalogoId: string): Promise<void> {
+    const leer = async () => {
+      try {
+        const codigos = await this.indice.delCatalogo(catalogoId);
+        if (!this.destruido && this.catalogoId === catalogoId) this.codigos.set(codigos);
+      } catch {
+        // Sin índice en el celular la revista se ve igual, solo sin botones «Pedir».
+      }
+    };
+    await leer();
+    await this.indiceAlDia;
+    await leer();
   }
 
   /** Página donde está un código de este catálogo, según el índice guardado en el celular. */

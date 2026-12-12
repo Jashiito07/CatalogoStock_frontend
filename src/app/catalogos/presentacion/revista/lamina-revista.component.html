@@ -1,0 +1,19 @@
+<img class="revista__pagina" [src]="imagen()" [alt]="'Página ' + numero()" draggable="false" />
+@for (boton of botones(); track boton.id) {
+  @let centro = centroDe(boton);
+  <!-- El toque en «Pedir» no cuenta como deslizar ni como doble toque del visor. -->
+  <button
+    type="button"
+    class="revista__pedir"
+    [style.left.%]="centro.x"
+    [style.top.%]="centro.y"
+    [attr.aria-label]="'Pedir ' + boton.nombre"
+    [attr.data-boton]="boton.id"
+    (pointerdown)="$event.stopPropagation()"
+    (dblclick)="$event.stopPropagation()"
+    (click)="pedir.emit(boton)"
+  >
+    <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+    Pedir
+  </button>
+}

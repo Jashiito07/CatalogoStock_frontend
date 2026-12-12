@@ -12,6 +12,17 @@ export interface CombinacionEncargo {
   readonly parte: 1 | 2;
 }
 
+/**
+ * D-119: dónde está impreso el código en su página, en porcentaje de la página (0 a 100, origen
+ * arriba a la izquierda). La revista pone ahí el botón «Pedir».
+ */
+export interface ZonaCodigo {
+  readonly x: number;
+  readonly y: number;
+  readonly ancho: number;
+  readonly alto: number;
+}
+
 /** Un código del índice tal como lo devuelve `GET /catalogos/{id}/codigos` al Cliente. */
 export interface CodigoRemoto {
   readonly codigo: string;
@@ -21,6 +32,8 @@ export interface CodigoRemoto {
   readonly pagina: number;
   readonly dosPorUno: boolean;
   readonly combinacion: CombinacionEncargo | null;
+  /** D-119: `null` o ausente si el catálogo se leyó antes de la revista. */
+  readonly zona?: ZonaCodigo | null;
 }
 
 /** Un código del índice guardado en el celular, con su catálogo y su marca. */
@@ -38,6 +51,8 @@ export interface CodigoEncargo {
   readonly pagina: number;
   readonly dosPorUno: boolean;
   readonly combinacion: CombinacionEncargo | null;
+  /** D-119: dónde está impreso en la página; `null` si no se sabe (sin botón «Pedir»). */
+  readonly zona: ZonaCodigo | null;
 }
 
 /** D-94: lo pedido por código siempre se puede agregar, con este aviso. */
@@ -119,6 +134,26 @@ function esCombinacion(valor: unknown): valor is CombinacionEncargo | null {
   return esTexto(c['grupo']) && (c['parte'] === 1 || c['parte'] === 2);
 }
 
+function esPorcentaje(valor: unknown): valor is number {
+  return typeof valor === 'number' && Number.isFinite(valor) && valor >= 0 && valor <= 100;
+}
+
+/** D-119: una zona válida está dentro de la página y tiene tamaño. */
+export function esZonaCodigo(valor: unknown): valor is ZonaCodigo {
+  if (typeof valor !== 'object' || valor === null) return false;
+  const z = valor as Record<string, unknown>;
+  return (
+    esPorcentaje(z['x']) &&
+    esPorcentaje(z['y']) &&
+    esPorcentaje(z['ancho']) &&
+    esPorcentaje(z['alto']) &&
+    z['ancho'] > 0 &&
+    z['alto'] > 0 &&
+    z['x'] + z['ancho'] <= 100.01 &&
+    z['y'] + z['alto'] <= 100.01
+  );
+}
+
 /** Valida un elemento del índice que llega del servidor (nunca se confía a ciegas). */
 export function esCodigoRemoto(valor: unknown): valor is CodigoRemoto {
   if (typeof valor !== 'object' || valor === null) return false;
@@ -132,6 +167,7 @@ export function esCodigoRemoto(valor: unknown): valor is CodigoRemoto {
     typeof c['pagina'] === 'number' &&
     Number.isSafeInteger(c['pagina']) &&
     typeof c['dosPorUno'] === 'boolean' &&
+    // La `zona` no se exige: si viene dañada, el código se queda sin botón (`aCodigoEncargo`).
     esCombinacion(c['combinacion'])
   );
 }
@@ -153,5 +189,6 @@ export function aCodigoEncargo(
     pagina: remoto.pagina,
     dosPorUno: remoto.dosPorUno,
     combinacion: remoto.combinacion,
+    zona: esZonaCodigo(remoto.zona) ? remoto.zona : null,
   };
 }

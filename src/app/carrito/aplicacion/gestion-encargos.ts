@@ -35,18 +35,25 @@ export class GestionEncargos {
     return construirLineasEncargo(items, mapa);
   }
 
-  /** Agrega un código (o los dos de un SET de combinación, D-111); suma 1 si ya estaba. */
+  /**
+   * Agrega un código (o los dos de un SET de combinación, D-111). Si ya estaba, suma la cantidad,
+   * sin pasar de 99 (D-87).
+   */
   async agregar(
     usuarioId: string,
     codigo: CodigoEncargo,
     otraParte: CodigoEncargo | null = null,
+    cantidad = 1,
   ): Promise<ResultadoEncargo> {
     const nuevo = crearEncargo(codigo, otraParte, this.ahora());
     const actual = (await this.repositorio.listarEncargos(usuarioId)).find((i) => i.clave === nuevo.clave);
     if (actual && actual.cantidad >= CANTIDAD_MAXIMA) return 'maximo';
+    const sumar = limitarCantidad(cantidad);
     await this.repositorio.guardarEncargo(
       usuarioId,
-      actual ? { ...actual, cantidad: actual.cantidad + 1 } : nuevo,
+      actual
+        ? { ...actual, cantidad: limitarCantidad(actual.cantidad + sumar) }
+        : { ...nuevo, cantidad: sumar },
       this.ahora(),
     );
     return actual ? 'aumentado' : 'agregado';

@@ -63,6 +63,11 @@ export class IndiceEncargo {
     return encontrado?.pagina ?? null;
   }
 
+  /** D-119: los códigos de un catálogo guardados en el celular (sin conexión también). */
+  delCatalogo(catalogoId: string): Promise<CodigoEncargo[]> {
+    return this.local.delCatalogo(catalogoId);
+  }
+
   marcas(): Promise<MarcaConIndice[]> {
     return this.local.marcas();
   }

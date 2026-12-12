@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MessageService } from 'primeng/api';
 import { Mocked, vi } from 'vitest';
 
+import { CarritoEnPantalla } from '../../../carrito/presentacion/carrito-en-pantalla';
 import { ErrorSinConexion } from '../../../compartido/dominio/error-api';
 import { ApiTienda } from '../../../usuarios/aplicacion/puertos/api-tienda.puerto';
 import { ConectividadFalsa } from '../../../usuarios/pruebas/dobles';
@@ -14,6 +16,7 @@ import { API_CATALOGOS } from '../../catalogos.providers';
 import {
   CAMPANIA_YANBAL,
   CODIGOS_YANBAL,
+  codigoRemoto,
   codigosYanbalLocales,
   crearApiCatalogosFalsa,
   ID_YANBAL,
@@ -44,6 +47,10 @@ describe('RevistaPage (D-119, parte C)', { timeout: 30000 }, () => {
   let api: Mocked<ApiCatalogos>;
   let tienda: Mocked<ApiTienda>;
   let urls: string[];
+  let carrito: {
+    contador: ReturnType<typeof signal<number>>;
+    agregarEncargo: ReturnType<typeof vi.fn>;
+  };
   const original = { crear: URL.createObjectURL, revocar: URL.revokeObjectURL };
 
   beforeEach(() => {
@@ -59,6 +66,14 @@ describe('RevistaPage (D-119, parte C)', { timeout: 30000 }, () => {
     });
     URL.revokeObjectURL = vi.fn();
     pantallaAncha(false);
+    const contadorCarrito = signal(0);
+    carrito = {
+      contador: contadorCarrito,
+      agregarEncargo: vi.fn(async (_codigo: unknown, _otra: unknown, cantidad = 1) => {
+        contadorCarrito.update((n) => n + cantidad);
+        return 'agregado';
+      }),
+    };
   });
 
   afterEach(() => {
@@ -77,6 +92,7 @@ describe('RevistaPage (D-119, parte C)', { timeout: 30000 }, () => {
         { provide: API_CATALOGOS, useValue: api },
         { provide: API_TIENDA, useValue: tienda },
         { provide: IndiceEncargo, useValue: new IndiceEncargo(api, local, new ConectividadFalsa(true)) },
+        { provide: CarritoEnPantalla, useValue: carrito },
       ],
     });
     const harness = await RouterTestingHarness.create();
@@ -278,5 +294,112 @@ describe('RevistaPage (D-119, parte C)', { timeout: 30000 }, () => {
     expect(urls.length).toBeGreaterThan(0);
     harness.fixture.destroy();
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(urls.length);
+  });
+
+  describe('botones «Pedir» (parte D)', () => {
+    const zona = (x: number, y: number) => ({ x, y, ancho: 8, alto: 2.5 });
+    // Página 1: dos tonos de un producto y uno sin zona; página 2: un SET de combinación (D-111).
+    const CODIGOS_REVISTA = [
+      codigoRemoto('6232', 'Base en Polvo – Tono 1', '19.50', { precioNormal: '39.00', pagina: 1, zona: zona(10, 90) }),
+      codigoRemoto('6233', 'Base en Polvo – Tono 2', '19.50', { precioNormal: '39.00', pagina: 1, zona: zona(30, 90) }),
+      codigoRemoto('7777', 'Sin zona', '10.00', { pagina: 1 }),
+      codigoRemoto('4683', 'Rímel Alargador – Negro', '19.50', {
+        pagina: 2,
+        combinacion: { grupo: 'p2-1', parte: 1 },
+        zona: zona(10, 40),
+      }),
+      codigoRemoto('5104', 'Delineador Tattoo', '19.50', {
+        pagina: 3,
+        combinacion: { grupo: 'p2-1', parte: 2 },
+        zona: zona(10, 40),
+      }),
+    ];
+
+    beforeEach(() => {
+      api.listarCodigos.mockResolvedValue(CODIGOS_REVISTA);
+    });
+
+    const botones = (elemento: HTMLElement) =>
+      Array.from(elemento.querySelectorAll<HTMLButtonElement>('.revista__pedir'));
+    const tarjeta = () => document.querySelector<HTMLElement>('[data-prueba="tarjeta-pedir"]');
+
+    it('pone un botón por producto donde está impreso (los tonos juntos; sin zona, sin botón)', async () => {
+      const { elemento } = await abrir();
+      const [boton, ...resto] = botones(elemento);
+      expect(resto).toHaveLength(0);
+      expect(boton?.getAttribute('aria-label')).toBe('Pedir Base en Polvo');
+      // Centro de la zona de los dos tonos: x de 10 a 38 → 24; y de 90 a 92.5 → 91.25.
+      expect(boton?.style.left).toBe('24%');
+      expect(boton?.style.top).toBe('91.25%');
+    });
+
+    it('la tarjeta muestra precio de oferta, precio normal tachado y los tonos; agrega con la cantidad', async () => {
+      const { harness, elemento } = await abrir();
+      botones(elemento)[0]?.click();
+      await refrescar(harness);
+
+      const ficha = tarjeta();
+      expect(ficha?.textContent).toContain('Base en Polvo');
+      expect(ficha?.querySelector('[data-prueba="precio-tarjeta"]')?.textContent).toContain('$19.50');
+      expect(ficha?.querySelector('[data-prueba="precio-normal"]')?.textContent).toContain('$39.00');
+      expect(ficha?.textContent).toContain('Elige la opción (2)');
+      expect(ficha?.textContent).toContain('Por encargo');
+
+      // Sube la cantidad a 2 con el botón «+» y agrega.
+      const mas = ficha?.querySelector<HTMLButtonElement>('.p-inputnumber-increment-button');
+      mas?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+      mas?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+      await refrescar(harness);
+      const avisos = vi.spyOn(TestBed.inject(MessageService), 'add');
+      ficha?.querySelector<HTMLButtonElement>('#tarjeta-agregar')?.click();
+      await refrescar(harness);
+
+      const [codigo, otra, cantidad] = carrito.agregarEncargo.mock.calls[0] ?? [];
+      expect((codigo as { codigo: string }).codigo).toBe('6232');
+      expect(otra).toBeNull();
+      expect(cantidad).toBe(2);
+      expect(avisos.mock.calls.map(([m]) => m.summary)).toEqual(['Añadido a tu pedido']);
+      // RNF-12: el contador de «Mi pedido» se actualiza y la tarjeta se cierra.
+      expect(elemento.querySelector('[data-prueba="contador-carrito"]')?.textContent).toContain('2');
+      expect(tarjeta()).toBeNull();
+    });
+
+    it('D-111: un SET pide la otra parte; con una sola opción ya viene elegida y entran juntas', async () => {
+      const { harness, elemento } = await abrir(`/catalogos/${ID_YANBAL}/revista?pagina=2`);
+      botones(elemento)[0]?.click();
+      await refrescar(harness);
+
+      const ficha = tarjeta();
+      expect(ficha?.querySelector('[data-prueba="aviso-set"]')).not.toBeNull();
+      expect(ficha?.textContent).toContain('Otro producto del SET');
+      ficha?.querySelector<HTMLButtonElement>('#tarjeta-agregar')?.click();
+      await refrescar(harness);
+
+      const [codigo, otra, cantidad] = carrito.agregarEncargo.mock.calls[0] ?? [];
+      expect((codigo as { codigo: string }).codigo).toBe('4683');
+      expect((otra as { codigo: string }).codigo).toBe('5104');
+      expect(cantidad).toBe(1);
+    });
+
+    it('un SET sin la otra parte en el catálogo no se puede agregar', async () => {
+      api.listarCodigos.mockResolvedValue(CODIGOS_REVISTA.filter((c) => c.codigo !== '5104'));
+      const { harness, elemento } = await abrir(`/catalogos/${ID_YANBAL}/revista?pagina=2`);
+      botones(elemento)[0]?.click();
+      await refrescar(harness);
+
+      expect(tarjeta()?.querySelector('[data-prueba="set-incompleto"]')).not.toBeNull();
+      expect(tarjeta()?.querySelector<HTMLButtonElement>('#tarjeta-agregar')?.disabled).toBe(true);
+    });
+
+    it('tocar «Pedir» no pasa de página ni amplía', async () => {
+      const { harness, elemento } = await abrir();
+      const boton = botones(elemento)[0] as HTMLButtonElement;
+      boton.dispatchEvent(puntero('pointerdown', 1, 300));
+      boton.dispatchEvent(puntero('pointerup', 1, 100));
+      boton.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      await refrescar(harness);
+      expect(contador(elemento)).toContain('1 / 5');
+      expect(elemento.querySelector('.revista__visor--ampliada')).toBeNull();
+    });
   });
 });

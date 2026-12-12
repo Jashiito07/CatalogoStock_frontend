@@ -1,9 +1,9 @@
 import { BaseDatosLocal, SentenciaSql } from '../../compartido/aplicacion/puertos/base-datos-local.puerto';
 import { Dinero } from '../../compartido/dominio/dinero';
 import { ClaveCodigo, IndiceEncargoLocal, MarcaConIndice } from '../aplicacion/puertos/indice-encargo.puerto';
-import { CodigoEncargo } from '../dominio/codigo-encargo';
+import { CodigoEncargo, esZonaCodigo, ZonaCodigo } from '../dominio/codigo-encargo';
 
-/** Fila de la tabla local `codigos_encargo` (migración 006). */
+/** Fila de la tabla local `codigos_encargo` (migraciones 006 y 008). */
 interface FilaCodigoEncargo {
   readonly catalogo_id: string;
   readonly catalogo_nombre: string;
@@ -17,17 +17,32 @@ interface FilaCodigoEncargo {
   readonly dos_por_uno: number;
   readonly grupo_combinacion: string | null;
   readonly parte_combinacion: number | null;
+  readonly zona_x: number | null;
+  readonly zona_y: number | null;
+  readonly zona_ancho: number | null;
+  readonly zona_alto: number | null;
 }
 
 const COLUMNAS =
   'catalogo_id, catalogo_nombre, marca_id, marca_nombre, codigo, nombre, precio, precio_normal, ' +
-  'pagina, dos_por_uno, grupo_combinacion, parte_combinacion';
+  'pagina, dos_por_uno, grupo_combinacion, parte_combinacion, zona_x, zona_y, zona_ancho, zona_alto';
+const MARCADORES_FILA = '(' + Array.from({ length: 16 }, () => '?').join(', ') + ')';
 
 /** Clave de `metadatos` con la fecha de la última descarga del índice. */
 export const CLAVE_ACTUALIZADO = 'indice_encargo_actualizado_en';
 
-/** Filas por sentencia al insertar (SQLite admite hasta 999 parámetros: 12 × 80 = 960). */
-const FILAS_POR_SENTENCIA = 80;
+/** Filas por sentencia al insertar (SQLite admite hasta 999 parámetros: 16 × 60 = 960). */
+const FILAS_POR_SENTENCIA = 60;
+
+function zonaDe(fila: FilaCodigoEncargo): ZonaCodigo | null {
+  const zona = {
+    x: Number(fila.zona_x),
+    y: Number(fila.zona_y),
+    ancho: Number(fila.zona_ancho),
+    alto: Number(fila.zona_alto),
+  };
+  return fila.zona_x === null || !esZonaCodigo(zona) ? null : zona;
+}
 
 function aCodigo(fila: FilaCodigoEncargo): CodigoEncargo {
   const parte = Number(fila.parte_combinacion);
@@ -46,6 +61,7 @@ function aCodigo(fila: FilaCodigoEncargo): CodigoEncargo {
       fila.grupo_combinacion !== null && (parte === 1 || parte === 2)
         ? { grupo: fila.grupo_combinacion, parte }
         : null,
+    zona: zonaDe(fila),
   };
 }
 
@@ -63,6 +79,10 @@ function valores(c: CodigoEncargo): (string | number | null)[] {
     c.dosPorUno ? 1 : 0,
     c.combinacion?.grupo ?? null,
     c.combinacion?.parte ?? null,
+    c.zona?.x ?? null,
+    c.zona?.y ?? null,
+    c.zona?.ancho ?? null,
+    c.zona?.alto ?? null,
   ];
 }
 
@@ -77,7 +97,7 @@ export class IndiceEncargoSqlite implements IndiceEncargoLocal {
       sentencias.push({
         sql:
           `INSERT OR REPLACE INTO codigos_encargo (${COLUMNAS}) VALUES ` +
-          lote.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', '),
+          lote.map(() => MARCADORES_FILA).join(', '),
         parametros: lote.flatMap(valores),
       });
     }
@@ -117,6 +137,14 @@ export class IndiceEncargoSqlite implements IndiceEncargoLocal {
       `SELECT ${COLUMNAS} FROM codigos_encargo WHERE catalogo_id = ? AND grupo_combinacion = ? ` +
         'ORDER BY parte_combinacion, pagina, codigo',
       [catalogoId, grupo],
+    );
+    return filas.map(aCodigo);
+  }
+
+  async delCatalogo(catalogoId: string): Promise<CodigoEncargo[]> {
+    const filas = await this.baseDatos.consultar<FilaCodigoEncargo>(
+      `SELECT ${COLUMNAS} FROM codigos_encargo WHERE catalogo_id = ? ORDER BY pagina, codigo`,
+      [catalogoId],
     );
     return filas.map(aCodigo);
   }

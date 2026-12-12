@@ -14,12 +14,16 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular';
 import { MessageService } from 'primeng/api';
+import { Badge } from 'primeng/badge';
 import { ButtonDirective } from 'primeng/button';
 import { Drawer } from 'primeng/drawer';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { map } from 'rxjs';
+
+import { CarritoEnPantalla } from '../../../carrito/presentacion/carrito-en-pantalla';
+import { BotonPedir } from '../../dominio/pedir-revista';
 
 import {
   limitarPagina,
@@ -32,6 +36,8 @@ import {
   ZOOM_MINIMO,
 } from '../../dominio/revista';
 import { EstadoRevista } from './estado-revista';
+import { LaminaRevistaComponent } from './lamina-revista.component';
+import { TarjetaPedirComponent } from './tarjeta-pedir.component';
 
 /** Ancho desde el que se ven dos páginas juntas, como una revista abierta. */
 export const CONSULTA_DOBLE_PAGINA = '(min-width: 900px)';
@@ -47,12 +53,25 @@ interface Puntero {
 /**
  * Revista interactiva del Cliente (D-119, parte C): las páginas del catálogo como imágenes, con
  * deslizar para pasar, pellizcar o los botones para el zoom, contador, miniaturas, «Ir a página» y
- * búsqueda por código. Arriba dice «Catálogos de <Mi negocio>». Necesita conexión (la revista sin
- * conexión llega en la parte E).
+ * búsqueda por código. Arriba dice «Catálogos de <Mi negocio>». Parte D: un botón «Pedir» sobre
+ * cada producto abre su tarjeta y lo agrega a «Mi pedido» por encargo. Necesita conexión (la
+ * revista sin conexión llega en la parte E).
  */
 @Component({
   selector: 'app-revista',
-  imports: [IonContent, FormsModule, RouterLink, ButtonDirective, Drawer, InputText, Message, Skeleton],
+  imports: [
+    IonContent,
+    FormsModule,
+    RouterLink,
+    Badge,
+    ButtonDirective,
+    Drawer,
+    InputText,
+    Message,
+    Skeleton,
+    LaminaRevistaComponent,
+    TarjetaPedirComponent,
+  ],
   templateUrl: './revista.page.html',
   styleUrl: './revista.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,6 +84,7 @@ export class RevistaPage implements OnInit {
   private readonly router = inject(Router);
   private readonly mensajes = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly carrito = inject(CarritoEnPantalla);
 
   protected readonly id = toSignal(this.ruta.paramMap.pipe(map((p) => p.get('id') ?? '')), {
     initialValue: '',
@@ -77,6 +97,9 @@ export class RevistaPage implements OnInit {
   protected irA = '';
   protected codigo = '';
   protected readonly buscandoCodigo = signal(false);
+  /** El producto cuya tarjeta está abierta. */
+  protected readonly tarjeta = signal<BotonPedir | null>(null);
+  protected readonly contadorCarrito = this.carrito.contador;
 
   protected readonly actuales = computed(() =>
     pliego(this.pagina(), this.estado.total(), this.doble()),
@@ -210,8 +233,16 @@ export class RevistaPage implements OnInit {
     }
   }
 
+  protected abrirTarjeta(boton: BotonPedir): void {
+    this.tarjeta.set(boton);
+  }
+
+  protected cerrarTarjeta(): void {
+    this.tarjeta.set(null);
+  }
+
   protected alTeclear(evento: KeyboardEvent): void {
-    if (this.verPaginas() || this.estado.carga() !== 'lista') return;
+    if (this.verPaginas() || this.tarjeta() !== null || this.estado.carga() !== 'lista') return;
     if (evento.target instanceof HTMLInputElement) return;
     if (evento.key === 'ArrowRight') this.siguiente();
     else if (evento.key === 'ArrowLeft') this.anterior();

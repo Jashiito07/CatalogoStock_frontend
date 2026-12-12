@@ -26,6 +26,8 @@ export interface IndiceEncargoLocal {
   buscar(marcaId: string, codigo: string): Promise<CodigoEncargo[]>;
   /** Los códigos de un SET de combinación (D-111). */
   delGrupo(catalogoId: string, grupo: string): Promise<CodigoEncargo[]>;
+  /** D-119: todos los códigos de un catálogo (para los botones «Pedir» de la revista). */
+  delCatalogo(catalogoId: string): Promise<CodigoEncargo[]>;
   /** Los códigos indicados que siguen en el índice (para el carrito). */
   buscarClaves(claves: readonly ClaveCodigo[]): Promise<CodigoEncargo[]>;
 }
