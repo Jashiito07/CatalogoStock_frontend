@@ -8,6 +8,7 @@ import { convertirErrorHttp } from '../../compartido/infraestructura/error-http'
 import { ApiCatalogos } from '../aplicacion/puertos/api-catalogos.puerto';
 import { Catalogo, esCatalogo, esIdCatalogo } from '../dominio/catalogo';
 import { CodigoRemoto, esCodigoRemoto } from '../dominio/codigo-encargo';
+import { esIndicePaginas, IndicePaginas } from '../dominio/revista';
 
 /** Rutas del contrato de catálogos (relativas a `/api/v1`). */
 export const RUTAS_CATALOGOS = {
@@ -57,7 +58,8 @@ export class ApiCatalogosHttp implements ApiCatalogos {
     if (typeof cuerpo !== 'object' || cuerpo === null) throw respuestaInvalida();
     const elementos = (cuerpo as Record<string, unknown>)['elementos'];
     if (!Array.isArray(elementos) || !elementos.every(esCatalogo)) throw respuestaInvalida();
-    return elementos;
+    // Un servidor anterior a D-119 no manda `paginas`: queda en `null` (sin revista).
+    return elementos.map((c) => ({ ...c, paginas: c.paginas ?? null }));
   }
 
   async listarCodigos(catalogoId: string): Promise<readonly CodigoRemoto[]> {
@@ -76,5 +78,30 @@ export class ApiCatalogosHttp implements ApiCatalogos {
     if (!Array.isArray(elementos)) throw respuestaInvalida();
     // Un elemento raro no tumba todo el índice: se descarta (el servidor verifica al pedir, RN-07).
     return elementos.filter(esCodigoRemoto);
+  }
+
+  async listarPaginas(catalogoId: string): Promise<IndicePaginas> {
+    if (!esIdCatalogo(catalogoId)) throw respuestaInvalida();
+    let cuerpo: unknown;
+    try {
+      cuerpo = await firstValueFrom(
+        this.http.get<unknown>(`${this.urlApi}${RUTAS_CATALOGOS.catalogos}/${catalogoId}/paginas`),
+        { defaultValue: null },
+      );
+    } catch (error) {
+      throw convertirErrorHttp(error);
+    }
+    if (!esIndicePaginas(cuerpo)) throw respuestaInvalida();
+    return cuerpo;
+  }
+
+  async imagenPagina(url: string): Promise<Blob> {
+    // S-14: la imagen lleva el token de la sesión; solo se pide al mismo servidor de la API.
+    const completa = resolverUrlArchivo(this.urlApi, url);
+    try {
+      return await firstValueFrom(this.http.get(completa, { responseType: 'blob' }));
+    } catch (error) {
+      throw convertirErrorHttp(error);
+    }
   }
 }

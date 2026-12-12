@@ -1,0 +1,170 @@
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+
+import { ErrorSinConexion } from '../../../compartido/dominio/error-api';
+import { API_TIENDA } from '../../../usuarios/usuarios.providers';
+import { IndiceEncargo } from '../../aplicacion/casos-uso/indice-encargo.caso-uso';
+import { API_CATALOGOS } from '../../catalogos.providers';
+import { Catalogo } from '../../dominio/catalogo';
+import { PaginaRevista, TamanioPagina, tituloRevista } from '../../dominio/revista';
+
+export type CargaRevista = 'cargando' | 'lista' | 'noLista' | 'sinConexion' | 'error';
+
+/** Cuántas páginas grandes se guardan en memoria a la vez (las más recientes). */
+export const MAXIMO_PAGINAS_EN_MEMORIA = 12;
+/** Miniaturas que se piden a la vez. */
+const MINIATURAS_A_LA_VEZ = 4;
+
+const clave = (numero: number, tamanio: TamanioPagina) => `${numero}-${tamanio}`;
+
+/**
+ * Estado del visor de la revista (D-119, parte C). Pide el índice de páginas y el nombre de
+ * «Mi negocio», y descarga cada imagen con la sesión como `blob:` (una etiqueta `<img>` no
+ * puede mandar el token). Las imágenes se liberan al salir del visor.
+ */
+@Injectable()
+export class EstadoRevista {
+  private readonly api = inject(API_CATALOGOS);
+  private readonly tienda = inject(API_TIENDA);
+  private readonly indice = inject(IndiceEncargo);
+
+  readonly carga = signal<CargaRevista>('cargando');
+  readonly paginas = signal<readonly PaginaRevista[]>([]);
+  readonly total = computed(() => this.paginas().length);
+  private readonly nombreComercial = signal<string | null>(null);
+  /** Datos del catálogo para el encabezado (nombre y marca); `null` hasta que lleguen. */
+  readonly catalogo = signal<Catalogo | null>(null);
+  readonly titulo = computed(() => tituloRevista(this.nombreComercial()));
+
+  /** URL `blob:` de cada imagen ya descargada, por `<numero>-<tamaño>`. */
+  private readonly imagenes = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly fallidas = signal<ReadonlySet<string>>(new Set());
+  private readonly enCurso = new Map<string, Promise<void>>();
+  /** Orden de uso de las páginas grandes, para liberar las más viejas. */
+  private readonly usoGrandes: string[] = [];
+  private catalogoId = '';
+  /** Descarga del índice de códigos al abrir la revista (para buscar por código). */
+  private indiceAlDia: Promise<unknown> = Promise.resolve();
+  private destruido = false;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.destruido = true;
+      for (const url of this.imagenes().values()) URL.revokeObjectURL(url);
+    });
+  }
+
+  async cargar(catalogoId: string): Promise<void> {
+    this.catalogoId = catalogoId;
+    this.carga.set('cargando');
+    // La revista se ve con conexión: se aprovecha para traer el índice de códigos al día.
+    this.indiceAlDia = this.indice.actualizar().catch(() => null);
+    // El nombre es solo para el encabezado: si falla, la revista se ve igual.
+    void this.tienda
+      .nombreComercial()
+      .then((nombre) => this.nombreComercial.set(nombre))
+      .catch(() => undefined);
+    void this.api
+      .listar()
+      .then((catalogos) => this.catalogo.set(catalogos.find((c) => c.id === catalogoId) ?? null))
+      .catch(() => undefined);
+    try {
+      const indice = await this.api.listarPaginas(catalogoId);
+      if (indice.estado !== 'LISTA' || indice.paginas.length === 0) {
+        this.carga.set('noLista');
+        return;
+      }
+      this.paginas.set([...indice.paginas].sort((a, b) => a.numero - b.numero));
+      this.carga.set('lista');
+    } catch (error) {
+      this.carga.set(error instanceof ErrorSinConexion ? 'sinConexion' : 'error');
+    }
+  }
+
+  imagen(numero: number, tamanio: TamanioPagina): string | null {
+    return this.imagenes().get(clave(numero, tamanio)) ?? null;
+  }
+
+  fallo(numero: number, tamanio: TamanioPagina): boolean {
+    return this.fallidas().has(clave(numero, tamanio));
+  }
+
+  /** Descarga una imagen si todavía no está (y no se está descargando). */
+  pedir(numero: number, tamanio: TamanioPagina): Promise<void> {
+    const k = clave(numero, tamanio);
+    if (this.imagenes().has(k)) {
+      if (tamanio === 'grande') this.marcarUso(k);
+      return Promise.resolve();
+    }
+    // Una imagen que falló espera a que la persona toque «Reintentar».
+    if (this.fallidas().has(k)) return Promise.resolve();
+    const pendiente = this.enCurso.get(k);
+    if (pendiente) return pendiente;
+    const pagina = this.paginas().find((p) => p.numero === numero);
+    if (!pagina) return Promise.resolve();
+    const tarea = this.api
+      .imagenPagina(tamanio === 'grande' ? pagina.url : pagina.urlMiniatura)
+      .then((blob) => {
+        if (this.destruido) return;
+        const url = URL.createObjectURL(blob);
+        this.imagenes.update((m) => new Map(m).set(k, url));
+        this.fallidas.update((f) => {
+          const copia = new Set(f);
+          copia.delete(k);
+          return copia;
+        });
+        if (tamanio === 'grande') this.marcarUso(k);
+      })
+      .catch(() => {
+        this.fallidas.update((f) => new Set(f).add(k));
+      })
+      .finally(() => this.enCurso.delete(k));
+    this.enCurso.set(k, tarea);
+    return tarea;
+  }
+
+  /** Vuelve a intentar una imagen que falló. */
+  reintentar(numero: number, tamanio: TamanioPagina): Promise<void> {
+    this.fallidas.update((f) => {
+      const copia = new Set(f);
+      copia.delete(clave(numero, tamanio));
+      return copia;
+    });
+    return this.pedir(numero, tamanio);
+  }
+
+  /** Descarga las miniaturas empezando cerca de `desde`, de pocas en pocas. */
+  async pedirMiniaturas(desde: number): Promise<void> {
+    const orden = this.paginas()
+      .map((p) => p.numero)
+      .sort((a, b) => Math.abs(a - desde) - Math.abs(b - desde));
+    for (let i = 0; i < orden.length && !this.destruido; i += MINIATURAS_A_LA_VEZ) {
+      await Promise.all(orden.slice(i, i + MINIATURAS_A_LA_VEZ).map((n) => this.pedir(n, 'miniatura')));
+    }
+  }
+
+  /** Página donde está un código de este catálogo, según el índice guardado en el celular. */
+  async paginaDeCodigo(texto: string): Promise<number | null> {
+    const pagina = await this.indice.paginaDeCodigo(this.catalogoId, texto);
+    if (pagina !== null) return pagina;
+    // Puede que el índice todavía se esté descargando: se espera y se busca otra vez.
+    await this.indiceAlDia;
+    return this.indice.paginaDeCodigo(this.catalogoId, texto);
+  }
+
+  private marcarUso(k: string): void {
+    const i = this.usoGrandes.indexOf(k);
+    if (i >= 0) this.usoGrandes.splice(i, 1);
+    this.usoGrandes.push(k);
+    while (this.usoGrandes.length > MAXIMO_PAGINAS_EN_MEMORIA) {
+      const vieja = this.usoGrandes.shift();
+      if (vieja === undefined) break;
+      const url = this.imagenes().get(vieja);
+      if (url) URL.revokeObjectURL(url);
+      this.imagenes.update((m) => {
+        const copia = new Map(m);
+        copia.delete(vieja);
+        return copia;
+      });
+    }
+  }
+}

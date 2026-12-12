@@ -111,6 +111,14 @@ export const routes: Routes = [
       import('./catalogos/presentacion/catalogos.page').then((m) => m.CatalogosPage),
   },
   {
+    // D-119: revista interactiva (las páginas del catálogo como imágenes).
+    path: 'catalogos/:id/revista',
+    title: 'Revista · CatálogoStock',
+    canActivate: [conSesionGuard, correoVerificadoGuard],
+    loadComponent: () =>
+      import('./catalogos/presentacion/revista/revista.page').then((m) => m.RevistaPage),
+  },
+  {
     // D-84: sin el correo verificado no se usa el catálogo; aquí se confirma el código.
     path: 'verifica-tu-correo',
     title: 'Verifica tu correo · CatálogoStock',

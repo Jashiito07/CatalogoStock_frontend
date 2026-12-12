@@ -1,0 +1,242 @@
+/* D-119: visor de la revista. Ocupa toda la pantalla: encabezado, página y controles. */
+.revista {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  color: var(--cs-texto);
+  background: var(--cs-fondo);
+}
+
+.revista__encabezado {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--cs-espacio-2);
+  padding: var(--cs-espacio-2) var(--cs-espacio-3);
+  border-bottom: 1px solid var(--cs-borde);
+}
+
+.revista__volver {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--cs-tactil-minimo);
+  height: var(--cs-tactil-minimo);
+  color: var(--cs-pri-t);
+  border-radius: var(--cs-radio-pildora);
+}
+
+.revista__titulos {
+  min-width: 0;
+}
+
+.revista__tienda {
+  margin: 0;
+}
+
+.revista__nombre {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--cs-fuente-titulo);
+  font-size: var(--cs-texto-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.revista__aviso {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cs-espacio-3);
+  padding: var(--cs-espacio-4);
+}
+
+/* RNF-11: el texto de los avisos usa el color de texto del tema. */
+.revista p-message {
+  --p-message-info-color: var(--cs-texto);
+  --p-message-warn-color: var(--cs-texto);
+  --p-message-error-color: var(--cs-texto);
+}
+
+/* Sin ampliar, el visor no se desplaza: el dedo desliza y pellizca (lo atiende la página). */
+.revista__visor {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  padding: var(--cs-espacio-2);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  background: var(--cs-sup2);
+}
+
+/* Ampliada, la página se mueve con el dedo como cualquier contenido que se desplaza. */
+.revista__visor--ampliada {
+  display: block;
+  overflow: auto;
+  touch-action: pan-x pan-y;
+}
+
+.revista__pliego {
+  display: flex;
+  height: 100%;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.revista__visor--ampliada .revista__pliego {
+  height: auto;
+  max-width: none;
+  margin: 0 auto;
+}
+
+.revista__pagina {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  background: var(--cs-superficie);
+  box-shadow: var(--cs-sombra);
+}
+
+.revista__pliego--doble .revista__pagina {
+  max-width: 50%;
+}
+
+.revista__visor--ampliada .revista__pagina {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+}
+
+.revista__visor--ampliada .revista__pliego--doble .revista__pagina {
+  width: 50%;
+}
+
+:host ::ng-deep .revista__pagina--cargando {
+  width: min(100%, 28rem);
+  height: 100%;
+  aspect-ratio: 3 / 4;
+}
+
+.revista__pagina--fallo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cs-espacio-2);
+  width: min(100%, 20rem);
+  aspect-ratio: 3 / 4;
+  padding: var(--cs-espacio-3);
+  text-align: center;
+  background: var(--cs-superficie);
+}
+
+.revista__controles {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cs-espacio-1);
+  padding: var(--cs-espacio-2);
+  background: var(--cs-superficie);
+  border-top: 1px solid var(--cs-borde);
+}
+
+.revista__contador {
+  min-width: 8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.revista__separador {
+  width: 1px;
+  height: 1.5rem;
+  margin: 0 var(--cs-espacio-1);
+  background: var(--cs-borde);
+}
+
+:host ::ng-deep .revista__hoja {
+  height: min(85vh, 40rem);
+  border-radius: var(--cs-radio-hoja) var(--cs-radio-hoja) 0 0;
+}
+
+.revista__buscadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--cs-espacio-3);
+  margin-bottom: var(--cs-espacio-3);
+}
+
+.revista__buscador {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-1);
+
+  label {
+    font-size: var(--cs-texto-sm);
+    font-weight: 600;
+  }
+}
+
+.revista__campo {
+  display: flex;
+  gap: var(--cs-espacio-2);
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.revista__miniaturas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: var(--cs-espacio-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.revista__miniatura {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cs-espacio-1);
+  width: 100%;
+  padding: var(--cs-espacio-1);
+  color: var(--cs-texto);
+  font: inherit;
+  font-size: var(--cs-texto-sm);
+  cursor: pointer;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: var(--cs-radio-control);
+
+  img,
+  p-skeleton {
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: contain;
+    background: var(--cs-superficie);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-pri);
+    outline-offset: 2px;
+  }
+}
+
+/* La página actual se marca con el borde del color primario (no con el acento: RNF-11). */
+.revista__miniatura--actual {
+  font-weight: 700;
+  border-color: var(--cs-pri);
+}

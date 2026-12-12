@@ -48,6 +48,16 @@ describe('IndiceEncargo (F5b: D-91, D-111)', () => {
     expect(local.codigos).toHaveLength(CODIGOS_YANBAL.length);
   });
 
+  it('D-119: dice en qué página de la revista está un código del catálogo', async () => {
+    const local = new IndiceEncargoEnMemoria();
+    local.codigos = codigosYanbalLocales();
+    const indice = new IndiceEncargo(crearApiCatalogosFalsa(), local, new ConectividadFalsa(false));
+    expect(await indice.paginaDeCodigo(ID_YANBAL, ' 2037 ')).toBe(127);
+    expect(await indice.paginaDeCodigo(ID_LEONISA, '2037')).toBeNull();
+    expect(await indice.paginaDeCodigo(ID_YANBAL, '99999')).toBeNull();
+    expect(await indice.paginaDeCodigo(ID_YANBAL, '!!')).toBeNull();
+  });
+
   it('busca el código normalizado en la marca; no confunde marcas ni acepta símbolos', async () => {
     const local = new IndiceEncargoEnMemoria();
     local.codigos = codigosYanbalLocales();

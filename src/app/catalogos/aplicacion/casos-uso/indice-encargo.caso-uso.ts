@@ -52,6 +52,17 @@ export class IndiceEncargo {
     return this.enCurso;
   }
 
+  /**
+   * D-119: página de la revista donde está un código del catálogo (para saltar a ella desde la
+   * búsqueda). `null` si el texto no es un código o no está en el índice guardado.
+   */
+  async paginaDeCodigo(catalogoId: string, texto: string): Promise<number | null> {
+    const codigo = normalizarCodigoEncargo(texto);
+    if (codigo === null) return null;
+    const [encontrado] = await this.local.buscarClaves([{ catalogoId, codigo }]);
+    return encontrado?.pagina ?? null;
+  }
+
   marcas(): Promise<MarcaConIndice[]> {
     return this.local.marcas();
   }

@@ -16,14 +16,18 @@ import { RecuperarClave } from './aplicacion/casos-uso/recuperar-clave.caso-uso'
 import { RegistrarCliente } from './aplicacion/casos-uso/registrar-cliente.caso-uso';
 import { GestorSesion } from './aplicacion/gestor-sesion';
 import { AlmacenSesion } from './aplicacion/puertos/almacen-sesion.puerto';
+import { ApiTienda } from './aplicacion/puertos/api-tienda.puerto';
 import { ApiUsuarios } from './aplicacion/puertos/api-usuarios.puerto';
 import { CacheAvisoPrivacidad } from './aplicacion/puertos/cache-aviso-privacidad.puerto';
 import { AlmacenSesionSeguro } from './infraestructura/almacen-sesion-seguro';
+import { ApiTiendaHttp } from './infraestructura/api-tienda.http';
 import { ApiUsuariosHttp } from './infraestructura/api-usuarios.http';
 import { CacheAvisoPrivacidadSqlite } from './infraestructura/cache-aviso-privacidad.sqlite';
 import { ProveedorGoogleCapacitor } from './infraestructura/proveedor-google.capacitor';
 
 export const API_USUARIOS = new InjectionToken<ApiUsuarios>('API_USUARIOS');
+/** D-119: nombre comercial de «Mi negocio» para el encabezado de la revista. */
+export const API_TIENDA = new InjectionToken<ApiTienda>('API_TIENDA');
 export const ALMACEN_SESION = new InjectionToken<AlmacenSesion>('ALMACEN_SESION');
 export const CACHE_AVISO_PRIVACIDAD = new InjectionToken<CacheAvisoPrivacidad>(
   'CACHE_AVISO_PRIVACIDAD',
@@ -36,6 +40,7 @@ export const CACHE_AVISO_PRIVACIDAD = new InjectionToken<CacheAvisoPrivacidad>(
 export function proveerUsuarios(): Provider[] {
   return [
     { provide: API_USUARIOS, useExisting: ApiUsuariosHttp },
+    { provide: API_TIENDA, useExisting: ApiTiendaHttp },
     { provide: ALMACEN_SESION, useFactory: () => new AlmacenSesionSeguro() },
     {
       provide: CACHE_AVISO_PRIVACIDAD,
