@@ -10,9 +10,11 @@ import { ErrorSinConexion } from '../../../compartido/dominio/error-api';
 import { ApiTienda } from '../../../usuarios/aplicacion/puertos/api-tienda.puerto';
 import { ConectividadFalsa } from '../../../usuarios/pruebas/dobles';
 import { API_TIENDA } from '../../../usuarios/usuarios.providers';
+import { GestionCatalogos } from '../../aplicacion/casos-uso/gestion-catalogos.caso-uso';
 import { IndiceEncargo } from '../../aplicacion/casos-uso/indice-encargo.caso-uso';
 import { ApiCatalogos } from '../../aplicacion/puertos/api-catalogos.puerto';
 import { API_CATALOGOS } from '../../catalogos.providers';
+import { CatalogoDescargado } from '../../dominio/catalogo';
 import {
   CAMPANIA_YANBAL,
   CODIGOS_YANBAL,
@@ -22,6 +24,7 @@ import {
   ID_YANBAL,
   IndiceEncargoEnMemoria,
   indicePaginas,
+  revistaDescargada,
 } from '../../pruebas/datos-de-prueba';
 import { CONSULTA_DOBLE_PAGINA, RevistaPage } from './revista.page';
 
@@ -47,6 +50,12 @@ describe('RevistaPage (D-119, parte C)', { timeout: 30000 }, () => {
   let api: Mocked<ApiCatalogos>;
   let tienda: Mocked<ApiTienda>;
   let urls: string[];
+  /** Parte E: la revista guardada en el celular (por defecto, ninguna). */
+  let guardada: CatalogoDescargado | null;
+  let gestion: {
+    revistaGuardada: ReturnType<typeof vi.fn>;
+    urlPaginaGuardada: ReturnType<typeof vi.fn>;
+  };
   let carrito: {
     contador: ReturnType<typeof signal<number>>;
     agregarEncargo: ReturnType<typeof vi.fn>;
@@ -66,6 +75,14 @@ describe('RevistaPage (D-119, parte C)', { timeout: 30000 }, () => {
     });
     URL.revokeObjectURL = vi.fn();
     pantallaAncha(false);
+    guardada = null;
+    gestion = {
+      revistaGuardada: vi.fn(async () => guardada),
+      urlPaginaGuardada: vi.fn(
+        async (ficha: CatalogoDescargado, numero: number, tamanio: string) =>
+          `http://localhost/_capacitor_file_/${ficha.rutaLocal}/${numero}-${tamanio}.webp`,
+      ),
+    };
     const contadorCarrito = signal(0);
     carrito = {
       contador: contadorCarrito,
@@ -93,6 +110,7 @@ describe('RevistaPage (D-119, parte C)', { timeout: 30000 }, () => {
         { provide: API_TIENDA, useValue: tienda },
         { provide: IndiceEncargo, useValue: new IndiceEncargo(api, local, new ConectividadFalsa(true)) },
         { provide: CarritoEnPantalla, useValue: carrito },
+        { provide: GestionCatalogos, useValue: gestion },
       ],
     });
     const harness = await RouterTestingHarness.create();
@@ -294,6 +312,26 @@ describe('RevistaPage (D-119, parte C)', { timeout: 30000 }, () => {
     expect(urls.length).toBeGreaterThan(0);
     harness.fixture.destroy();
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(urls.length);
+  });
+
+  it('parte E: sin conexión, la revista guardada se ve desde los archivos del celular', async () => {
+    guardada = revistaDescargada(CAMPANIA_YANBAL, 4);
+    api.listar.mockRejectedValue(new ErrorSinConexion());
+    api.listarPaginas.mockRejectedValue(new ErrorSinConexion());
+    tienda.nombreComercial.mockRejectedValue(new ErrorSinConexion());
+
+    const { harness, elemento } = await abrir();
+
+    expect(elemento.querySelector('.revista__nombre')?.textContent).toContain('Campaña 12 · 2026');
+    expect(contador(elemento)).toContain('1 / 4');
+    expect(elemento.querySelector<HTMLImageElement>('img.revista__pagina')?.src).toBe(
+      `http://localhost/_capacitor_file_/catalogos/revistas/${ID_YANBAL}/1-grande.webp`,
+    );
+    expect(api.listarPaginas).not.toHaveBeenCalled();
+    expect(api.imagenPagina).not.toHaveBeenCalled();
+    // Los archivos del celular no son `blob:`: no hay nada que liberar.
+    harness.fixture.destroy();
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
   });
 
   describe('botones «Pedir» (parte D)', () => {

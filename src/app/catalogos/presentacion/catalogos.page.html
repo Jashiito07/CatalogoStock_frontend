@@ -6,7 +6,7 @@
       <p class="cs-ayuda">
         {{
           enTelefono
-            ? 'Hojea la revista de cada campaña o descarga el PDF para verlo también sin conexión.'
+            ? 'Hojea la revista de cada campaña y descárgala para verla también sin conexión.'
             : 'Hojea la revista de cada campaña o abre el PDF en una pestaña nueva.'
         }}
       </p>
@@ -117,17 +117,19 @@
                     </a>
                   }
                   @if (catalogo.rutaLocal !== null) {
-                    <button
-                      pButton
-                      type="button"
-                      class="catalogos__abrir"
-                      [outlined]="catalogo.totalPaginas !== null"
-                      [rounded]="true"
-                      (click)="abrir(catalogo)"
-                    >
-                      <i class="pi pi-eye" aria-hidden="true"></i>
-                      Abrir PDF
-                    </button>
+                    @if (!catalogo.revistaGuardada) {
+                      <button
+                        pButton
+                        type="button"
+                        class="catalogos__abrir"
+                        [outlined]="catalogo.totalPaginas !== null"
+                        [rounded]="true"
+                        (click)="abrir(catalogo)"
+                      >
+                        <i class="pi pi-eye" aria-hidden="true"></i>
+                        Abrir PDF
+                      </button>
+                    }
                     <button
                       pButton
                       type="button"
@@ -154,7 +156,13 @@
                         [class]="enTelefono ? 'pi pi-download' : 'pi pi-external-link'"
                         aria-hidden="true"
                       ></i>
-                      {{ enTelefono ? 'Descargar PDF' : 'Abrir PDF' }}
+                      {{
+                        enTelefono
+                          ? guardaRevista(catalogo)
+                            ? 'Descargar revista'
+                            : 'Descargar PDF'
+                          : 'Abrir PDF'
+                      }}
                     </button>
                   }
                 </div>

@@ -2,7 +2,7 @@ import { BaseDatosLocal } from '../../compartido/aplicacion/puertos/base-datos-l
 import { RepositorioCatalogosDescargados } from '../aplicacion/puertos/repositorio-catalogos.puerto';
 import { CatalogoDescargado } from '../dominio/catalogo';
 
-/** Fila de la tabla local `catalogos_descargados` (migración 002). */
+/** Fila de la tabla local `catalogos_descargados` (migraciones 002 y 009). */
 interface FilaCatalogoDescargado {
   readonly id: string;
   readonly nombre: string;
@@ -13,6 +13,15 @@ interface FilaCatalogoDescargado {
   readonly creado_en: string;
   readonly ruta_local: string;
   readonly descargado_en: string;
+  /** Migración 009: páginas de la revista guardadas; `NULL` si es solo el PDF. */
+  readonly paginas: number | null;
+}
+
+function paginasDe(valor: unknown): number | null {
+  const numero = Number(valor);
+  return valor !== null && valor !== undefined && Number.isSafeInteger(numero) && numero > 0
+    ? numero
+    : null;
 }
 
 function aCatalogo(fila: FilaCatalogoDescargado): CatalogoDescargado {
@@ -28,6 +37,7 @@ function aCatalogo(fila: FilaCatalogoDescargado): CatalogoDescargado {
     creadoEn: fila.creado_en,
     rutaLocal: fila.ruta_local,
     descargadoEn: fila.descargado_en,
+    paginas: paginasDe(fila.paginas),
   };
 }
 
@@ -41,7 +51,7 @@ export class RepositorioCatalogosSqlite implements RepositorioCatalogosDescargad
   async listar(): Promise<CatalogoDescargado[]> {
     const filas = await this.baseDatos.consultar<FilaCatalogoDescargado>(
       'SELECT id, nombre, marca_nombre, marca_color, marca_texto_sobre_color, tamanio_bytes, ' +
-        'creado_en, ruta_local, descargado_en FROM catalogos_descargados ' +
+        'creado_en, ruta_local, descargado_en, paginas FROM catalogos_descargados ' +
         'ORDER BY marca_nombre COLLATE NOCASE, creado_en DESC',
     );
     return filas.map(aCatalogo);
@@ -50,8 +60,8 @@ export class RepositorioCatalogosSqlite implements RepositorioCatalogosDescargad
   async guardar(catalogo: CatalogoDescargado): Promise<void> {
     await this.baseDatos.ejecutar(
       'INSERT OR REPLACE INTO catalogos_descargados (id, nombre, marca_nombre, marca_color, ' +
-        'marca_texto_sobre_color, tamanio_bytes, creado_en, ruta_local, descargado_en) ' +
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'marca_texto_sobre_color, tamanio_bytes, creado_en, ruta_local, descargado_en, paginas) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         catalogo.id,
         catalogo.nombre,
@@ -62,6 +72,7 @@ export class RepositorioCatalogosSqlite implements RepositorioCatalogosDescargad
         catalogo.creadoEn,
         catalogo.rutaLocal,
         catalogo.descargadoEn,
+        catalogo.paginas,
       ],
     );
   }

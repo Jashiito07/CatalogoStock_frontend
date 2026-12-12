@@ -11,6 +11,7 @@ import {
   ElementoCatalogo,
   elementosDescargados,
 } from '../../dominio/catalogo';
+import { TamanioPagina } from '../../dominio/revista';
 import { ApiCatalogos } from '../puertos/api-catalogos.puerto';
 import { ArchivosCatalogo, OyenteProgreso } from '../puertos/archivos-catalogo.puerto';
 import { RepositorioCatalogosDescargados } from '../puertos/repositorio-catalogos.puerto';
@@ -31,8 +32,9 @@ export interface ListaCatalogos {
  * - `listar`: en línea, los vigentes del servidor marcando los descargados; borra del teléfono
  *   los que el servidor ya no publica. Sin conexión (o si el servidor falla), solo los
  *   descargados de SQLite.
- * - `descargar`: requiere conexión (RNF-06); guarda el archivo y luego su ficha.
- * - `abrir` y `quitar`: funcionan sin conexión.
+ * - `descargar`: requiere conexión (RNF-06); guarda el archivo y luego su ficha. En el teléfono,
+ *   si la revista está lista, guarda sus páginas en lugar del PDF (D-119, parte E).
+ * - `abrir`, `quitar` y ver la revista guardada: funcionan sin conexión.
  */
 export class GestionCatalogos {
   constructor(
@@ -85,7 +87,11 @@ export class GestionCatalogos {
       await this.archivos.abrirEnLinea(elemento.urlArchivo, alProgresar);
       return elemento;
     }
-    const rutaLocal = await this.archivos.descargar(elemento.id, elemento.urlArchivo, alProgresar);
+    const revista = elemento.totalPaginas !== null ? await this.paginasListas(elemento.id) : null;
+    const rutaLocal = revista
+      ? await this.archivos.descargarRevista(elemento.id, revista, alProgresar)
+      : await this.archivos.descargar(elemento.id, elemento.urlArchivo, alProgresar);
+    const paginas = revista ? revista.length : null;
     const ficha: CatalogoDescargado = {
       id: elemento.id,
       nombre: elemento.nombre,
@@ -94,6 +100,7 @@ export class GestionCatalogos {
       creadoEn: elemento.creadoEn,
       rutaLocal,
       descargadoEn: this.ahora().toISOString(),
+      paginas,
     };
     try {
       await this.repositorio.guardar(ficha);
@@ -102,11 +109,29 @@ export class GestionCatalogos {
       await this.archivos.borrar(rutaLocal).catch(() => undefined);
       throw error;
     }
-    return { ...elemento, rutaLocal };
+    return {
+      ...elemento,
+      rutaLocal,
+      revistaGuardada: paginas !== null,
+      totalPaginas: paginas ?? elemento.totalPaginas,
+    };
+  }
+
+  /** D-119, parte E: la ficha de la revista guardada en el celular, o `null` si no lo está. */
+  async revistaGuardada(catalogoId: string): Promise<CatalogoDescargado | null> {
+    const ficha = (await this.leerDescargados()).find((d) => d.id === catalogoId);
+    return ficha && ficha.paginas !== null ? ficha : null;
+  }
+
+  /** Dirección local de una página de la revista guardada (para `<img>`, sin conexión). */
+  urlPaginaGuardada(ficha: CatalogoDescargado, numero: number, tamanio: TamanioPagina): Promise<string> {
+    return this.archivos.urlPaginaGuardada(ficha.rutaLocal, numero, tamanio);
   }
 
   async abrir(elemento: ElementoCatalogo): Promise<void> {
-    if (elemento.rutaLocal === null) throw new Error('El catálogo no está descargado.');
+    if (elemento.rutaLocal === null || elemento.revistaGuardada) {
+      throw new Error('El PDF del catálogo no está descargado.');
+    }
     await this.archivos.abrir(elemento.rutaLocal);
   }
 
@@ -114,7 +139,18 @@ export class GestionCatalogos {
   async quitar(elemento: ElementoCatalogo): Promise<ElementoCatalogo> {
     if (elemento.rutaLocal !== null) await this.archivos.borrar(elemento.rutaLocal);
     await this.repositorio.borrar(elemento.id);
-    return { ...elemento, rutaLocal: null };
+    return { ...elemento, rutaLocal: null, revistaGuardada: false };
+  }
+
+  /**
+   * Páginas de la revista si el servidor las tiene listas; si no (se está redibujando o falló),
+   * `null` y se guarda el PDF como antes.
+   */
+  private async paginasListas(catalogoId: string) {
+    const indice = await this.api.listarPaginas(catalogoId);
+    return indice.estado === 'LISTA' && indice.paginas.length > 0
+      ? [...indice.paginas].sort((a, b) => a.numero - b.numero)
+      : null;
   }
 
   private async leerDescargados(): Promise<CatalogoDescargado[]> {

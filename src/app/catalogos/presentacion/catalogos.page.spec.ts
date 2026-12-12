@@ -15,7 +15,9 @@ import {
   crearApiCatalogosFalsa,
   crearArchivosFalsos,
   descargado,
+  ID_YANBAL,
   RepositorioCatalogosEnMemoria,
+  revistaDescargada,
 } from '../pruebas/datos-de-prueba';
 import { CatalogosPage, MENSAJE_VACIO } from './catalogos.page';
 
@@ -254,5 +256,61 @@ describe('CatalogosPage (P-033, D-65, RNF-12)', { timeout: 30000 }, () => {
     expect(enlace?.getAttribute('href')).toBe(`/catalogos/${CAMPANIA_YANBAL.id}/revista`);
     expect(tarjetaLeonisa.querySelector('a.catalogos__revista')).toBeNull();
     expect(boton(tarjetaLeonisa, 'PDF')).toBeDefined();
+  });
+  describe('revista sin conexión (D-119, parte E)', () => {
+    const CON_REVISTA = catalogo(ID_YANBAL, 'Campaña 12 · 2026', {
+      paginas: { estado: 'LISTA', total: 148, url: `/api/v1/catalogos/${ID_YANBAL}/paginas` },
+    });
+
+    it('en el celular ofrece «Descargar revista» con su peso aproximado y la guarda', async () => {
+      api = crearApiCatalogosFalsa([CON_REVISTA]);
+      conectividad.tipo = 'movil';
+      const { fixture, elemento } = await abrir();
+      const confirmacion = capturarConfirmacion(fixture);
+      const agregar = vi.spyOn(TestBed.inject(MessageService), 'add');
+      const tarjeta = elemento.querySelector('p-card') as ParentNode;
+
+      expect(tarjeta.textContent).toContain('≈ 26.0 MB');
+      expect(boton(tarjeta, 'Descargar PDF')).toBeUndefined();
+      boton(tarjeta, 'Descargar revista')?.click();
+      await refrescar(fixture);
+
+      expect(confirmacion()?.message).toContain('La revista de «Campaña 12 · 2026» pesa ≈ 26.0 MB');
+      confirmacion()?.accept?.();
+      await refrescar(fixture);
+
+      expect(archivos.descargarRevista).toHaveBeenCalledTimes(1);
+      expect(agregar).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: 'success', summary: 'Revista descargada' }),
+      );
+      const guardada = elemento.querySelector('p-card') as ParentNode;
+      expect(guardada.textContent).toContain('En tu celular');
+      expect(boton(guardada, 'Abrir PDF')).toBeUndefined();
+      expect(boton(guardada, 'Quitar del celular')).toBeDefined();
+      expect(guardada.querySelector('a.catalogos__revista')).not.toBeNull();
+    });
+
+    it('sin conexión, la revista guardada sigue con «Ver revista»', async () => {
+      conectividad.conectado = false;
+      repositorio = new RepositorioCatalogosEnMemoria([revistaDescargada(CAMPANIA_YANBAL, 148)]);
+      const { elemento } = await abrir();
+      const tarjeta = elemento.querySelector('p-card') as ParentNode;
+
+      expect(tarjeta.querySelector('a.catalogos__revista')?.getAttribute('href')).toBe(
+        `/catalogos/${ID_YANBAL}/revista`,
+      );
+      expect(boton(tarjeta, 'Abrir PDF')).toBeUndefined();
+    });
+
+    it('en el navegador sigue abriendo el PDF (la revista se ve en línea)', async () => {
+      api = crearApiCatalogosFalsa([CON_REVISTA]);
+      archivos = crearArchivosFalsos(false);
+      const { elemento } = await abrir();
+      const tarjeta = elemento.querySelector('p-card') as ParentNode;
+
+      expect(boton(tarjeta, 'Descargar revista')).toBeUndefined();
+      expect(boton(tarjeta, 'Abrir PDF')).toBeDefined();
+      expect(tarjeta.textContent).toContain('12.0 MB');
+    });
   });
 });

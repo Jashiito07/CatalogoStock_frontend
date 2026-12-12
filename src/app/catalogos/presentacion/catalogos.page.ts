@@ -20,7 +20,7 @@ import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { ErrorSinConexion } from '../../compartido/dominio/error-api';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
 import { textoLegibleSobre } from '../../productos/dominio/marca';
-import { ElementoCatalogo, tamanioEnMb } from '../dominio/catalogo';
+import { ElementoCatalogo, tamanioEnMb, tamanioRevistaBytes } from '../dominio/catalogo';
 import { EstadoCatalogos } from './estado-catalogos';
 
 export const MENSAJE_VACIO = 'Tu vendedor todavía no ha publicado catálogos';
@@ -30,6 +30,9 @@ export const MENSAJE_VACIO = 'Tu vendedor todavía no ha publicado catálogos';
  * tamaño. En el teléfono se descarga una vez y se abre con el visor de PDF, también sin
  * conexión; en el navegador se abre en una pestaña nueva. Pide confirmación antes de
  * quitar un PDF y avisa el tamaño antes de descargar con datos móviles (RNF-12).
+ *
+ * D-119, parte E: en el teléfono, si la revista está lista, «Descargar revista» guarda sus
+ * páginas en lugar del PDF y «Ver revista» funciona sin conexión.
  */
 @Component({
   selector: 'app-catalogos',
@@ -74,8 +77,20 @@ export class CatalogosPage implements OnInit {
     void this.estado.cargar();
   }
 
+  /**
+   * Peso de lo que se guarda en el celular: la revista (aproximado, el servidor no informa el
+   * peso de las imágenes) o el PDF.
+   */
   protected tamanio(elemento: ElementoCatalogo): string {
-    return tamanioEnMb(elemento.tamanioBytes);
+    return this.guardaRevista(elemento) && elemento.totalPaginas !== null
+      ? `≈ ${tamanioEnMb(tamanioRevistaBytes(elemento.totalPaginas))}`
+      : tamanioEnMb(elemento.tamanioBytes);
+  }
+
+  /** En el teléfono, la revista lista se guarda en lugar del PDF (salvo un PDF ya guardado). */
+  protected guardaRevista(elemento: ElementoCatalogo): boolean {
+    if (elemento.revistaGuardada) return true;
+    return this.enTelefono && elemento.rutaLocal === null && elemento.totalPaginas !== null;
   }
 
   /** Texto de la etiqueta de marca: el del servidor si cumple 4.5:1 (RNF-11). */
@@ -92,7 +107,7 @@ export class CatalogosPage implements OnInit {
     this.confirmacion.confirm({
       key: 'catalogos',
       header: '¿Descargar sin Wi-Fi?',
-      message: `«${elemento.nombre}» pesa ${this.tamanio(elemento)}. Si usas datos móviles, se descontarán de tu plan.`,
+      message: `${this.guardaRevista(elemento) ? 'La revista' : 'El PDF'} de «${elemento.nombre}» pesa ${this.tamanio(elemento)}. Si usas datos móviles, se descontarán de tu plan.`,
       icon: 'pi pi-wifi',
       acceptLabel: 'Descargar',
       rejectLabel: 'Cancelar',
@@ -132,12 +147,13 @@ export class CatalogosPage implements OnInit {
 
   private async descargar(elemento: ElementoCatalogo): Promise<void> {
     try {
-      await this.estado.descargar(elemento);
+      const actualizado = await this.estado.descargar(elemento);
       if (this.enTelefono) {
         this.mensajes.add({
           severity: 'success',
-          summary: 'Catálogo descargado',
-          detail: 'Ya puedes abrirlo, también sin conexión.',
+          ...(actualizado.revistaGuardada
+            ? { summary: 'Revista descargada', detail: 'Ya puedes verla, también sin conexión.' }
+            : { summary: 'Catálogo descargado', detail: 'Ya puedes abrirlo, también sin conexión.' }),
           life: 3000,
         });
       }

@@ -1,3 +1,5 @@
+import { PaginaRevista, TamanioPagina } from '../../dominio/revista';
+
 /**
  * Avance de una descarga: fracción entre 0 y 1, o `null` si el servidor no informó el
  * tamaño total (barra indeterminada).
@@ -20,6 +22,17 @@ export interface ArchivosCatalogo {
   abrir(rutaLocal: string): Promise<void>;
   /** Navegador: descarga el PDF en memoria y lo abre en una pestaña nueva, sin guardarlo. */
   abrirEnLinea(urlArchivo: string, alProgresar: OyenteProgreso): Promise<void>;
-  /** Borra el PDF del teléfono. No falla si ya no existe. */
+  /**
+   * D-119, parte E: guarda en el teléfono cada página de la revista (grande y miniatura) con la
+   * sesión del Cliente y devuelve la carpeta local. Si algo falla, no deja páginas a medias.
+   */
+  descargarRevista(
+    id: string,
+    paginas: readonly PaginaRevista[],
+    alProgresar: OyenteProgreso,
+  ): Promise<string>;
+  /** Dirección que una etiqueta `<img>` puede mostrar para una página guardada. */
+  urlPaginaGuardada(rutaLocal: string, numero: number, tamanio: TamanioPagina): Promise<string>;
+  /** Borra el PDF o la carpeta de la revista del teléfono. No falla si ya no existe. */
   borrar(rutaLocal: string): Promise<void>;
 }
