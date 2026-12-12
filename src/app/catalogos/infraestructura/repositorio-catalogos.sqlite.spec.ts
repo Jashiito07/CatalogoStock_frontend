@@ -5,7 +5,7 @@ import {
   ResultadoEjecucion,
   ValorSql,
 } from '../../compartido/aplicacion/puertos/base-datos-local.puerto';
-import { CAMPANIA_LEONISA, CAMPANIA_YANBAL, descargado } from '../pruebas/datos-de-prueba';
+import { CAMPANIA_LEONISA, CAMPANIA_YANBAL, descargado, revistaDescargada } from '../pruebas/datos-de-prueba';
 import { RepositorioCatalogosSqlite } from './repositorio-catalogos.sqlite';
 
 /** Base falsa que registra las sentencias y devuelve las filas indicadas. */
@@ -42,7 +42,33 @@ describe('RepositorioCatalogosSqlite (tabla catalogos_descargados, P-033)', () =
       ficha.creadoEn,
       `catalogos/${ficha.id}.pdf`,
       ficha.descargadoEn,
+      null,
     ]);
+  });
+
+  it('D-119, parte E: guarda y lee las páginas de una revista guardada (migración 009)', async () => {
+    const ficha = revistaDescargada(CAMPANIA_YANBAL, 148);
+    const { base, ejecutar } = crearBase();
+    await new RepositorioCatalogosSqlite(base).guardar(ficha);
+    const parametros = ejecutar.mock.calls[0]?.[1] as unknown[];
+    expect(parametros.at(-1)).toBe(148);
+    expect(parametros.at(-3)).toBe(`catalogos/revistas/${ficha.id}`);
+
+    const fila = (paginas: unknown) => ({
+      id: ficha.id,
+      nombre: ficha.nombre,
+      marca_nombre: 'Yanbal',
+      marca_color: '#FC5823',
+      marca_texto_sobre_color: '#1E293B',
+      tamanio_bytes: ficha.tamanioBytes,
+      creado_en: ficha.creadoEn,
+      ruta_local: ficha.rutaLocal,
+      descargado_en: ficha.descargadoEn,
+      paginas,
+    });
+    const leida = crearBase([fila(148), fila(null), fila(-2)]);
+    const lista = await new RepositorioCatalogosSqlite(leida.base).listar();
+    expect(lista.map((f) => f.paginas)).toEqual([148, null, null]);
   });
 
   it('listar convierte las filas en fichas, ordenadas por marca y fecha', async () => {

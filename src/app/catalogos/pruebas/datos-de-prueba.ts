@@ -55,7 +55,13 @@ export function descargado(c: Catalogo): CatalogoDescargado {
     creadoEn: c.creadoEn,
     rutaLocal: `catalogos/${c.id}.pdf`,
     descargadoEn: '2026-12-01T12:00:00.000Z',
+    paginas: null,
   };
+}
+
+/** D-119, parte E: ficha de un catálogo con la revista guardada en el celular. */
+export function revistaDescargada(c: Catalogo, paginas = 3): CatalogoDescargado {
+  return { ...descargado(c), rutaLocal: `catalogos/revistas/${c.id}`, paginas };
 }
 
 export function crearApiCatalogosFalsa(
@@ -186,6 +192,14 @@ export function crearArchivosFalsos(guardaEnDispositivo = true): Mocked<Archivos
     }),
     abrir: vi.fn<ArchivosCatalogo['abrir']>(async () => undefined),
     abrirEnLinea: vi.fn<ArchivosCatalogo['abrirEnLinea']>(async () => undefined),
+    descargarRevista: vi.fn<ArchivosCatalogo['descargarRevista']>(async (id, _paginas, alProgresar) => {
+      alProgresar(0.5);
+      alProgresar(1);
+      return `catalogos/revistas/${id}`;
+    }),
+    urlPaginaGuardada: vi.fn<ArchivosCatalogo['urlPaginaGuardada']>(
+      async (ruta, numero, tamanio) => `http://localhost/_capacitor_file_/${ruta}/${numero}-${tamanio}.webp`,
+    ),
     borrar: vi.fn<ArchivosCatalogo['borrar']>(async () => undefined),
   };
 }

@@ -38,9 +38,14 @@ export interface CatalogoDescargado {
   readonly marca: MarcaDeCatalogo;
   readonly tamanioBytes: number;
   readonly creadoEn: string;
-  /** Ruta del PDF dentro del almacenamiento privado de la app. */
+  /**
+   * Ruta dentro del almacenamiento privado de la app: el PDF (`catalogos/<id>.pdf`) o, si se
+   * guardó la revista, la carpeta de sus páginas (`catalogos/revistas/<id>`).
+   */
   readonly rutaLocal: string;
   readonly descargadoEn: string;
+  /** D-119, parte E: páginas de la revista guardadas en el celular; `null` si es solo el PDF. */
+  readonly paginas: number | null;
 }
 
 /** Un catálogo de la lista que ve el Cliente: del servidor, del teléfono o de ambos. */
@@ -52,10 +57,12 @@ export interface ElementoCatalogo {
   readonly creadoEn: string;
   /** Ruta del PDF en el servidor; `null` si la lista salió solo del teléfono (sin conexión). */
   readonly urlArchivo: string | null;
-  /** Ruta del PDF en el teléfono; `null` si todavía no se descargó. */
+  /** Ruta del PDF (o de la carpeta de la revista) en el teléfono; `null` si no se descargó. */
   readonly rutaLocal: string | null;
   /** D-119: páginas de la revista lista para ver; `null` si aún no se dibujó o sin conexión. */
   readonly totalPaginas: number | null;
+  /** D-119, parte E: la revista está guardada en el celular (se ve sin conexión). */
+  readonly revistaGuardada: boolean;
 }
 
 /** Identificador seguro para formar la ruta del archivo local (`catalogos/<id>.pdf`). */
@@ -120,16 +127,22 @@ export function combinarCatalogos(
   const porId = new Map(descargados.map((d) => [d.id, d]));
   return remotos
     .filter((c) => c.estado === 'VIGENTE')
-    .map((c) => ({
-      id: c.id,
-      nombre: c.nombre,
-      marca: marcaVisible(c.marca),
-      tamanioBytes: c.tamanioBytes,
-      creadoEn: c.creadoEn,
-      urlArchivo: c.urlArchivo,
-      rutaLocal: porId.get(c.id)?.rutaLocal ?? null,
-      totalPaginas: totalRevista(c.paginas),
-    }));
+    .map((c) => {
+      const local = porId.get(c.id);
+      const paginasGuardadas = local?.paginas ?? null;
+      return {
+        id: c.id,
+        nombre: c.nombre,
+        marca: marcaVisible(c.marca),
+        tamanioBytes: c.tamanioBytes,
+        creadoEn: c.creadoEn,
+        urlArchivo: c.urlArchivo,
+        rutaLocal: local?.rutaLocal ?? null,
+        // Una revista guardada se puede ver aunque el servidor la esté redibujando.
+        totalPaginas: totalRevista(c.paginas) ?? paginasGuardadas,
+        revistaGuardada: paginasGuardadas !== null,
+      };
+    });
 }
 
 /** Lista sin conexión: solo los catálogos guardados en el teléfono. */
@@ -142,8 +155,9 @@ export function elementosDescargados(descargados: readonly CatalogoDescargado[])
     creadoEn: d.creadoEn,
     urlArchivo: null,
     rutaLocal: d.rutaLocal,
-    // Sin conexión no se piden las imágenes (la revista sin conexión llega en la parte E).
-    totalPaginas: null,
+    // D-119, parte E: sin conexión solo se ve la revista si sus páginas están en el celular.
+    totalPaginas: d.paginas,
+    revistaGuardada: d.paginas !== null,
   }));
 }
 
@@ -160,6 +174,17 @@ export function catalogosRetirados(
 }
 
 const BYTES_POR_MB = 1024 * 1024;
+
+/**
+ * Peso aproximado de una página guardada (grande + miniatura en WebP). Medido con el C12 de
+ * Yanbal: 148 páginas ≈ 25 MB. El servidor no informa el peso de las imágenes.
+ */
+export const BYTES_POR_PAGINA_REVISTA = 180 * 1024;
+
+/** Peso aproximado de la revista guardada en el celular. */
+export function tamanioRevistaBytes(totalPaginas: number): number {
+  return Math.max(0, Math.trunc(totalPaginas)) * BYTES_POR_PAGINA_REVISTA;
+}
 
 /** Tamaño para mostrar, con un decimal: «12.4 MB». Nunca muestra «0.0 MB». */
 export function tamanioEnMb(bytes: number): string {

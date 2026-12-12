@@ -14,7 +14,10 @@ import {
   crearArchivosFalsos,
   descargado,
   ID_ARCHIVADO,
+  ID_YANBAL,
+  indicePaginas,
   RepositorioCatalogosEnMemoria,
+  revistaDescargada,
 } from '../pruebas/datos-de-prueba';
 import { EstadoCatalogos } from './estado-catalogos';
 
@@ -241,5 +244,105 @@ describe('EstadoCatalogos (P-033, D-65)', () => {
     await estado.quitar(yanbal);
 
     expect(estado.elementos()).toHaveLength(0);
+  });
+  describe('revista sin conexión (D-119, parte E)', () => {
+    const CON_REVISTA = catalogo(ID_YANBAL, 'Campaña 12 · 2026', {
+      paginas: { estado: 'LISTA', total: 3, url: `/api/v1/catalogos/${ID_YANBAL}/paginas` },
+    });
+
+    it('en el celular guarda las páginas de la revista en lugar del PDF', async () => {
+      api = crearApiCatalogosFalsa([CON_REVISTA]);
+      const estado = crear();
+      await estado.cargar();
+      const [yanbal] = estado.elementos();
+      if (!yanbal) throw new Error('Falta el catálogo');
+      expect(yanbal).toMatchObject({ totalPaginas: 3, revistaGuardada: false });
+
+      const actualizado = await estado.descargar(yanbal);
+
+      expect(archivos.descargar).not.toHaveBeenCalled();
+      expect(archivos.descargarRevista).toHaveBeenCalledWith(
+        ID_YANBAL,
+        indicePaginas(ID_YANBAL, 3).paginas,
+        expect.any(Function),
+      );
+      expect(actualizado).toMatchObject({
+        rutaLocal: `catalogos/revistas/${ID_YANBAL}`,
+        revistaGuardada: true,
+        totalPaginas: 3,
+      });
+      expect(repositorio.filas.get(ID_YANBAL)).toMatchObject({
+        rutaLocal: `catalogos/revistas/${ID_YANBAL}`,
+        paginas: 3,
+      });
+    });
+
+    it('si el servidor está redibujando las páginas, guarda el PDF como antes', async () => {
+      api = crearApiCatalogosFalsa([CON_REVISTA]);
+      api.listarPaginas.mockResolvedValue({ estado: 'PROCESANDO', total: null, paginas: [] });
+      const estado = crear();
+      await estado.cargar();
+      const [yanbal] = estado.elementos();
+      if (!yanbal) throw new Error('Falta el catálogo');
+
+      const actualizado = await estado.descargar(yanbal);
+
+      expect(archivos.descargarRevista).not.toHaveBeenCalled();
+      expect(actualizado).toMatchObject({ rutaLocal: `catalogos/${ID_YANBAL}.pdf`, revistaGuardada: false });
+      expect(repositorio.filas.get(ID_YANBAL)?.paginas).toBeNull();
+    });
+
+    it('en el navegador la revista se ve en línea: «Abrir PDF» no guarda páginas', async () => {
+      api = crearApiCatalogosFalsa([CON_REVISTA]);
+      archivos = crearArchivosFalsos(false);
+      const estado = crear();
+      await estado.cargar();
+      const [yanbal] = estado.elementos();
+      if (!yanbal) throw new Error('Falta el catálogo');
+
+      await estado.descargar(yanbal);
+
+      expect(archivos.abrirEnLinea).toHaveBeenCalled();
+      expect(archivos.descargarRevista).not.toHaveBeenCalled();
+    });
+
+    it('sin conexión la revista guardada se puede ver, pero no abrir como PDF', async () => {
+      conectividad.conectado = false;
+      repositorio = new RepositorioCatalogosEnMemoria([revistaDescargada(CAMPANIA_YANBAL, 148)]);
+      const estado = crear();
+      await estado.cargar();
+      const [yanbal] = estado.elementos();
+      if (!yanbal) throw new Error('Falta el catálogo');
+
+      expect(yanbal).toMatchObject({ totalPaginas: 148, revistaGuardada: true });
+      await expect(estado.abrir(yanbal)).rejects.toThrow('PDF');
+      expect(archivos.abrir).not.toHaveBeenCalled();
+    });
+
+    it('quitar borra la carpeta de la revista y su ficha', async () => {
+      repositorio = new RepositorioCatalogosEnMemoria([revistaDescargada(CAMPANIA_YANBAL)]);
+      const estado = crear();
+      await estado.cargar();
+      const [yanbal] = estado.elementos();
+      if (!yanbal) throw new Error('Falta el catálogo');
+      expect(yanbal.revistaGuardada).toBe(true);
+
+      await estado.quitar(yanbal);
+
+      expect(archivos.borrar).toHaveBeenCalledWith(`catalogos/revistas/${ID_YANBAL}`);
+      expect(repositorio.filas.size).toBe(0);
+      expect(estado.elementos()[0]).toMatchObject({ rutaLocal: null, revistaGuardada: false });
+    });
+
+    it('una revista guardada de un catálogo archivado se borra al listar en línea', async () => {
+      repositorio = new RepositorioCatalogosEnMemoria([
+        revistaDescargada(catalogo(ID_ARCHIVADO, 'Campaña 11 · 2026')),
+      ]);
+      const estado = crear();
+      await estado.cargar();
+
+      expect(archivos.borrar).toHaveBeenCalledWith(`catalogos/revistas/${ID_ARCHIVADO}`);
+      expect(repositorio.filas.size).toBe(0);
+    });
   });
 });

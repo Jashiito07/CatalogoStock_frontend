@@ -2,9 +2,10 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 
 import { ErrorSinConexion } from '../../../compartido/dominio/error-api';
 import { API_TIENDA } from '../../../usuarios/usuarios.providers';
+import { GestionCatalogos } from '../../aplicacion/casos-uso/gestion-catalogos.caso-uso';
 import { IndiceEncargo } from '../../aplicacion/casos-uso/indice-encargo.caso-uso';
 import { API_CATALOGOS } from '../../catalogos.providers';
-import { Catalogo } from '../../dominio/catalogo';
+import { CatalogoDescargado } from '../../dominio/catalogo';
 import { CodigoEncargo } from '../../dominio/codigo-encargo';
 import { BotonPedir, botonesDePagina } from '../../dominio/pedir-revista';
 import { PaginaRevista, TamanioPagina, tituloRevista } from '../../dominio/revista';
@@ -18,23 +19,34 @@ const MINIATURAS_A_LA_VEZ = 4;
 
 const clave = (numero: number, tamanio: TamanioPagina) => `${numero}-${tamanio}`;
 
+/** Solo las URL `blob:` ocupan memoria; las de páginas guardadas apuntan a un archivo. */
+function liberar(url: string): void {
+  if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+}
+
 /**
  * Estado del visor de la revista (D-119, parte C). Pide el índice de páginas y el nombre de
  * «Mi negocio», y descarga cada imagen con la sesión como `blob:` (una etiqueta `<img>` no
  * puede mandar el token). Las imágenes se liberan al salir del visor.
+ *
+ * Parte E: si la revista está guardada en el celular, las páginas salen de sus archivos, con o
+ * sin conexión, y no se gastan datos.
  */
 @Injectable()
 export class EstadoRevista {
   private readonly api = inject(API_CATALOGOS);
   private readonly tienda = inject(API_TIENDA);
   private readonly indice = inject(IndiceEncargo);
+  private readonly gestion = inject(GestionCatalogos);
 
   readonly carga = signal<CargaRevista>('cargando');
   readonly paginas = signal<readonly PaginaRevista[]>([]);
   readonly total = computed(() => this.paginas().length);
   private readonly nombreComercial = signal<string | null>(null);
-  /** Datos del catálogo para el encabezado (nombre y marca); `null` hasta que lleguen. */
-  readonly catalogo = signal<Catalogo | null>(null);
+  /** Datos del catálogo para el encabezado; `null` hasta que lleguen. */
+  readonly catalogo = signal<{ readonly nombre: string } | null>(null);
+  /** Parte E: la revista guardada en el celular, o `null` si se ve en línea. */
+  readonly guardada = signal<CatalogoDescargado | null>(null);
   readonly titulo = computed(() => tituloRevista(this.nombreComercial()));
   /** D-119, parte D: los códigos del catálogo guardados en el celular (para los botones «Pedir»). */
   readonly codigos = signal<readonly CodigoEncargo[]>([]);
@@ -62,7 +74,7 @@ export class EstadoRevista {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.destruido = true;
-      for (const url of this.imagenes().values()) URL.revokeObjectURL(url);
+      for (const url of this.imagenes().values()) liberar(url);
     });
   }
 
@@ -79,8 +91,21 @@ export class EstadoRevista {
       .catch(() => undefined);
     void this.api
       .listar()
-      .then((catalogos) => this.catalogo.set(catalogos.find((c) => c.id === catalogoId) ?? null))
+      .then((catalogos) => {
+        const remoto = catalogos.find((c) => c.id === catalogoId);
+        if (remoto) this.catalogo.set(remoto);
+      })
       .catch(() => undefined);
+    const guardada = await this.gestion.revistaGuardada(catalogoId).catch(() => null);
+    if (guardada !== null && guardada.paginas !== null) {
+      this.guardada.set(guardada);
+      if (this.catalogo() === null) this.catalogo.set(guardada);
+      this.paginas.set(
+        Array.from({ length: guardada.paginas }, (_, i) => ({ numero: i + 1, url: '', urlMiniatura: '' })),
+      );
+      this.carga.set('lista');
+      return;
+    }
     try {
       const indice = await this.api.listarPaginas(catalogoId);
       if (indice.estado !== 'LISTA' || indice.paginas.length === 0) {
@@ -115,11 +140,12 @@ export class EstadoRevista {
     if (pendiente) return pendiente;
     const pagina = this.paginas().find((p) => p.numero === numero);
     if (!pagina) return Promise.resolve();
-    const tarea = this.api
-      .imagenPagina(tamanio === 'grande' ? pagina.url : pagina.urlMiniatura)
-      .then((blob) => {
-        if (this.destruido) return;
-        const url = URL.createObjectURL(blob);
+    const tarea = this.urlImagen(pagina, tamanio)
+      .then((url) => {
+        if (this.destruido) {
+          liberar(url);
+          return;
+        }
         this.imagenes.update((m) => new Map(m).set(k, url));
         this.fallidas.update((f) => {
           const copia = new Set(f);
@@ -185,6 +211,14 @@ export class EstadoRevista {
     return this.indice.paginaDeCodigo(this.catalogoId, texto);
   }
 
+  /** Archivo guardado en el celular (parte E) o imagen descargada con la sesión. */
+  private async urlImagen(pagina: PaginaRevista, tamanio: TamanioPagina): Promise<string> {
+    const guardada = this.guardada();
+    if (guardada) return this.gestion.urlPaginaGuardada(guardada, pagina.numero, tamanio);
+    const blob = await this.api.imagenPagina(tamanio === 'grande' ? pagina.url : pagina.urlMiniatura);
+    return URL.createObjectURL(blob);
+  }
+
   private marcarUso(k: string): void {
     const i = this.usoGrandes.indexOf(k);
     if (i >= 0) this.usoGrandes.splice(i, 1);
@@ -193,7 +227,7 @@ export class EstadoRevista {
       const vieja = this.usoGrandes.shift();
       if (vieja === undefined) break;
       const url = this.imagenes().get(vieja);
-      if (url) URL.revokeObjectURL(url);
+      if (url) liberar(url);
       this.imagenes.update((m) => {
         const copia = new Map(m);
         copia.delete(vieja);

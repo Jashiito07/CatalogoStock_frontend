@@ -198,4 +198,12 @@ export const MIGRACIONES_LOCALES: readonly MigracionLocal[] = [
       `CREATE INDEX IF NOT EXISTS ix_codigos_encargo_pagina ON codigos_encargo (catalogo_id, pagina)`,
     ],
   },
+  {
+    // D-119 (revista, parte E): cuántas páginas de la revista se guardaron en el celular para verla
+    // sin conexión. NULL = solo el PDF (como antes); en ese caso `ruta_local` es el PDF y, si no, la
+    // carpeta de las páginas.
+    version: 9,
+    nombre: '009-revista-guardada',
+    sentencias: [`ALTER TABLE catalogos_descargados ADD COLUMN paginas INTEGER`],
+  },
 ];
