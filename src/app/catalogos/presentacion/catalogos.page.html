@@ -1,13 +1,13 @@
 <ion-content>
   <main class="cs-pagina catalogos">
     <header class="catalogos__encabezado">
-      <p class="cs-kicker">Campañas en PDF</p>
+      <p class="cs-kicker">Campañas de cada marca</p>
       <h1 class="cs-titulo">Catálogos</h1>
       <p class="cs-ayuda">
         {{
           enTelefono
-            ? 'Descarga el catálogo de cada marca y ábrelo cuando quieras, también sin conexión.'
-            : 'Abre el catálogo de cada marca en una pestaña nueva.'
+            ? 'Hojea la revista de cada campaña o descarga el PDF para verlo también sin conexión.'
+            : 'Hojea la revista de cada campaña o abre el PDF en una pestaña nueva.'
         }}
       </p>
     </header>
@@ -104,16 +104,29 @@
                 }
 
                 <div class="catalogos__acciones">
+                  @if (catalogo.totalPaginas !== null) {
+                    <!-- D-119: la revista se ve página por página, sin descargar el PDF. -->
+                    <a
+                      pButton
+                      class="catalogos__revista"
+                      [rounded]="true"
+                      [routerLink]="['/catalogos', catalogo.id, 'revista']"
+                    >
+                      <i class="pi pi-book" aria-hidden="true"></i>
+                      Ver revista
+                    </a>
+                  }
                   @if (catalogo.rutaLocal !== null) {
                     <button
                       pButton
                       type="button"
                       class="catalogos__abrir"
+                      [outlined]="catalogo.totalPaginas !== null"
                       [rounded]="true"
                       (click)="abrir(catalogo)"
                     >
                       <i class="pi pi-eye" aria-hidden="true"></i>
-                      Abrir
+                      Abrir PDF
                     </button>
                     <button
                       pButton
@@ -132,6 +145,7 @@
                       pButton
                       type="button"
                       class="catalogos__descargar"
+                      [outlined]="catalogo.totalPaginas !== null"
                       [rounded]="true"
                       [disabled]="catalogo.urlArchivo === null || estado.descargando(catalogo.id)"
                       (click)="pedirDescarga(catalogo)"
@@ -140,7 +154,7 @@
                         [class]="enTelefono ? 'pi pi-download' : 'pi pi-external-link'"
                         aria-hidden="true"
                       ></i>
-                      {{ enTelefono ? 'Descargar' : 'Abrir' }}
+                      {{ enTelefono ? 'Descargar PDF' : 'Abrir PDF' }}
                     </button>
                   }
                 </div>

@@ -11,6 +11,7 @@ import { ArchivosCatalogo } from '../aplicacion/puertos/archivos-catalogo.puerto
 import {
   CAMPANIA_LEONISA,
   CAMPANIA_YANBAL,
+  catalogo,
   crearApiCatalogosFalsa,
   crearArchivosFalsos,
   descargado,
@@ -234,5 +235,24 @@ describe('CatalogosPage (P-033, D-65, RNF-12)', { timeout: 30000 }, () => {
 
     expect(elemento.querySelectorAll('p-card')).toHaveLength(2);
     expect(elemento.querySelector('p-message')).toBeNull();
+  });
+
+  it('D-119: con las páginas listas ofrece «Ver revista»; mientras se dibujan, solo el PDF', async () => {
+    const conRevista = catalogo(CAMPANIA_YANBAL.id, CAMPANIA_YANBAL.nombre, {
+      paginas: { estado: 'LISTA', total: 148, url: `/api/v1/catalogos/${CAMPANIA_YANBAL.id}/paginas` },
+    });
+    const preparando = catalogo(CAMPANIA_LEONISA.id, CAMPANIA_LEONISA.nombre, {
+      marca: 'leonisa',
+      paginas: { estado: 'PROCESANDO', total: null, url: `/api/v1/catalogos/${CAMPANIA_LEONISA.id}/paginas` },
+    });
+    api.listar.mockResolvedValue([conRevista, preparando]);
+    const { elemento } = await abrir();
+
+    const [tarjetaYanbal, tarjetaLeonisa] = Array.from(elemento.querySelectorAll('p-card'));
+    const enlace = tarjetaYanbal.querySelector<HTMLAnchorElement>('a.catalogos__revista');
+    expect(enlace?.textContent).toContain('Ver revista');
+    expect(enlace?.getAttribute('href')).toBe(`/catalogos/${CAMPANIA_YANBAL.id}/revista`);
+    expect(tarjetaLeonisa.querySelector('a.catalogos__revista')).toBeNull();
+    expect(boton(tarjetaLeonisa, 'PDF')).toBeDefined();
   });
 });

@@ -5,6 +5,7 @@ import { ArchivosCatalogo } from '../aplicacion/puertos/archivos-catalogo.puerto
 import { RepositorioCatalogosDescargados } from '../aplicacion/puertos/repositorio-catalogos.puerto';
 import { ClaveCodigo, IndiceEncargoLocal, MarcaConIndice } from '../aplicacion/puertos/indice-encargo.puerto';
 import { Catalogo, CatalogoDescargado } from '../dominio/catalogo';
+import { IndicePaginas, InfoPaginas } from '../dominio/revista';
 import { aCodigoEncargo, CodigoEncargo, CodigoRemoto } from '../dominio/codigo-encargo';
 
 export const ID_YANBAL = '0b5b6f0e-1111-4c4c-9a9a-000000000001';
@@ -15,9 +16,14 @@ export const ID_ARCHIVADO = '0b5b6f0e-3333-4c4c-9a9a-000000000003';
 export function catalogo(
   id: string,
   nombre: string,
-  opciones: { marca?: 'yanbal' | 'leonisa'; tamanioBytes?: number; estado?: Catalogo['estado'] } = {},
+  opciones: {
+    marca?: 'yanbal' | 'leonisa';
+    tamanioBytes?: number;
+    estado?: Catalogo['estado'];
+    paginas?: InfoPaginas | null;
+  } = {},
 ): Catalogo {
-  const { marca = 'yanbal', tamanioBytes = 12 * 1024 * 1024, estado = 'VIGENTE' } = opciones;
+  const { marca = 'yanbal', tamanioBytes = 12 * 1024 * 1024, estado = 'VIGENTE', paginas = null } = opciones;
   return {
     id,
     nombre,
@@ -29,6 +35,7 @@ export function catalogo(
     estado,
     urlArchivo: `/api/v1/catalogos/${id}/archivo`,
     creadoEn: '2026-12-01T10:00:00.000Z',
+    paginas,
   };
 }
 
@@ -58,6 +65,22 @@ export function crearApiCatalogosFalsa(
   return {
     listar: vi.fn<ApiCatalogos['listar']>(async () => catalogos),
     listarCodigos: vi.fn<ApiCatalogos['listarCodigos']>(async (id) => codigos[id] ?? []),
+    listarPaginas: vi.fn<ApiCatalogos['listarPaginas']>(async (id) => indicePaginas(id, 3)),
+    imagenPagina: vi.fn<ApiCatalogos['imagenPagina']>(async (url) => new Blob([url], { type: 'image/webp' })),
+  };
+}
+
+/** D-119: índice de páginas LISTA de un catálogo, como `GET /catalogos/{id}/paginas`. */
+export function indicePaginas(id: string, total: number): IndicePaginas {
+  const base = `/api/v1/catalogos/${id}/paginas`;
+  return {
+    estado: 'LISTA',
+    total,
+    paginas: Array.from({ length: total }, (_, i) => ({
+      numero: i + 1,
+      url: `${base}/${i + 1}`,
+      urlMiniatura: `${base}/${i + 1}?tamanio=miniatura`,
+    })),
   };
 }
 

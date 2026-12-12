@@ -1,0 +1,238 @@
+<ion-content [scrollY]="false">
+  <main class="revista">
+    <header class="revista__encabezado">
+      <a class="revista__volver" routerLink="/catalogos" aria-label="Volver a Catálogos">
+        <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      </a>
+      <div class="revista__titulos">
+        <p class="cs-kicker revista__tienda">{{ estado.titulo() }}</p>
+        <h1 class="revista__nombre">{{ estado.catalogo()?.nombre ?? 'Revista' }}</h1>
+      </div>
+    </header>
+
+    @switch (estado.carga()) {
+      @case ('cargando') {
+        <div class="revista__aviso" role="status" aria-label="Cargando la revista">
+          <p-skeleton width="min(100%, 28rem)" height="70vh" borderRadius="1rem" />
+        </div>
+      }
+      @case ('noLista') {
+        <div class="revista__aviso">
+          <p-message severity="info" icon="pi pi-clock" role="status">
+            La revista de este catálogo todavía se está preparando. Vuelve en unos minutos; mientras
+            tanto puedes abrir el PDF desde Catálogos.
+          </p-message>
+          <a pButton routerLink="/catalogos" [rounded]="true" severity="secondary" [outlined]="true">
+            Volver a Catálogos
+          </a>
+        </div>
+      }
+      @case ('sinConexion') {
+        <div class="revista__aviso">
+          <p-message severity="warn" icon="pi pi-wifi" role="status">
+            Necesitas conexión a internet para ver la revista.
+          </p-message>
+          <button pButton type="button" id="revista-reintentar" [rounded]="true" (click)="recargar()">
+            <i class="pi pi-refresh" aria-hidden="true"></i>
+            Reintentar
+          </button>
+        </div>
+      }
+      @case ('error') {
+        <div class="revista__aviso">
+          <p-message severity="error" icon="pi pi-exclamation-triangle" role="alert">
+            No pudimos abrir la revista. Revisa tu conexión e inténtalo de nuevo.
+          </p-message>
+          <button pButton type="button" id="revista-reintentar" [rounded]="true" (click)="recargar()">
+            <i class="pi pi-refresh" aria-hidden="true"></i>
+            Reintentar
+          </button>
+        </div>
+      }
+      @case ('lista') {
+        <section
+          class="revista__visor"
+          [class.revista__visor--ampliada]="ampliada()"
+          aria-roledescription="revista"
+          [attr.aria-label]="'Página ' + contador()"
+          (pointerdown)="alTocar($event)"
+          (pointermove)="alMover($event)"
+          (pointerup)="alSoltar($event)"
+          (pointercancel)="alCancelar($event)"
+          (dblclick)="alDobleToque()"
+        >
+          <div
+            class="revista__pliego"
+            [class.revista__pliego--doble]="actuales().length === 2"
+            [style.width.%]="ampliada() ? zoom() * 100 : null"
+          >
+            @for (numero of actuales(); track numero) {
+              @let imagen = estado.imagen(numero, 'grande');
+              @if (imagen !== null) {
+                <img
+                  class="revista__pagina"
+                  [src]="imagen"
+                  [alt]="'Página ' + numero"
+                  draggable="false"
+                />
+              } @else if (estado.fallo(numero, 'grande')) {
+                <div class="revista__pagina revista__pagina--fallo">
+                  <p>No se pudo cargar la página {{ numero }}.</p>
+                  <button
+                    pButton
+                    type="button"
+                    severity="secondary"
+                    [outlined]="true"
+                    [rounded]="true"
+                    (click)="estado.reintentar(numero, 'grande')"
+                  >
+                    <i class="pi pi-refresh" aria-hidden="true"></i>
+                    Reintentar
+                  </button>
+                </div>
+              } @else {
+                <p-skeleton
+                  styleClass="revista__pagina revista__pagina--cargando"
+                  [attr.aria-label]="'Cargando la página ' + numero"
+                />
+              }
+            }
+          </div>
+        </section>
+
+        <nav class="revista__controles" aria-label="Controles de la revista">
+          <button
+            pButton
+            type="button"
+            class="revista__anterior"
+            [rounded]="true"
+            [text]="true"
+            severity="secondary"
+            aria-label="Página anterior"
+            [disabled]="!hayAnterior()"
+            (click)="anterior()"
+          >
+            <i class="pi pi-chevron-left" aria-hidden="true"></i>
+          </button>
+          <button
+            pButton
+            type="button"
+            class="revista__contador"
+            [rounded]="true"
+            [outlined]="true"
+            [attr.aria-label]="'Página ' + contador() + '. Ver todas las páginas'"
+            (click)="abrirPaginas()"
+          >
+            <i class="pi pi-th-large" aria-hidden="true"></i>
+            {{ contador() }}
+          </button>
+          <button
+            pButton
+            type="button"
+            class="revista__siguiente"
+            [rounded]="true"
+            [text]="true"
+            severity="secondary"
+            aria-label="Página siguiente"
+            [disabled]="!haySiguiente()"
+            (click)="siguiente()"
+          >
+            <i class="pi pi-chevron-right" aria-hidden="true"></i>
+          </button>
+          <span class="revista__separador" aria-hidden="true"></span>
+          <button
+            pButton
+            type="button"
+            [rounded]="true"
+            [text]="true"
+            severity="secondary"
+            aria-label="Alejar"
+            [disabled]="zoom() <= zoomMinimo"
+            (click)="alejar()"
+          >
+            <i class="pi pi-search-minus" aria-hidden="true"></i>
+          </button>
+          <button
+            pButton
+            type="button"
+            [rounded]="true"
+            [text]="true"
+            severity="secondary"
+            aria-label="Acercar"
+            [disabled]="zoom() >= zoomMaximo"
+            (click)="acercar()"
+          >
+            <i class="pi pi-search-plus" aria-hidden="true"></i>
+          </button>
+        </nav>
+
+        <p-drawer
+          [visible]="verPaginas()"
+          (visibleChange)="verPaginas.set($event)"
+          position="bottom"
+          header="Páginas"
+          styleClass="revista__hoja"
+        >
+          <div class="revista__buscadores">
+            <form class="revista__buscador" (ngSubmit)="irAPagina()">
+              <label for="revista-ir-a">Ir a la página</label>
+              <div class="revista__campo">
+                <input
+                  pInputText
+                  id="revista-ir-a"
+                  name="irA"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  [max]="estado.total()"
+                  [placeholder]="'1 a ' + estado.total()"
+                  [(ngModel)]="irA"
+                />
+                <button pButton type="submit" [rounded]="true">Ir</button>
+              </div>
+            </form>
+            <form class="revista__buscador" (ngSubmit)="buscarCodigo()">
+              <label for="revista-codigo">Buscar por código</label>
+              <div class="revista__campo">
+                <input
+                  pInputText
+                  id="revista-codigo"
+                  name="codigo"
+                  autocomplete="off"
+                  placeholder="Ej.: 12345"
+                  [(ngModel)]="codigo"
+                />
+                <button pButton type="submit" [rounded]="true" [loading]="buscandoCodigo()">
+                  Buscar
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <ul class="revista__miniaturas" aria-label="Todas las páginas">
+            @for (p of estado.paginas(); track p.numero) {
+              @let mini = estado.imagen(p.numero, 'miniatura');
+              <li>
+                <button
+                  type="button"
+                  class="revista__miniatura"
+                  [class.revista__miniatura--actual]="actuales().includes(p.numero)"
+                  [attr.aria-current]="actuales().includes(p.numero) ? 'page' : null"
+                  [attr.aria-label]="'Ir a la página ' + p.numero"
+                  (click)="elegirMiniatura(p.numero)"
+                >
+                  @if (mini !== null) {
+                    <img [src]="mini" alt="" draggable="false" />
+                  } @else {
+                    <p-skeleton width="100%" height="100%" />
+                  }
+                  <span>{{ p.numero }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        </p-drawer>
+      }
+    }
+  </main>
+</ion-content>

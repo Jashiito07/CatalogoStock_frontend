@@ -5,6 +5,7 @@ import {
   inject,
   OnInit,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { IonContent, IonFooter } from '@ionic/angular';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
@@ -43,6 +44,7 @@ export const MENSAJE_VACIO = 'Tu vendedor todavía no ha publicado catálogos';
     Skeleton,
     Tag,
     BarraPestanasComponent,
+    RouterLink,
   ],
   templateUrl: './catalogos.page.html',
   styleUrl: './catalogos.page.scss',

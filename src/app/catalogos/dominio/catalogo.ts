@@ -4,6 +4,8 @@
  * TypeScript puro (RNF-14).
  */
 
+import { esInfoPaginas, InfoPaginas, totalRevista } from './revista';
+
 export type EstadoCatalogo = 'VIGENTE' | 'ARCHIVADO';
 
 /** Lo que se muestra de la marca de un catálogo (también sin conexión). */
@@ -25,6 +27,8 @@ export interface Catalogo {
   /** Ruta del PDF (`/api/v1/catalogos/<id>/archivo`). */
   readonly urlArchivo: string;
   readonly creadoEn: string;
+  /** D-119: páginas como imágenes para la revista; `null` si el servidor no las informa. */
+  readonly paginas: InfoPaginas | null;
 }
 
 /** Ficha guardada en SQLite de un catálogo ya descargado en el teléfono. */
@@ -50,6 +54,8 @@ export interface ElementoCatalogo {
   readonly urlArchivo: string | null;
   /** Ruta del PDF en el teléfono; `null` si todavía no se descargó. */
   readonly rutaLocal: string | null;
+  /** D-119: páginas de la revista lista para ver; `null` si aún no se dibujó o sin conexión. */
+  readonly totalPaginas: number | null;
 }
 
 /** Identificador seguro para formar la ruta del archivo local (`catalogos/<id>.pdf`). */
@@ -93,7 +99,9 @@ export function esCatalogo(valor: unknown): valor is Catalogo {
     c['tamanioBytes'] > 0 &&
     (c['estado'] === 'VIGENTE' || c['estado'] === 'ARCHIVADO') &&
     esTexto(c['urlArchivo']) &&
-    esTexto(c['creadoEn'])
+    esTexto(c['creadoEn']) &&
+    // D-119: `paginas` es opcional para tolerar un servidor anterior; si viene, debe ser válido.
+    (c['paginas'] === undefined || c['paginas'] === null || esInfoPaginas(c['paginas']))
   );
 }
 
@@ -120,6 +128,7 @@ export function combinarCatalogos(
       creadoEn: c.creadoEn,
       urlArchivo: c.urlArchivo,
       rutaLocal: porId.get(c.id)?.rutaLocal ?? null,
+      totalPaginas: totalRevista(c.paginas),
     }));
 }
 
@@ -133,6 +142,8 @@ export function elementosDescargados(descargados: readonly CatalogoDescargado[])
     creadoEn: d.creadoEn,
     urlArchivo: null,
     rutaLocal: d.rutaLocal,
+    // Sin conexión no se piden las imágenes (la revista sin conexión llega en la parte E).
+    totalPaginas: null,
   }));
 }
 

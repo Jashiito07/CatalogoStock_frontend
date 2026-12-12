@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { URL_API } from '../../compartido/compartido.providers';
 import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
-import { CAMPANIA_LEONISA, CAMPANIA_YANBAL } from '../pruebas/datos-de-prueba';
+import { CAMPANIA_LEONISA, CAMPANIA_YANBAL, ID_YANBAL, indicePaginas } from '../pruebas/datos-de-prueba';
 import { ApiCatalogosHttp, resolverUrlArchivo } from './api-catalogos.http';
 
 const URL = 'http://api.prueba:3100/api/v1';
@@ -38,6 +38,35 @@ describe('ApiCatalogosHttp (docs/contrato-api/catalogos.md)', () => {
       .expectOne(`${URL}/catalogos`)
       .flush({ elementos: [{ ...CAMPANIA_YANBAL, id: '../x' }] });
     await expect(promesa).rejects.toMatchObject({ codigo: 'ERROR_INTERNO' });
+  });
+
+  it('D-119: un servidor anterior sin `paginas` deja la revista en null', async () => {
+    const anterior: Record<string, unknown> = { ...CAMPANIA_YANBAL };
+    delete anterior['paginas'];
+    const promesa = api.listar();
+    controlador.expectOne(`${URL}/catalogos`).flush({ elementos: [anterior] });
+    expect((await promesa)[0].paginas).toBeNull();
+  });
+
+  it('D-119: GET /catalogos/{id}/paginas devuelve el índice; uno mal formado → ERROR_INTERNO', async () => {
+    const indice = indicePaginas(ID_YANBAL, 2);
+    const promesa = api.listarPaginas(ID_YANBAL);
+    controlador.expectOne(`${URL}/catalogos/${ID_YANBAL}/paginas`).flush(indice);
+    expect(await promesa).toEqual(indice);
+
+    const mala = api.listarPaginas(ID_YANBAL);
+    controlador.expectOne(`${URL}/catalogos/${ID_YANBAL}/paginas`).flush({ estado: 'LISTA', total: 1 });
+    await expect(mala).rejects.toMatchObject({ codigo: 'ERROR_INTERNO' });
+  });
+
+  it('D-119: la imagen de una página se pide como blob al mismo servidor; otro servidor se rechaza sin pedir', async () => {
+    const promesa = api.imagenPagina(`/api/v1/catalogos/${ID_YANBAL}/paginas/1?tamanio=miniatura`);
+    const peticion = controlador.expectOne(`http://api.prueba:3100/api/v1/catalogos/${ID_YANBAL}/paginas/1?tamanio=miniatura`);
+    expect(peticion.request.responseType).toBe('blob');
+    peticion.flush(new Blob(['webp'], { type: 'image/webp' }));
+    expect((await promesa).type).toBe('image/webp');
+
+    await expect(api.imagenPagina('https://otro.host/paginas/1')).rejects.toMatchObject({ codigo: 'ERROR_INTERNO' });
   });
 
   it('sin respuesta del servidor lanza ErrorSinConexion', async () => {
