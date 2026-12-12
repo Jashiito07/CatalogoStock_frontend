@@ -1,5 +1,7 @@
 import {
+  aCodigoEncargo,
   esCodigoRemoto,
+  esZonaCodigo,
   normalizarCodigoEncargo,
   partesDelSet,
 } from './codigo-encargo';
@@ -38,5 +40,41 @@ describe('Código por encargo (F5b: D-91, D-103, D-109, D-111)', () => {
     expect(esCodigoRemoto({ ...valido, codigo: 'cód 1' })).toBe(false);
     expect(esCodigoRemoto({ ...valido, combinacion: { grupo: 'p66-1', parte: 3 } })).toBe(false);
     expect(esCodigoRemoto({ ...valido, dosPorUno: undefined })).toBe(false);
+  });
+
+  describe('zona del código en la página (D-119)', () => {
+    const remoto = {
+      codigo: '6232',
+      nombre: 'Base en Polvo – Tono 1',
+      precio: '19.50',
+      precioNormal: '39.00',
+      pagina: 61,
+      dosPorUno: false,
+      combinacion: null,
+    };
+    const catalogo = { id: 'cat', nombre: 'Campaña 12', marcaId: 'm', marcaNombre: 'Yanbal' };
+
+    it('acepta una zona dentro de la página y con tamaño', () => {
+      expect(esZonaCodigo({ x: 10, y: 93.92, ancho: 7.69, alto: 2.54 })).toBe(true);
+      expect(esZonaCodigo({ x: 0, y: 0, ancho: 100, alto: 100 })).toBe(true);
+    });
+
+    it('rechaza zonas fuera de la página, sin tamaño o con datos que no son números', () => {
+      expect(esZonaCodigo({ x: 95, y: 10, ancho: 10, alto: 2 })).toBe(false);
+      expect(esZonaCodigo({ x: 10, y: 10, ancho: 0, alto: 2 })).toBe(false);
+      expect(esZonaCodigo({ x: -1, y: 10, ancho: 5, alto: 2 })).toBe(false);
+      expect(esZonaCodigo({ x: '10', y: 10, ancho: 5, alto: 2 })).toBe(false);
+      expect(esZonaCodigo(null)).toBe(false);
+    });
+
+    it('guarda la zona válida; si falta o está dañada, el código queda sin zona pero se puede pedir', () => {
+      const zona = { x: 10, y: 93.92, ancho: 7.69, alto: 2.54 };
+      expect(aCodigoEncargo({ ...remoto, zona }, catalogo).zona).toEqual(zona);
+      expect(aCodigoEncargo(remoto, catalogo).zona).toBeNull();
+      expect(aCodigoEncargo({ ...remoto, zona: null }, catalogo).zona).toBeNull();
+      const danada = { ...remoto, zona: { x: 'a' } } as unknown as typeof remoto;
+      expect(esCodigoRemoto(danada)).toBe(true);
+      expect(aCodigoEncargo(danada, catalogo).zona).toBeNull();
+    });
   });
 });

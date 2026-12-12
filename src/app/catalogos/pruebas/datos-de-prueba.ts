@@ -138,6 +138,10 @@ export class IndiceEncargoEnMemoria implements IndiceEncargoLocal {
     return this.codigos.filter((c) => c.catalogoId === catalogoId && c.combinacion?.grupo === grupo);
   }
 
+  async delCatalogo(catalogoId: string): Promise<CodigoEncargo[]> {
+    return this.codigos.filter((c) => c.catalogoId === catalogoId);
+  }
+
   async buscarClaves(claves: readonly ClaveCodigo[]): Promise<CodigoEncargo[]> {
     return this.codigos.filter((c) => claves.some((k) => k.catalogoId === c.catalogoId && k.codigo === c.codigo));
   }

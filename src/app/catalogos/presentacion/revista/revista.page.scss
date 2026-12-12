@@ -29,7 +29,31 @@
 }
 
 .revista__titulos {
+  flex: 1;
   min-width: 0;
+}
+
+.revista__mi-pedido {
+  flex: none;
+  gap: var(--cs-espacio-2);
+}
+
+.revista__icono-pedido {
+  position: relative;
+  display: inline-flex;
+}
+
+.revista__insignia {
+  position: absolute;
+  top: -0.6rem;
+  right: -0.8rem;
+}
+
+/* En pantallas angostas solo se ve el ícono con su contador. */
+@media (max-width: 420px) {
+  .revista__texto-pedido {
+    display: none;
+  }
 }
 
 .revista__tienda {
@@ -74,6 +98,8 @@
   touch-action: none;
   user-select: none;
   background: var(--cs-sup2);
+  /* Las páginas se miden contra el visor (cqw, cqh) para que los botones «Pedir» queden encima. */
+  container-type: size;
 }
 
 /* Ampliada, la página se mueve con el dedo como cualquier contenido que se desplaza. */
@@ -98,27 +124,9 @@
   margin: 0 auto;
 }
 
-.revista__pagina {
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  background: var(--cs-superficie);
-  box-shadow: var(--cs-sombra);
-}
-
-.revista__pliego--doble .revista__pagina {
-  max-width: 50%;
-}
-
-.revista__visor--ampliada .revista__pagina {
-  width: 100%;
-  max-width: none;
-  max-height: none;
-}
-
-.revista__visor--ampliada .revista__pliego--doble .revista__pagina {
-  width: 50%;
+:host ::ng-deep .revista__hoja--tarjeta {
+  height: auto;
+  max-height: min(85vh, 40rem);
 }
 
 :host ::ng-deep .revista__pagina--cargando {
@@ -138,6 +146,7 @@
   padding: var(--cs-espacio-3);
   text-align: center;
   background: var(--cs-superficie);
+  box-shadow: var(--cs-sombra);
 }
 
 .revista__controles {

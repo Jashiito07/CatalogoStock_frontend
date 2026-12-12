@@ -1,0 +1,110 @@
+<article class="tarjeta" data-prueba="tarjeta-pedir">
+  <span class="tarjeta__marca">
+    {{ elegido().marcaNombre }} · Código {{ elegido().codigo }} · Pág. {{ elegido().pagina }}
+  </span>
+  <h2 class="tarjeta__nombre">{{ partes().length > 0 ? 'Set' : boton().nombre }}</h2>
+  @if (partes().length > 0) {
+    <ul class="tarjeta__partes" data-prueba="partes-set">
+      @for (parte of partes(); track $index) {
+        <li>{{ parte }}</li>
+      }
+    </ul>
+  }
+
+  <div class="tarjeta__precios">
+    <span class="tarjeta__precio cs-cifra" data-prueba="precio-tarjeta">{{ precio() }}</span>
+    @if (precioNormal(); as normal) {
+      <s class="tarjeta__precio-normal cs-cifra" data-prueba="precio-normal" [attr.aria-label]="'Precio normal ' + normal">{{
+        normal
+      }}</s>
+    }
+  </div>
+
+  @if (opciones().length > 1) {
+    <div class="tarjeta__campo">
+      <label for="tarjeta-opcion">Elige la opción ({{ opciones().length }})</label>
+      <p-select
+        inputId="tarjeta-opcion"
+        [options]="opciones()"
+        optionLabel="etiqueta"
+        optionValue="codigo"
+        appendTo="body"
+        [ngModel]="codigoElegido()"
+        (ngModelChange)="codigoElegido.set($event)"
+        [fluid]="true"
+      />
+    </div>
+  } @else if (boton().opciones[0]; as unica) {
+    @if (unica.nombre !== boton().nombre) {
+      <p class="tarjeta__opcion">{{ unica.nombre }}</p>
+    }
+  }
+
+  @if (elegido().dosPorUno) {
+    <p-message severity="success" icon="pi pi-tag" size="small" data-prueba="nota-dos-por-uno">
+      {{ notaDosPorUno }}
+    </p-message>
+  }
+
+  @if (esSet()) {
+    <p-message severity="info" icon="pi pi-box" size="small" data-prueba="aviso-set">
+      Este producto viene en un SET: el precio {{ precio() }} es por los dos productos juntos. Elige el otro
+      producto del SET.
+    </p-message>
+    @if (opcionesOtraParte().length > 0) {
+      <div class="tarjeta__campo">
+        <label for="tarjeta-otra-parte">Otro producto del SET</label>
+        <p-select
+          inputId="tarjeta-otra-parte"
+          [options]="opcionesOtraParte()"
+          optionLabel="etiqueta"
+          optionValue="codigo"
+          placeholder="Elige el otro producto"
+          appendTo="body"
+          [ngModel]="codigoOtraParte()"
+          (ngModelChange)="codigoOtraParte.set($event)"
+          [fluid]="true"
+        />
+      </div>
+    } @else {
+      <p-message severity="warn" icon="pi pi-exclamation-triangle" size="small" data-prueba="set-incompleto">
+        No encontramos el otro producto de este SET en el catálogo. Pregunta a tu vendedor.
+      </p-message>
+    }
+  }
+
+  <p-message severity="info" icon="pi pi-truck" size="small" data-prueba="aviso-encargo">
+    {{ avisoPorEncargo }}
+  </p-message>
+
+  <div class="tarjeta__acciones">
+    <p-inputnumber
+      inputId="tarjeta-cantidad"
+      [ngModel]="cantidad()"
+      (ngModelChange)="cambiarCantidad($event)"
+      [showButtons]="true"
+      buttonLayout="horizontal"
+      [min]="minimo"
+      [max]="maximo"
+      [step]="1"
+      [allowEmpty]="false"
+      incrementButtonIcon="pi pi-plus"
+      decrementButtonIcon="pi pi-minus"
+      ariaLabel="Cantidad"
+      inputStyleClass="tarjeta__campo-cantidad"
+    />
+    <button
+      pButton
+      type="button"
+      id="tarjeta-agregar"
+      class="tarjeta__agregar"
+      [rounded]="true"
+      [disabled]="!puedeAgregar()"
+      [loading]="ocupado()"
+      (click)="agregar()"
+    >
+      <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+      Agregar a mi pedido
+    </button>
+  </div>
+</article>

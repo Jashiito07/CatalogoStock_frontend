@@ -1,0 +1,63 @@
+/* D-119, parte D: la lámina mide lo mismo que su imagen; los botones van en % de la página. */
+:host {
+  position: relative;
+  flex: none;
+}
+
+/* Las páginas se miden contra el visor (contenedor con cqw y cqh). */
+.revista__pagina {
+  display: block;
+  max-width: 100cqw;
+  max-height: 100cqh;
+  object-fit: contain;
+  background: var(--cs-superficie);
+  box-shadow: var(--cs-sombra);
+}
+
+:host(.lamina--doble) .revista__pagina {
+  max-width: calc(50cqw - 1px);
+}
+
+:host(.lamina--ampliada) {
+  width: 100%;
+}
+
+:host(.lamina--ampliada.lamina--doble) {
+  width: 50%;
+}
+
+:host(.lamina--ampliada) .revista__pagina {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+}
+
+/* «Pedir» sobre el producto: blanco sobre el primario (5.17:1, RNF-11). */
+.revista__pedir {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.6rem;
+  font: inherit;
+  font-size: var(--cs-texto-xs);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--cs-sobre-pri);
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--cs-pri);
+  border: 2px solid var(--cs-sobre-pri);
+  border-radius: var(--cs-radio-pildora);
+  box-shadow: var(--cs-sombra);
+  transform: translate(-50%, -50%);
+
+  &:hover {
+    background: var(--p-primary-hover-color, var(--cs-pri));
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--cs-texto);
+    outline-offset: 2px;
+  }
+}

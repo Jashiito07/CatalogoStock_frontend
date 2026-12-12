@@ -33,6 +33,24 @@ describe('GestionEncargos (F5b: D-91, D-94, D-95, D-111)', () => {
     expect(linea?.total.aTexto()).toBe('3861.00');
   });
 
+  it('D-119: desde la revista se agrega con cantidad; si ya estaba la suma, sin pasar de 99', async () => {
+    expect(await gestion.agregar(USUARIO, codigo('2037'), null, 3)).toBe('agregado');
+    expect((await repositorio.listarEncargos(USUARIO))[0]?.cantidad).toBe(3);
+
+    expect(await gestion.agregar(USUARIO, codigo('2037'), null, 2)).toBe('aumentado');
+    expect((await repositorio.listarEncargos(USUARIO))[0]?.cantidad).toBe(5);
+
+    expect(await gestion.agregar(USUARIO, codigo('2037'), null, 500)).toBe('aumentado');
+    expect((await repositorio.listarEncargos(USUARIO))[0]?.cantidad).toBe(99);
+    expect(await gestion.agregar(USUARIO, codigo('2037'), null, 1)).toBe('maximo');
+  });
+
+  it('una cantidad inválida cuenta como 1', async () => {
+    await gestion.agregar(USUARIO, codigo('4082'), null, Number.NaN);
+    await gestion.agregar(USUARIO, codigo('2037'), null, 0);
+    expect((await repositorio.listarEncargos(USUARIO)).map((i) => i.cantidad)).toEqual([1, 1]);
+  });
+
   it('D-111: un código de SET de combinación no se agrega solo; con la otra parte es una sola línea', async () => {
     await expect(gestion.agregar(USUARIO, codigo('4683'))).rejects.toThrow('falta el código de la otra parte');
     await expect(gestion.agregar(USUARIO, codigo('4683'), codigo('5013'))).rejects.toThrow();

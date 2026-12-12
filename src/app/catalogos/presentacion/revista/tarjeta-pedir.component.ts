@@ -1,0 +1,148 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MessageService } from 'primeng/api';
+import { ButtonDirective } from 'primeng/button';
+import { InputNumber } from 'primeng/inputnumber';
+import { Message } from 'primeng/message';
+import { Select } from 'primeng/select';
+
+import { CANTIDAD_MAXIMA, CANTIDAD_MINIMA, limitarCantidad } from '../../../carrito/dominio/carrito';
+import { CarritoEnPantalla } from '../../../carrito/presentacion/carrito-en-pantalla';
+import { enDolares } from '../../../carrito/presentacion/vista-carrito';
+import {
+  AVISO_POR_ENCARGO,
+  CodigoEncargo,
+  NOTA_DOS_POR_UNO,
+  otraParteDe,
+  partesDelSet,
+} from '../../dominio/codigo-encargo';
+import { BotonPedir, etiquetaOpcion } from '../../dominio/pedir-revista';
+
+/** Una opción de una lista desplegable de la tarjeta. */
+interface OpcionLista {
+  readonly etiqueta: string;
+  readonly codigo: string;
+}
+
+/**
+ * Tarjeta del producto al tocar «Pedir» en la revista (D-119, parte D): nombre, precio de oferta y
+ * precio normal tachado, la opción (tono, color o talla), la otra parte si es un SET de
+ * combinación (D-111), la cantidad y «Agregar a mi pedido». Entra en la sección «Por encargo» del
+ * carrito (D-94, D-95), también sin conexión; el servidor verifica código y precio al crear el
+ * pedido (RN-07).
+ */
+@Component({
+  selector: 'app-tarjeta-pedir',
+  imports: [FormsModule, ButtonDirective, InputNumber, Message, Select],
+  templateUrl: './tarjeta-pedir.component.html',
+  styleUrl: './tarjeta-pedir.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TarjetaPedirComponent {
+  private readonly carrito = inject(CarritoEnPantalla);
+  private readonly mensajes = inject(MessageService);
+
+  readonly boton = input.required<BotonPedir>();
+  /** Todos los códigos del catálogo, para buscar la otra parte de un SET. */
+  readonly codigosCatalogo = input<readonly CodigoEncargo[]>([]);
+  /** Se agregó al pedido (la página cierra la tarjeta). */
+  readonly agregado = output<void>();
+
+  protected readonly avisoPorEncargo = AVISO_POR_ENCARGO;
+  protected readonly notaDosPorUno = NOTA_DOS_POR_UNO;
+  protected readonly minimo = CANTIDAD_MINIMA;
+  protected readonly maximo = CANTIDAD_MAXIMA;
+
+  /** Código de la opción elegida: al abrir otro producto vuelve a la primera. */
+  protected readonly codigoElegido = linkedSignal(() => this.boton().opciones[0]?.codigo ?? '');
+  protected readonly elegido = computed<CodigoEncargo>(() => {
+    const opciones = this.boton().opciones;
+    return opciones.find((c) => c.codigo === this.codigoElegido()) ?? opciones[0];
+  });
+  protected readonly opciones = computed<OpcionLista[]>(() =>
+    this.boton().opciones.map((c) => ({ etiqueta: `${etiquetaOpcion(c)} · Código ${c.codigo}`, codigo: c.codigo })),
+  );
+
+  /** D-111: las opciones de la otra parte del SET (vacío si no es un SET de combinación). */
+  protected readonly otrasPartes = computed(() => otraParteDe(this.elegido(), this.codigosCatalogo()));
+  protected readonly opcionesOtraParte = computed<OpcionLista[]>(() =>
+    this.otrasPartes().map((c) => ({ etiqueta: `${c.nombre} · Código ${c.codigo} · Pág. ${c.pagina}`, codigo: c.codigo })),
+  );
+  /** La otra parte elegida; si solo hay una opción, ya viene elegida. */
+  protected readonly codigoOtraParte = linkedSignal(() => {
+    const otras = this.otrasPartes();
+    return otras.length === 1 ? otras[0].codigo : null;
+  });
+  protected readonly otraParte = computed(
+    () => this.otrasPartes().find((c) => c.codigo === this.codigoOtraParte()) ?? null,
+  );
+  protected readonly esSet = computed(() => this.elegido().combinacion !== null);
+
+  protected readonly precio = computed(() => enDolares(this.elegido().precio));
+  protected readonly precioNormal = computed(() => {
+    const normal = this.elegido().precioNormal;
+    return normal === null ? null : enDolares(normal);
+  });
+  /** D-103: lo que incluye un set con un solo código. */
+  protected readonly partes = computed(() => partesDelSet(this.elegido().nombre));
+
+  protected readonly cantidad = linkedSignal<BotonPedir, number>({
+    source: this.boton,
+    computation: () => CANTIDAD_MINIMA,
+  });
+  protected readonly ocupado = signal(false);
+  protected readonly puedeAgregar = computed(
+    () => !this.ocupado() && (!this.esSet() || this.otraParte() !== null),
+  );
+
+  protected cambiarCantidad(valor: number | string | null): void {
+    this.cantidad.set(limitarCantidad(Number(valor)));
+  }
+
+  protected async agregar(): Promise<void> {
+    if (!this.puedeAgregar()) return;
+    this.ocupado.set(true);
+    try {
+      const resultado = await this.carrito.agregarEncargo(
+        this.elegido(),
+        this.esSet() ? this.otraParte() : null,
+        this.cantidad(),
+      );
+      if (resultado === 'maximo') {
+        this.mensajes.add({
+          severity: 'warn',
+          summary: 'Llegaste al máximo',
+          detail: `Puedes pedir hasta ${CANTIDAD_MAXIMA} unidades de cada producto.`,
+          life: 4000,
+        });
+        return;
+      }
+      // RNF-12: aviso al agregar; el contador de «Mi pedido» se actualiza solo.
+      this.mensajes.add({
+        severity: 'success',
+        summary: 'Añadido a tu pedido',
+        detail: 'Está en la sección «Por encargo» de tu carrito.',
+        life: 3000,
+      });
+      this.agregado.emit();
+    } catch {
+      this.mensajes.add({
+        severity: 'error',
+        summary: 'No se pudo agregar a tu pedido',
+        detail: 'No se pudo guardar en el celular. Inténtalo de nuevo.',
+        life: 5000,
+      });
+    } finally {
+      this.ocupado.set(false);
+    }
+  }
+}

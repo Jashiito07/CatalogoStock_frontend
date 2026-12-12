@@ -8,6 +8,29 @@
         <p class="cs-kicker revista__tienda">{{ estado.titulo() }}</p>
         <h1 class="revista__nombre">{{ estado.catalogo()?.nombre ?? 'Revista' }}</h1>
       </div>
+      <!-- RNF-12: «Mi pedido» con el contador del carrito, como en la barra de pestañas. -->
+      <a
+        pButton
+        class="revista__mi-pedido"
+        routerLink="/carrito"
+        [rounded]="true"
+        [outlined]="true"
+        [attr.aria-label]="contadorCarrito() > 0 ? 'Mi pedido, ' + contadorCarrito() + ' en el carrito' : 'Mi pedido'"
+      >
+        <span class="revista__icono-pedido">
+          <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+          @if (contadorCarrito() > 0) {
+            <p-badge
+              aria-hidden="true"
+              class="revista__insignia"
+              [value]="contadorCarrito() > 99 ? '99+' : contadorCarrito()"
+              severity="warn"
+              data-prueba="contador-carrito"
+            />
+          }
+        </span>
+        <span class="revista__texto-pedido">Mi pedido</span>
+      </a>
     </header>
 
     @switch (estado.carga()) {
@@ -69,11 +92,13 @@
             @for (numero of actuales(); track numero) {
               @let imagen = estado.imagen(numero, 'grande');
               @if (imagen !== null) {
-                <img
-                  class="revista__pagina"
-                  [src]="imagen"
-                  [alt]="'Página ' + numero"
-                  draggable="false"
+                <app-lamina-revista
+                  [numero]="numero"
+                  [imagen]="imagen"
+                  [botones]="estado.botones(numero)"
+                  [doble]="actuales().length === 2"
+                  [ampliada]="ampliada()"
+                  (pedir)="abrirTarjeta($event)"
                 />
               } @else if (estado.fallo(numero, 'grande')) {
                 <div class="revista__pagina revista__pagina--fallo">
@@ -165,6 +190,22 @@
             <i class="pi pi-search-plus" aria-hidden="true"></i>
           </button>
         </nav>
+
+        <p-drawer
+          [visible]="tarjeta() !== null"
+          (visibleChange)="$event || cerrarTarjeta()"
+          position="bottom"
+          header="Pedir"
+          styleClass="revista__hoja revista__hoja--tarjeta"
+        >
+          @if (tarjeta(); as boton) {
+            <app-tarjeta-pedir
+              [boton]="boton"
+              [codigosCatalogo]="estado.codigos()"
+              (agregado)="cerrarTarjeta()"
+            />
+          }
+        </p-drawer>
 
         <p-drawer
           [visible]="verPaginas()"

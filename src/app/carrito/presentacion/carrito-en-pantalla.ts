@@ -142,8 +142,12 @@ export class CarritoEnPantalla {
   }
 
   /** F5b: agrega un código por encargo (o los dos de un SET de combinación, D-111). */
-  agregarEncargo(codigo: CodigoEncargo, otraParte: CodigoEncargo | null = null): Promise<ResultadoEncargo> {
-    return this.conCuenta((id) => this.encargosGestion.agregar(id, codigo, otraParte));
+  agregarEncargo(
+    codigo: CodigoEncargo,
+    otraParte: CodigoEncargo | null = null,
+    cantidad = 1,
+  ): Promise<ResultadoEncargo> {
+    return this.conCuenta((id) => this.encargosGestion.agregar(id, codigo, otraParte, cantidad));
   }
 
   cambiarCantidadEncargo(clave: string, cantidad: number): Promise<void> {

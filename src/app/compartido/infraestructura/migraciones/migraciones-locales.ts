@@ -184,4 +184,18 @@ export const MIGRACIONES_LOCALES: readonly MigracionLocal[] = [
       `CREATE INDEX IF NOT EXISTS ix_pedidos_locales_servidor ON pedidos_locales (usuario_id, id_servidor)`,
     ],
   },
+  {
+    // D-119 (revista, parte D): dónde está impreso cada código en su página, en % de la página,
+    // para poner ahí el botón «Pedir». Solo agrega columnas; se llenan en la siguiente descarga del
+    // índice (se reemplaza entero).
+    version: 8,
+    nombre: '008-zona-codigo',
+    sentencias: [
+      `ALTER TABLE codigos_encargo ADD COLUMN zona_x REAL`,
+      `ALTER TABLE codigos_encargo ADD COLUMN zona_y REAL`,
+      `ALTER TABLE codigos_encargo ADD COLUMN zona_ancho REAL`,
+      `ALTER TABLE codigos_encargo ADD COLUMN zona_alto REAL`,
+      `CREATE INDEX IF NOT EXISTS ix_codigos_encargo_pagina ON codigos_encargo (catalogo_id, pagina)`,
+    ],
+  },
 ];
