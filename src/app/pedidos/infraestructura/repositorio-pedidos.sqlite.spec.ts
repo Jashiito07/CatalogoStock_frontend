@@ -42,4 +42,20 @@ describe('RepositorioPedidosSqlite (migración 007, RNF-08)', () => {
     await repositorio.marcarEnviado('ana', pedido.clave, { ...pedido, idServidor: 'srv-1', envio: 'ENVIADO' });
     expect(transacciones[0]?.map((t) => t.sql.split(' ')[0])).toEqual(['DELETE', 'UPDATE']);
   });
+
+  it('FID: guarda el premio y el descuento; un pedido guardado antes del programa queda sin premio', () => {
+    const viejo = JSON.parse(aJson(pedido)) as Record<string, unknown>;
+    delete viejo['premioFidelidad'];
+    delete viejo['descuentoFidelidad'];
+    const leido = desdeJson(JSON.stringify(viejo), 'ENVIADO', null);
+    expect(leido.premioFidelidad).toBe(false);
+    expect(leido.descuentoFidelidad.aTexto()).toBe('0.00');
+
+    const conPremio = desdeJson(
+      aJson({ ...pedido, premioFidelidad: true, descuentoFidelidad: Dinero.desdeTexto('6.25') }),
+      'ENVIADO',
+      null,
+    );
+    expect([conPremio.premioFidelidad, conPremio.descuentoFidelidad.aTexto()]).toEqual([true, '6.25']);
+  });
 });

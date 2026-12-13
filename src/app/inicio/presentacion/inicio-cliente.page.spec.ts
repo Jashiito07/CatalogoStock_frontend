@@ -1,3 +1,4 @@
+import { proveerFidelidadFalsa } from '../../fidelidad/pruebas/dobles';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Mock, vi } from 'vitest';
@@ -69,6 +70,7 @@ describe('InicioClientePage (rediseño etapa 3, RF-CAT-03, RF-CAT-05, D-10)', { 
       providers: [
         // F5: el detalle del producto agrega al carrito; aquí basta un doble.
         { provide: AccionesProducto, useValue: accionesFalsas() },
+        proveerFidelidadFalsa(),
         provideRouter([{ path: 'catalogo', children: [] }]),
         { provide: GestorSesion, useValue: null },
         { provide: CONECTIVIDAD, useValue: conectividad },

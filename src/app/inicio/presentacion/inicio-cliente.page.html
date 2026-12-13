@@ -38,6 +38,12 @@
       </p-message>
     }
 
+    @if (fidelidad.album(); as album) {
+      @if (album.activo) {
+        <app-album-fidelidad [album]="album" [compacto]="true" />
+      }
+    }
+
     @if (marcas().length > 0) {
       <div class="inicio__circulos" role="group" aria-label="Marcas">
         @for (marca of marcas(); track marca.id) {

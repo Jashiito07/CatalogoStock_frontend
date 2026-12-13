@@ -58,9 +58,15 @@ export class GestionPedidos {
   }
 
   /** RF-PED-01: crea el pedido con lo disponible del carrito y lo quita del carrito. */
-  async crearDesdeCarrito(usuarioId: string, notaTexto: string): Promise<PedidoApp> {
+  async crearDesdeCarrito(usuarioId: string, notaTexto: string, usarPremio = false): Promise<PedidoApp> {
     const lineas = await this.carrito.lineasParaPedir(usuarioId);
-    const { pedido, solicitud } = nuevoPedido(this.generarId(), lineas, limpiarNota(notaTexto), this.reloj());
+    const { pedido, solicitud } = nuevoPedido(
+      this.generarId(),
+      lineas,
+      limpiarNota(notaTexto),
+      this.reloj(),
+      usarPremio,
+    );
     await this.repositorio.guardarNuevo(usuarioId, pedido, solicitud);
     await this.carrito.quitarPedidas(usuarioId, lineas);
     return pedido;

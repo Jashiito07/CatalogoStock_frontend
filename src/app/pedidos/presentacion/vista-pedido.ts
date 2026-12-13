@@ -34,6 +34,8 @@ export interface VistaPedido {
   readonly total: string;
   readonly subtotalInmediata: string;
   readonly subtotalEncargo: string;
+  /** FID: «Premio solicitado» mientras no llega al servidor; el descuento cuando ya lo aplicó. */
+  readonly premio: { readonly descuento: string | null } | null;
   readonly inmediata: readonly VistaLineaPedido[];
   readonly encargo: readonly VistaLineaPedido[];
   readonly nota: string | null;
@@ -78,6 +80,9 @@ export function aVistaPedido(pedido: PedidoApp): VistaPedido {
     total: enDolares(pedido.total),
     subtotalInmediata: enDolares(pedido.subtotalInmediata),
     subtotalEncargo: enDolares(pedido.subtotalEncargo),
+    premio: pedido.premioFidelidad
+      ? { descuento: pedido.idServidor === null ? null : enDolares(pedido.descuentoFidelidad) }
+      : null,
     inmediata: pedido.lineas.filter((l) => l.tipo === 'INMEDIATA').map(linea),
     encargo: pedido.lineas.filter((l) => l.tipo === 'ENCARGO').map(linea),
     nota: pedido.nota,

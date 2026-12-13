@@ -1,0 +1,70 @@
+:host {
+  display: block;
+}
+
+.album {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--cs-borde);
+  border-radius: var(--cs-radio-tarjeta);
+  background: var(--cs-sup);
+}
+
+.album__encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.album__titulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.album__fichas {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.album__ficha {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px dashed var(--cs-borde);
+  border-radius: 50%;
+  color: var(--p-text-muted-color);
+  font-size: 1.2rem;
+
+  &--llena {
+    border: 2px solid var(--cs-acento);
+    background: var(--cs-acento);
+    // Sobre el Acento el texto (o ícono) va en el color Texto, nunca en blanco (RNF-11).
+    color: var(--cs-sobre-acento);
+  }
+}
+
+.album__texto {
+  margin: 0;
+}
+
+.album__enlace {
+  align-self: flex-start;
+  color: var(--cs-pri-t);
+  font-weight: 600;
+}
+
+:host(.album--compacto) .album__ficha {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 1rem;
+}

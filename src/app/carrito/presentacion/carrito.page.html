@@ -233,6 +233,35 @@
           <i class="pi pi-info-circle" aria-hidden="true"></i>
           El precio y la disponibilidad finales se confirman al enviar el pedido.
         </p>
+        @if (fidelidad.premioDisponible()) {
+          <!-- FID (D-99, D-101): el Cliente elige usar su premio o guardarlo para después. -->
+          <div class="carrito__premio" data-prueba="premio-carrito">
+            <p-message severity="success" icon="pi pi-gift" role="status">
+              ¡Tienes un premio de fidelidad! {{ textoPremio() }}.
+            </p-message>
+            <span id="carrito-premio">¿Usas tu premio en este pedido?</span>
+            <p-selectbutton
+              [options]="opcionesPremio"
+              optionLabel="etiqueta"
+              optionValue="valor"
+              [allowEmpty]="false"
+              [ngModel]="usarPremio()"
+              (ngModelChange)="usarPremio.set($event)"
+              ariaLabelledBy="carrito-premio"
+            />
+            @if (aplicaPremio()) {
+              <div class="carrito__subtotal">
+                <span>Premio de fidelidad (estimado)</span>
+                <strong class="cs-cifra" data-prueba="ahorro-premio">−{{ ahorro() }}</strong>
+              </div>
+              <div class="carrito__subtotal carrito__subtotal--total">
+                <span>Total con tu premio</span>
+                <strong class="cs-cifra" data-prueba="total-con-premio">{{ totalConPremio() }}</strong>
+              </div>
+              <p class="cs-ayuda">El descuento final se confirma cuando tu vendedor recibe el pedido.</p>
+            }
+          </div>
+        }
         <!-- F6 / RF-PED-01: crear el pedido, también sin conexión (RN-06, CA-16). -->
         <div class="carrito__nota">
           <label for="carrito-nota">Nota para tu vendedor (opcional)</label>
