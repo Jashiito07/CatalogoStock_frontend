@@ -75,6 +75,14 @@ export interface PedidoApp {
   readonly notaRevision: string | null;
   readonly subtotalInmediata: Dinero;
   readonly subtotalEncargo: Dinero;
+  /**
+   * FID (D-99): el pedido usa (o pidió usar) el premio de fidelidad. En un pedido que aún no llega al
+   * servidor solo dice que se pidió; el servidor decide (RN-07).
+   */
+  readonly premioFidelidad: boolean;
+  /** FID (D-100): descuento que aplicó el servidor; 0 mientras no llega. */
+  readonly descuentoFidelidad: Dinero;
+  /** Lo que se paga: subtotal menos el descuento de fidelidad. */
   readonly total: Dinero;
   readonly creadoEn: string;
   readonly cancelado: { readonly por: string; readonly motivo: string | null } | null;
@@ -106,6 +114,8 @@ export interface SolicitudPedido {
   readonly idCambio: string;
   readonly creadoEnDispositivo: string;
   readonly nota?: string;
+  /** FID (D-99): usar el premio de fidelidad; el servidor decide si hay uno disponible. */
+  readonly usarPremio?: boolean;
   readonly lineas: readonly (
     | { tipo: 'INMEDIATA'; productoId: string; cantidad: number; precioVisto: string }
     | { tipo: 'ENCARGO'; catalogoId: string; codigos: string[]; cantidad: number; precioVisto: string }
@@ -129,6 +139,7 @@ export function nuevoPedido(
   lineas: readonly LineaParaPedir[],
   nota: string | null,
   ahora: Date,
+  usarPremio = false,
 ): { pedido: PedidoApp; solicitud: SolicitudPedido } {
   if (lineas.length === 0) {
     throw new Error('El carrito no tiene productos disponibles para pedir.');
@@ -149,6 +160,8 @@ export function nuevoPedido(
       notaRevision: null,
       subtotalInmediata,
       subtotalEncargo,
+      premioFidelidad: usarPremio,
+      descuentoFidelidad: Dinero.cero(),
       total: subtotalInmediata.sumar(subtotalEncargo),
       creadoEn,
       cancelado: null,
@@ -169,6 +182,7 @@ export function nuevoPedido(
       idCambio,
       creadoEnDispositivo: creadoEn,
       ...(nota === null ? {} : { nota }),
+      ...(usarPremio ? { usarPremio: true } : {}),
       lineas: lineas.map((l) =>
         l.tipo === 'INMEDIATA'
           ? { tipo: 'INMEDIATA', productoId: l.productoId, cantidad: l.cantidad, precioVisto: l.precio.aTexto() }
@@ -194,6 +208,9 @@ export interface PedidoServidor {
   readonly notaRevision: string | null;
   readonly subtotalInmediata: string;
   readonly subtotalEncargo: string;
+  /** FID: opcionales para tolerar un servidor anterior. */
+  readonly premioFidelidad?: boolean;
+  readonly descuentoFidelidad?: string;
   readonly total: string;
   readonly creadoEnDispositivo: string;
   readonly cancelacion: { readonly por: string; readonly motivo: string | null } | null;
@@ -222,6 +239,8 @@ export function desdeServidor(servidor: PedidoServidor, clave: string): PedidoAp
     notaRevision: servidor.notaRevision,
     subtotalInmediata: Dinero.desdeTexto(servidor.subtotalInmediata),
     subtotalEncargo: Dinero.desdeTexto(servidor.subtotalEncargo),
+    premioFidelidad: servidor.premioFidelidad ?? false,
+    descuentoFidelidad: Dinero.desdeTexto(servidor.descuentoFidelidad ?? '0'),
     total: Dinero.desdeTexto(servidor.total),
     creadoEn: servidor.creadoEnDispositivo,
     cancelado: servidor.cancelacion === null ? null : { por: servidor.cancelacion.por, motivo: servidor.cancelacion.motivo },
@@ -274,6 +293,8 @@ export function esPedidoServidor(valor: unknown): valor is PedidoServidor {
     (p['notaRevision'] === null || esTexto(p['notaRevision'])) &&
     esDineroTexto(p['subtotalInmediata']) &&
     esDineroTexto(p['subtotalEncargo']) &&
+    (p['premioFidelidad'] === undefined || typeof p['premioFidelidad'] === 'boolean') &&
+    (p['descuentoFidelidad'] === undefined || esDineroTexto(p['descuentoFidelidad'])) &&
     esDineroTexto(p['total']) &&
     esTexto(p['creadoEnDispositivo']) &&
     (cancelacion === null ||

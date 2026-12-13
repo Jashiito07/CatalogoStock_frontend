@@ -1,0 +1,48 @@
+<ion-content>
+  <main class="cs-pagina fidelidad">
+    <header>
+      <p class="cs-kicker">Premios por tus compras</p>
+      <h1 class="cs-titulo">Mi fidelidad</h1>
+      <p class="cs-ayuda">Cada pedido entregado suma una ficha. Con 5 fichas ganas un premio.</p>
+    </header>
+
+    @if (!estado.enLinea() && estado.album() !== null) {
+      <p-message severity="warn" icon="pi pi-wifi" role="status">
+        Sin conexión: ves tu álbum guardado en este celular; puede no estar al día.
+      </p-message>
+    }
+
+    @if (estado.album(); as album) {
+      <app-album-fidelidad [album]="album" />
+    } @else if (estado.cargando()) {
+      <p-skeleton width="100%" height="9rem" borderRadius="1.5rem" />
+    } @else {
+      <p-message severity="info" icon="pi pi-info-circle" role="status" data-prueba="sin-album">
+        Conéctate a internet para ver tu álbum de fidelidad.
+      </p-message>
+    }
+
+    <section aria-labelledby="como-funciona">
+      <h2 id="como-funciona" class="cs-subtitulo">Cómo funciona</h2>
+      <ul class="cs-ayuda">
+        <li>Cada pedido que tu vendedor marca como <strong>Entregado</strong> suma una ficha. Los cancelados no cuentan.</li>
+        <li>Con 5 fichas ganas un premio. No vence, pero solo tienes uno a la vez.</li>
+        <li>
+          Al crear tu pedido eliges <strong>Usar mi premio</strong> o guardarlo para después: si llevas una sola unidad,
+          {{ unaUnidad }} % de descuento en ella; si llevas 2 o más, {{ variasUnidades }} % en una unidad del producto más
+          económico.
+        </li>
+        <li>Si cancelas el pedido en el que usaste el premio, vuelve a tu álbum.</li>
+      </ul>
+    </section>
+
+    <a pButton routerLink="/carrito" [rounded]="true" severity="secondary" [outlined]="true">
+      <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+      Ir al carrito
+    </a>
+  </main>
+</ion-content>
+
+<ion-footer>
+  <app-barra-pestanas />
+</ion-footer>

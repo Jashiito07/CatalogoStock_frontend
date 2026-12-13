@@ -8,12 +8,15 @@ import { Card } from 'primeng/card';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
+import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
 import { PedidosEnPantalla } from '../../pedidos/presentacion/pedidos-en-pantalla';
+import { descuentoEstimado, textoPremio, UnidadesConPrecio } from '../../fidelidad/dominio/fidelidad';
+import { EstadoFidelidad } from '../../fidelidad/presentacion/estado-fidelidad';
 import { CANTIDAD_MAXIMA, CANTIDAD_MINIMA } from '../dominio/carrito';
 import { AgregarPorCodigoComponent } from './agregar-por-codigo.component';
 import { CarritoEnPantalla } from './carrito-en-pantalla';
@@ -39,6 +42,7 @@ import { aVistaEncargo, aVistaLinea, enDolares, VistaEncargo, VistaLinea } from 
     ConfirmDialog,
     InputNumber,
     Message,
+    SelectButton,
     Tag,
     Textarea,
     BarraPestanasComponent,
@@ -54,6 +58,7 @@ export class CarritoPage {
 
   constructor() {
     recargarAlActualizarCatalogo();
+    void this.fidelidad.cargar();
   }
   private readonly confirmacion = inject(ConfirmationService);
   private readonly mensajes = inject(MessageService);
@@ -82,7 +87,36 @@ export class CarritoPage {
 
   ionViewWillEnter(): void {
     void this.carrito.recargar();
+    void this.fidelidad.cargar();
   }
+
+  /** FID (D-99): con un premio disponible, el Cliente elige usarlo o guardarlo para después. */
+  protected readonly fidelidad = inject(EstadoFidelidad);
+  protected readonly opcionesPremio = [
+    { etiqueta: 'Usar mi premio', valor: true },
+    { etiqueta: 'Guardarlo para después', valor: false },
+  ];
+  protected readonly usarPremio = signal(true);
+  private readonly unidadesConPrecio = computed<UnidadesConPrecio[]>(() => [
+    ...this.carrito
+      .lineas()
+      .filter((l) => l.disponible)
+      .map((l) => ({ precio: l.precioActual, cantidad: l.item.cantidad })),
+    ...this.carrito
+      .encargos()
+      .filter((e) => e.disponible)
+      .map((e) => ({ precio: e.precioActual, cantidad: e.item.cantidad })),
+  ]);
+  /** D-100, solo para mostrar: el descuento final lo calcula el servidor al recibir el pedido. */
+  protected readonly ahorroEstimado = computed(() => descuentoEstimado(this.unidadesConPrecio()));
+  protected readonly textoPremio = computed(() => textoPremio(this.unidadesConPrecio()));
+  protected readonly aplicaPremio = computed(
+    () => this.fidelidad.premioDisponible() && this.usarPremio() && !this.ahorroEstimado().esCero(),
+  );
+  protected readonly ahorro = computed(() => enDolares(this.ahorroEstimado()));
+  protected readonly totalConPremio = computed(() =>
+    enDolares(this.carrito.total().restarHastaCero(this.ahorroEstimado())),
+  );
 
   protected textoUnidades(unidades: number): string {
     return unidades === 1 ? '1 unidad' : `${unidades} unidades`;
@@ -166,7 +200,9 @@ export class CarritoPage {
     this.confirmacion.confirm({
       key: 'carrito',
       header: '¿Crear el pedido?',
-      message: `Se enviará a tu vendedor con un total de ${this.total()}. Los productos no disponibles se quedan en el carrito.`,
+      message: this.aplicaPremio()
+        ? `Se enviará a tu vendedor con tu premio de fidelidad: total estimado ${this.totalConPremio()} (ahorras ${this.ahorro()}). Los productos no disponibles se quedan en el carrito.`
+        : `Se enviará a tu vendedor con un total de ${this.total()}. Los productos no disponibles se quedan en el carrito.`,
       icon: 'pi pi-send',
       acceptLabel: 'Crear pedido',
       rejectLabel: 'Cancelar',
@@ -180,8 +216,10 @@ export class CarritoPage {
     this.creando.set(true);
     try {
       const enLinea = await this.conectividad.estaConectado().catch(() => false);
-      const pedido = await this.pedidos.crear(this.nota());
+      const pedido = await this.pedidos.crear(this.nota(), this.aplicaPremio());
       this.nota.set('');
+      // El premio queda reservado (o no) al llegar al servidor: el álbum se vuelve a consultar.
+      void this.fidelidad.cargar();
       this.mensajes.add(
         enLinea
           ? { severity: 'success', summary: 'Pedido creado', detail: 'Lo estamos enviando a tu vendedor.', life: 4000 }

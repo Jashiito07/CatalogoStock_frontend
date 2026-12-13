@@ -194,3 +194,13 @@
     font-weight: 600;
   }
 }
+
+.carrito__premio {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-3, 0.75rem);
+
+  .cs-cifra {
+    white-space: nowrap;
+  }
+}

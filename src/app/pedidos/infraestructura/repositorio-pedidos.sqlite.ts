@@ -18,6 +18,7 @@ export function aJson(pedido: PedidoApp): string {
     ...pedido,
     subtotalInmediata: dinero(pedido.subtotalInmediata),
     subtotalEncargo: dinero(pedido.subtotalEncargo),
+    descuentoFidelidad: dinero(pedido.descuentoFidelidad),
     total: dinero(pedido.total),
     lineas: pedido.lineas.map((l) => ({
       ...l,
@@ -35,6 +36,9 @@ export function desdeJson(texto: string, envio: string, errorEnvio: string | nul
     ...(crudo as unknown as PedidoApp),
     subtotalInmediata: dinero(crudo['subtotalInmediata']) ?? Dinero.cero(),
     subtotalEncargo: dinero(crudo['subtotalEncargo']) ?? Dinero.cero(),
+    // FID: un pedido guardado antes del programa no tiene estos datos.
+    premioFidelidad: crudo['premioFidelidad'] === true,
+    descuentoFidelidad: dinero(crudo['descuentoFidelidad']) ?? Dinero.cero(),
     total: dinero(crudo['total']) ?? Dinero.cero(),
     envio: envio as EstadoEnvio,
     errorEnvio,

@@ -119,6 +119,13 @@ export const routes: Routes = [
       import('./catalogos/presentacion/revista/revista.page').then((m) => m.RevistaPage),
   },
   {
+    // FID (D-97, D-101): «Mi fidelidad», el álbum de fichas y el premio.
+    path: 'fidelidad',
+    title: 'Mi fidelidad · CatálogoStock',
+    canActivate: [conSesionGuard, correoVerificadoGuard],
+    loadComponent: () => import('./fidelidad/presentacion/fidelidad.page').then((m) => m.FidelidadPage),
+  },
+  {
     // D-84: sin el correo verificado no se usa el catálogo; aquí se confirma el código.
     path: 'verifica-tu-correo',
     title: 'Verifica tu correo · CatálogoStock',

@@ -60,6 +60,22 @@ export class Dinero {
     return Dinero.desdeCentavos(this.centavos * cantidad);
   }
 
+  /** Resta sin bajar de cero (un descuento nunca deja un monto negativo). */
+  restarHastaCero(otro: Dinero): Dinero {
+    return Dinero.desdeCentavos(Math.max(0, this.centavos - otro.centavos));
+  }
+
+  /**
+   * Porcentaje entero (0 a 100), redondeado al centavo con la mitad hacia arriba (FID, D-100), igual
+   * que el servidor. Solo con enteros: sin punto flotante.
+   */
+  porcentaje(porcentaje: number): Dinero {
+    if (!Number.isSafeInteger(porcentaje) || porcentaje < 0 || porcentaje > 100) {
+      throw new ErrorDinero(`Porcentaje inválido: ${porcentaje}`);
+    }
+    return Dinero.desdeCentavos(Math.floor((this.centavos * porcentaje + 50) / 100));
+  }
+
   igualA(otro: Dinero): boolean {
     return this.centavos === otro.centavos;
   }

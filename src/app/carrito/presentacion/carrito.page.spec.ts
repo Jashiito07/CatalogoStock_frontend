@@ -27,6 +27,8 @@ import {
   productoParaCarrito,
   RepositorioCarritoEnMemoria,
 } from '../pruebas/dobles';
+import { album, proveerFidelidadFalsa } from '../../fidelidad/pruebas/dobles';
+import { ResultadoFidelidad } from '../../fidelidad/aplicacion/gestion-fidelidad';
 import { CarritoEnPantalla } from './carrito-en-pantalla';
 import { CarritoPage } from './carrito.page';
 import { GuardadosPage } from './guardados.page';
@@ -46,6 +48,7 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
   let api: ReturnType<typeof crearApiPedidosFalsa>;
   let conectividad: ConectividadFalsa;
   let catalogoLocal: ReturnType<typeof crearEstadoCatalogoLocalFalso>;
+  let fidelidad: ResultadoFidelidad;
 
   async function prepararModulo(): Promise<void> {
     const gestor = new GestorSesion(crearApiFalsa(), new AlmacenSesionEnMemoria(SESION_CORREO_VERIFICADO));
@@ -65,6 +68,7 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
         { provide: GestionEncargos, useValue: encargos },
         { provide: GestionPedidos, useValue: pedidos },
         { provide: CONECTIVIDAD, useValue: conectividad },
+        proveerFidelidadFalsa(fidelidad),
         { provide: CONTADOR_CARRITO, useFactory: () => TestBed.inject(CarritoEnPantalla).contador },
       ],
     });
@@ -89,6 +93,7 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
 
   beforeEach(async () => {
     repositorio = new RepositorioCarritoEnMemoria();
+    fidelidad = { album: null, enLinea: true };
     indiceLocal = new IndiceEncargoEnMemoria();
     indiceLocal.codigos = codigosYanbalLocales();
     // Sin conexión: se usa el índice guardado (no se descarga en las pruebas de la pantalla).
@@ -352,5 +357,69 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     );
     expect(enlaces).toContain('/carrito');
     expect(enlaces).toContain('/guardados');
+  });
+  describe('premio de fidelidad (FID, D-99 a D-101)', () => {
+    async function crearPedidoDesde(elemento: HTMLElement, fixture: ComponentFixture<unknown>): Promise<void> {
+      elemento.querySelector<HTMLButtonElement>('#carrito-crear-pedido')?.click();
+      await refrescar(fixture);
+      Array.from(document.body.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button'))
+        .find((b) => b.textContent?.includes('Crear pedido'))
+        ?.click();
+      await refrescar(fixture);
+      await refrescar(fixture);
+    }
+
+    it('con un premio disponible ofrece usarlo, estima el ahorro y lo pide al crear el pedido', async () => {
+      fidelidad = { album: album({ fichas: 0, premio: { estado: 'DISPONIBLE', pedidoId: null } }), enLinea: true };
+      TestBed.resetTestingModule();
+      await prepararModulo();
+      await gestion.agregar(USUARIO, 'crema');
+      await encargos.agregar(USUARIO, codigo('2037'));
+      const { fixture, elemento } = await abrir(CarritoPage);
+      await refrescar(fixture);
+
+      const bloque = elemento.querySelector('[data-prueba="premio-carrito"]');
+      expect(bloque?.textContent).toContain('50 % de descuento en una unidad del producto más económico');
+      // Crema 12.50 + perfume 39.00 = 2 unidades → 50 % de la más barata.
+      expect(elemento.querySelector('[data-prueba="ahorro-premio"]')?.textContent).toContain('6.25');
+      expect(elemento.querySelector('[data-prueba="total-con-premio"]')?.textContent).toContain('45.25');
+
+      await crearPedidoDesde(elemento, fixture);
+      expect(document.body.textContent).not.toContain('¿Crear el pedido?');
+      const [enCola] = await repositorioPedidos.pendientes(USUARIO);
+      expect(enCola?.solicitud.usarPremio).toBe(true);
+      const [pedido] = await repositorioPedidos.listar(USUARIO);
+      expect(pedido?.premioFidelidad).toBe(true);
+    });
+
+    it('«Guardarlo para después» crea el pedido sin pedir el premio', async () => {
+      fidelidad = { album: album({ premio: { estado: 'DISPONIBLE', pedidoId: null } }), enLinea: true };
+      TestBed.resetTestingModule();
+      await prepararModulo();
+      await gestion.agregar(USUARIO, 'crema');
+      const { fixture, elemento } = await abrir(CarritoPage);
+      await refrescar(fixture);
+      expect(elemento.querySelector('[data-prueba="premio-carrito"]')?.textContent).toContain('35 % de descuento en tu producto');
+
+      Array.from(elemento.querySelectorAll<HTMLElement>('[data-prueba="premio-carrito"] .p-togglebutton'))
+        .find((b) => b.textContent?.includes('Guardarlo'))
+        ?.click();
+      await refrescar(fixture);
+      expect(elemento.querySelector('[data-prueba="ahorro-premio"]')).toBeNull();
+
+      await crearPedidoDesde(elemento, fixture);
+      const [enCola] = await repositorioPedidos.pendientes(USUARIO);
+      expect(enCola?.solicitud.usarPremio).toBeUndefined();
+    });
+
+    it('sin premio (o con el programa en pausa) no muestra la opción', async () => {
+      fidelidad = { album: album({ activo: false, premio: { estado: 'DISPONIBLE', pedidoId: null } }), enLinea: true };
+      TestBed.resetTestingModule();
+      await prepararModulo();
+      await gestion.agregar(USUARIO, 'crema');
+      const { fixture, elemento } = await abrir(CarritoPage);
+      await refrescar(fixture);
+      expect(elemento.querySelector('[data-prueba="premio-carrito"]')).toBeNull();
+    });
   });
 });

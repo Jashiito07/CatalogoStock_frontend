@@ -84,6 +84,17 @@
       }
 
       <p-card class="pedidos__resumen">
+        @if (pedido.premio; as premio) {
+          <!-- FID (D-99, D-100): el premio de fidelidad del pedido. -->
+          <div class="pedidos__fila" data-prueba="premio-pedido">
+            <span><i class="pi pi-gift" aria-hidden="true"></i> Premio de fidelidad</span>
+            @if (premio.descuento; as descuento) {
+              <strong class="cs-cifra">−{{ descuento }}</strong>
+            } @else {
+              <span class="cs-ayuda">Se aplica al enviarlo</span>
+            }
+          </div>
+        }
         <div class="pedidos__fila pedidos__total">
           <span>Total</span>
           <strong class="cs-cifra" data-prueba="total-pedido">{{ pedido.total }}</strong>

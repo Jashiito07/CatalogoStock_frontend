@@ -61,4 +61,13 @@ describe('Dinero', () => {
       expect(Dinero.cero().formatear()).toBe('$0,00');
     });
   });
+
+  it('FID (D-100): porcentaje redondea al centavo como el servidor y la resta no baja de cero', () => {
+    expect(Dinero.desdeTexto('19.99').porcentaje(35).aTexto()).toBe('7.00');
+    expect(Dinero.desdeTexto('12.50').porcentaje(35).aTexto()).toBe('4.38');
+    expect(Dinero.desdeTexto('0.03').porcentaje(50).aTexto()).toBe('0.02');
+    expect(() => Dinero.desdeTexto('1').porcentaje(101)).toThrow();
+    expect(Dinero.desdeTexto('1.00').restarHastaCero(Dinero.desdeTexto('2.00')).aTexto()).toBe('0.00');
+    expect(Dinero.desdeTexto('10.00').restarHastaCero(Dinero.desdeTexto('2.50')).aTexto()).toBe('7.50');
+  });
 });

@@ -1,3 +1,5 @@
+import { AlbumFidelidadComponent } from '../../fidelidad/presentacion/album-fidelidad.component';
+import { EstadoFidelidad } from '../../fidelidad/presentacion/estado-fidelidad';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -64,6 +66,7 @@ interface BloqueMarca {
     CirculoMarcaComponent,
     HojaProductoComponent,
     TarjetaProductoComponent,
+    AlbumFidelidadComponent,
   ],
   templateUrl: './inicio-cliente.page.html',
   styleUrl: './inicio-cliente.page.scss',
@@ -88,6 +91,8 @@ export class InicioClientePage implements OnInit {
 
   /** F5: agregar al carrito y guardar desde el detalle (RF-CAR-01, RF-CAR-05). */
   protected readonly acciones = inject(AccionesProducto);
+  /** FID (D-101): el álbum de fidelidad, con el aviso del premio. */
+  protected readonly fidelidad = inject(EstadoFidelidad);
   protected readonly seleccionado = signal<VistaProducto | null>(null);
   protected readonly hojaAbierta = signal(false);
 
@@ -111,6 +116,7 @@ export class InicioClientePage implements OnInit {
   }
 
   ngOnInit(): void {
+    void this.fidelidad.cargar();
     const dejarDeOirSesion = this.gestor.suscribir((sesion) =>
       this.usuario.set(sesion?.usuario ?? null),
     );

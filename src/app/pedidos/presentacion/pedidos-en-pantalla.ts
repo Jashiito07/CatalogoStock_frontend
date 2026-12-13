@@ -80,10 +80,10 @@ export class PedidosEnPantalla {
   }
 
   /** RF-PED-01: crea el pedido (también sin conexión) e intenta enviarlo enseguida. */
-  async crear(nota: string): Promise<PedidoApp> {
+  async crear(nota: string, usarPremio = false): Promise<PedidoApp> {
     const usuarioId = this.usuarioId();
     if (usuarioId === null) throw new Error('No hay una sesión iniciada.');
-    const pedido = await this.gestion.crearDesdeCarrito(usuarioId, nota);
+    const pedido = await this.gestion.crearDesdeCarrito(usuarioId, nota, usarPremio);
     await this.carrito.recargar();
     await this.recargar();
     void this.sincronizar();
