@@ -18,6 +18,8 @@ import { PedidosEnPantalla } from '../../pedidos/presentacion/pedidos-en-pantall
 import { descuentoEstimado, textoPremio, UnidadesConPrecio } from '../../fidelidad/dominio/fidelidad';
 import { EstadoFidelidad } from '../../fidelidad/presentacion/estado-fidelidad';
 import { CANTIDAD_MAXIMA, CANTIDAD_MINIMA } from '../dominio/carrito';
+import { descuentoPromociones, LineaParaPromocion, origenDeEncargo } from '../dominio/promociones';
+import { PromocionExplicadaComponent } from './promocion-explicada.component';
 import { AgregarPorCodigoComponent } from './agregar-por-codigo.component';
 import { CarritoEnPantalla } from './carrito-en-pantalla';
 import { recargarAlActualizarCatalogo } from './recargar-al-actualizar-catalogo';
@@ -47,6 +49,7 @@ import { aVistaEncargo, aVistaLinea, enDolares, VistaEncargo, VistaLinea } from 
     Textarea,
     BarraPestanasComponent,
     AgregarPorCodigoComponent,
+    PromocionExplicadaComponent,
   ],
   templateUrl: './carrito.page.html',
   styleUrl: './carrito.page.scss',
@@ -72,7 +75,48 @@ export class CarritoPage {
   protected readonly encargos = computed<VistaEncargo[]>(() => this.carrito.encargos().map(aVistaEncargo));
   protected readonly secciones = this.carrito.secciones;
   protected readonly subtotalEncargos = computed(() => enDolares(this.secciones().encargo.subtotal));
-  protected readonly total = computed(() => enDolares(this.carrito.total()));
+  /**
+   * D-137: promoción por productos iguales (estimada; la confirma el servidor). Stock 20 %, revista
+   * 10 % y revista 2x1 o SET 5 %, en una de cada par de unidades de la misma línea.
+   */
+  private readonly lineasPromocion = computed<LineaParaPromocion[]>(() => [
+    ...this.carrito
+      .lineas()
+      .filter((l) => l.disponible)
+      .map((l): LineaParaPromocion => ({ precio: l.precioActual, cantidad: l.item.cantidad, origen: 'STOCK' })),
+    ...this.carrito
+      .encargos()
+      .filter((e) => e.disponible)
+      .map(
+        (e): LineaParaPromocion => ({
+          precio: e.precioActual,
+          cantidad: e.item.cantidad,
+          origen: origenDeEncargo(e.item.codigos, e.item.dosPorUno),
+        }),
+      ),
+  ]);
+  private readonly descuentoPromocionEstimado = computed(() => descuentoPromociones(this.lineasPromocion()));
+  protected readonly descuentoPromo = computed(() => enDolares(this.descuentoPromocionEstimado()));
+  /** El producto del ejemplo de «Entiende el desct. por promo»: el primero disponible del carrito. */
+  protected readonly ejemploPromo = computed(() => {
+    const stock = this.carrito.lineas().find((l) => l.disponible);
+    if (stock) return { nombre: stock.item.nombre, precio: stock.precioActual, origen: 'STOCK' as const };
+    const encargo = this.carrito.encargos().find((e) => e.disponible);
+    if (encargo) {
+      return {
+        nombre: encargo.item.nombre,
+        precio: encargo.precioActual,
+        origen: origenDeEncargo(encargo.item.codigos, encargo.item.dosPorUno),
+      };
+    }
+    return null;
+  });
+  protected readonly verPromo = signal(false);
+  /** Total con la promoción (antes del premio de fidelidad). */
+  private readonly totalConPromocion = computed(() =>
+    this.carrito.total().restarHastaCero(this.descuentoPromocionEstimado()),
+  );
+  protected readonly total = computed(() => enDolares(this.totalConPromocion()));
   protected readonly vacio = computed(() => this.lineas().length === 0 && this.encargos().length === 0);
   protected readonly avisoPorEncargo = AVISO_POR_ENCARGO;
   private readonly pedidos = inject(PedidosEnPantalla);
@@ -115,7 +159,8 @@ export class CarritoPage {
   );
   protected readonly ahorro = computed(() => enDolares(this.ahorroEstimado()));
   protected readonly totalConPremio = computed(() =>
-    enDolares(this.carrito.total().restarHastaCero(this.ahorroEstimado())),
+    // D-137: primero la promoción y luego el premio (calculado sobre el precio completo, D-100).
+    enDolares(this.totalConPromocion().restarHastaCero(this.ahorroEstimado())),
   );
 
   protected textoUnidades(unidades: number): string {

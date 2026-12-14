@@ -297,8 +297,28 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     expect(elemento.querySelector('[data-prueba="subtotal"]')?.textContent).toContain('$12.50');
     expect(elemento.querySelector('[data-prueba="subtotal-encargo"]')?.textContent).toContain('$160.00');
     expect(elemento.textContent).toContain('Por encargo (5 unidades)');
-    expect(elemento.querySelector('[data-prueba="total-carrito"]')?.textContent).toContain('$172.50');
+    // D-137: 2 unidades del 2037 (revista, 39.00) → 10 % en la segunda = 3.90; total 172.50 − 3.90.
+    expect(elemento.querySelector('[data-prueba="descuento-promociones"]')?.textContent).toContain('$3.90');
+    expect(elemento.querySelector('[data-prueba="total-carrito"]')?.textContent).toContain('$168.60');
     expect(elemento.querySelector('[data-prueba="contador-carrito"]')?.textContent).toContain('6');
+  });
+
+  it('D-137: «Desct. por promociones» explica la promoción con un ejemplo del carrito', async () => {
+    await gestion.agregar(USUARIO, 'crema');
+    await gestion.agregar(USUARIO, 'crema');
+    const { fixture, elemento } = await abrir(CarritoPage);
+
+    // Stock: 2 cremas de 12.50 → 20 % en la segunda = 2.50; total 25.00 − 2.50.
+    expect(elemento.querySelector('[data-prueba="descuento-promociones"]')?.textContent).toContain('$2.50');
+    expect(elemento.querySelector('[data-prueba="total-carrito"]')?.textContent).toContain('$22.50');
+
+    elemento.querySelector<HTMLButtonElement>('#carrito-ver-promo')?.click();
+    await refrescar(fixture);
+    const aviso = document.body.querySelector('[data-prueba="promo-explicada"]');
+    expect(document.body.textContent).toContain('Entiende el desct. por promo con un ejemplo real');
+    expect(aviso?.textContent).toContain('Crema hidratante');
+    expect(aviso?.querySelector('[data-prueba="promo-dos"]')?.textContent).toContain('$22.50');
+    expect(aviso?.querySelector('[data-prueba="promo-descuento"]')?.textContent).toContain('$2.50');
   });
 
   it('F5b: un encargo cuyo código ya no está en el índice vigente no suma; quitarlo pide confirmación', async () => {

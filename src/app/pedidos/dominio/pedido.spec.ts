@@ -20,8 +20,10 @@ describe('Pedido en la app (F6, D-95, D-117)', () => {
     expect([pedido.subtotalInmediata.aTexto(), pedido.subtotalEncargo.aTexto(), pedido.total.aTexto()]).toEqual([
       '25.00',
       '39.00',
-      '64.00',
+      '61.50',
     ]);
+    // D-137: la promoción estimada del carrito (20 % de la 2.ª Crema) hasta que responda el servidor.
+    expect(pedido.descuentoPromociones.aTexto()).toBe('2.50');
     expect(solicitud).toMatchObject({ idCambio: ID, nota: 'Lo recojo', creadoEnDispositivo: '2026-12-08T15:00:00.000Z' });
     expect(() => nuevoPedido(ID, [], null, new Date())).toThrow('no tiene productos disponibles');
   });
@@ -41,6 +43,23 @@ describe('Pedido en la app (F6, D-95, D-117)', () => {
     const oficial = desdeServidor(servidor, ID);
     expect(oficial).toMatchObject({ clave: ID, numero: 'P-000001', estado: 'RECIBIDO', envio: 'ENVIADO', enRevision: true });
     expect(oficial.total.aTexto()).toBe('64.00');
+  });
+
+  it('D-137: el pedido local estima la promoción como el carrito (revista 10 %, 2x1 o SET 5 %)', () => {
+    const precio = Dinero.desdeTexto('20.00');
+    const { pedido: local } = nuevoPedido(
+      ID,
+      [
+        { tipo: 'ENCARGO', catalogoId: 'c1', codigos: ['1'], nombre: 'Revista', cantidad: 2, precio },
+        { tipo: 'ENCARGO', catalogoId: 'c1', codigos: ['2'], nombre: '2x1', cantidad: 2, precio, dosPorUno: true },
+        { tipo: 'ENCARGO', catalogoId: 'c1', codigos: ['3', '4'], nombre: 'SET', cantidad: 3, precio },
+      ],
+      null,
+      new Date(),
+    );
+    // 10 % de 20 + 5 % de 20 + 5 % de 20 (3 unidades: un solo par).
+    expect(local.descuentoPromociones.aTexto()).toBe('4.00');
+    expect(local.total.aTexto()).toBe('136.00');
   });
 
   it('PA-04: Entregado y Cancelado no se cancelan', () => {
@@ -82,6 +101,16 @@ describe('Pedido en la app (F6, D-95, D-117)', () => {
       expect(desdeServidor(anterior as unknown as typeof servidor, ID)).toMatchObject({ premioFidelidad: false });
       expect(esPedidoServidor({ ...servidor, descuentoFidelidad: 6.25 })).toBe(false);
       expect(esPedidoServidor({ ...servidor, premioFidelidad: 'si' })).toBe(false);
+    });
+
+    it('D-137: la copia del servidor trae la promoción; un servidor anterior sin ella queda en 0', () => {
+      const servidor = pedidoServidor(solicitud, { descuentoPromociones: '2.50', total: '61.50' });
+      expect(esPedidoServidor(servidor)).toBe(true);
+      expect(desdeServidor(servidor, ID).descuentoPromociones.aTexto()).toBe('2.50');
+      const anterior: Record<string, unknown> = { ...servidor };
+      delete anterior['descuentoPromociones'];
+      expect(desdeServidor(anterior as unknown as typeof servidor, ID).descuentoPromociones.aTexto()).toBe('0.00');
+      expect(esPedidoServidor({ ...servidor, descuentoPromociones: 2.5 })).toBe(false);
     });
   });
 });

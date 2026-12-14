@@ -1,0 +1,56 @@
+/* D-137: el ejemplo de la promoción, como el de la revista digital de la marca. */
+.promo {
+  display: grid;
+  gap: var(--cs-espacio-3);
+  justify-items: center;
+  text-align: center;
+}
+
+.promo__icono {
+  font-size: 2rem;
+}
+
+.promo__texto {
+  margin: 0;
+}
+
+.promo__tabla {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: var(--cs-espacio-1);
+
+  caption {
+    padding-bottom: var(--cs-espacio-1);
+    font-weight: 700;
+  }
+
+  th,
+  td {
+    padding: var(--cs-espacio-2);
+    text-align: right;
+  }
+
+  td {
+    white-space: nowrap;
+  }
+
+  th[scope='row'] {
+    text-align: left;
+  }
+
+  thead th {
+    background: var(--cs-sup2);
+    border-radius: var(--cs-radio-control);
+  }
+}
+
+/* El descuento en el color de error de PrimeNG, como en la marca (RNF-11). */
+.promo__descuento td {
+  color: var(--cs-mal);
+}
+
+.promo__reglas {
+  margin: 0;
+  padding-left: var(--cs-espacio-4);
+  text-align: left;
+}

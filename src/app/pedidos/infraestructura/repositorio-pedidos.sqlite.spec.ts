@@ -58,4 +58,12 @@ describe('RepositorioPedidosSqlite (migración 007, RNF-08)', () => {
     );
     expect([conPremio.premioFidelidad, conPremio.descuentoFidelidad.aTexto()]).toEqual([true, '6.25']);
   });
+
+  it('D-137: guarda la promoción; un pedido guardado antes de ella queda en 0', () => {
+    const viejo = JSON.parse(aJson(pedido)) as Record<string, unknown>;
+    delete viejo['descuentoPromociones'];
+    expect(desdeJson(JSON.stringify(viejo), 'ENVIADO', null).descuentoPromociones.aTexto()).toBe('0.00');
+    const conPromo = desdeJson(aJson({ ...pedido, descuentoPromociones: Dinero.desdeTexto('2.50') }), 'ENVIADO', null);
+    expect(conPromo.descuentoPromociones.aTexto()).toBe('2.50');
+  });
 });

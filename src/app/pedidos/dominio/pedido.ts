@@ -1,4 +1,5 @@
 import { Dinero } from '../../compartido/dominio/dinero';
+import { descuentoPromociones, origenDeEncargo } from '../../carrito/dominio/promociones';
 
 /**
  * Pedidos del Cliente en la app (F6; contrato pedidos.md; D-95, D-113 a D-117). Dominio puro: sin
@@ -82,7 +83,12 @@ export interface PedidoApp {
   readonly premioFidelidad: boolean;
   /** FID (D-100): descuento que aplicó el servidor; 0 mientras no llega. */
   readonly descuentoFidelidad: Dinero;
-  /** Lo que se paga: subtotal menos el descuento de fidelidad. */
+  /**
+   * D-137: promoción por productos iguales. Mientras el pedido no llega al servidor es la estimada
+   * del carrito; después, la que aplicó el servidor (RN-07).
+   */
+  readonly descuentoPromociones: Dinero;
+  /** Lo que se paga: subtotal, menos la promoción (D-137) y el descuento de fidelidad. */
   readonly total: Dinero;
   readonly creadoEn: string;
   readonly cancelado: { readonly por: string; readonly motivo: string | null } | null;
@@ -107,6 +113,8 @@ export type LineaParaPedir =
       readonly nombre: string;
       readonly cantidad: number;
       readonly precio: Dinero;
+      /** D-109: oferta 2x1 de la revista (D-137: su promoción es del 5 %). */
+      readonly dosPorUno?: boolean;
     };
 
 /** Cuerpo de `POST /pedidos` (contrato pedidos.md). */
@@ -148,6 +156,14 @@ export function nuevoPedido(
     Dinero.total(lineas.filter((l) => l.tipo === tipo).map((l) => l.precio.multiplicar(l.cantidad)));
   const subtotalInmediata = total('INMEDIATA');
   const subtotalEncargo = total('ENCARGO');
+  // D-137: la misma promoción que mostró el carrito, hasta que el servidor dé la oficial.
+  const promocion = descuentoPromociones(
+    lineas.map((l) => ({
+      precio: l.precio,
+      cantidad: l.cantidad,
+      origen: l.tipo === 'INMEDIATA' ? 'STOCK' : origenDeEncargo(l.codigos, l.dosPorUno === true),
+    })),
+  );
   const creadoEn = ahora.toISOString();
   return {
     pedido: {
@@ -162,7 +178,8 @@ export function nuevoPedido(
       subtotalEncargo,
       premioFidelidad: usarPremio,
       descuentoFidelidad: Dinero.cero(),
-      total: subtotalInmediata.sumar(subtotalEncargo),
+      descuentoPromociones: promocion,
+      total: subtotalInmediata.sumar(subtotalEncargo).restarHastaCero(promocion),
       creadoEn,
       cancelado: null,
       envio: 'PENDIENTE',
@@ -211,6 +228,8 @@ export interface PedidoServidor {
   /** FID: opcionales para tolerar un servidor anterior. */
   readonly premioFidelidad?: boolean;
   readonly descuentoFidelidad?: string;
+  /** D-137: opcional para tolerar un servidor anterior. */
+  readonly descuentoPromociones?: string;
   readonly total: string;
   readonly creadoEnDispositivo: string;
   readonly cancelacion: { readonly por: string; readonly motivo: string | null } | null;
@@ -241,6 +260,7 @@ export function desdeServidor(servidor: PedidoServidor, clave: string): PedidoAp
     subtotalEncargo: Dinero.desdeTexto(servidor.subtotalEncargo),
     premioFidelidad: servidor.premioFidelidad ?? false,
     descuentoFidelidad: Dinero.desdeTexto(servidor.descuentoFidelidad ?? '0'),
+    descuentoPromociones: Dinero.desdeTexto(servidor.descuentoPromociones ?? '0'),
     total: Dinero.desdeTexto(servidor.total),
     creadoEn: servidor.creadoEnDispositivo,
     cancelado: servidor.cancelacion === null ? null : { por: servidor.cancelacion.por, motivo: servidor.cancelacion.motivo },
@@ -295,6 +315,7 @@ export function esPedidoServidor(valor: unknown): valor is PedidoServidor {
     esDineroTexto(p['subtotalEncargo']) &&
     (p['premioFidelidad'] === undefined || typeof p['premioFidelidad'] === 'boolean') &&
     (p['descuentoFidelidad'] === undefined || esDineroTexto(p['descuentoFidelidad'])) &&
+    (p['descuentoPromociones'] === undefined || esDineroTexto(p['descuentoPromociones'])) &&
     esDineroTexto(p['total']) &&
     esTexto(p['creadoEnDispositivo']) &&
     (cancelacion === null ||

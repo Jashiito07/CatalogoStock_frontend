@@ -84,6 +84,13 @@
       }
 
       <p-card class="pedidos__resumen">
+        @if (pedido.promociones; as promociones) {
+          <!-- D-137: promoción por productos iguales que aplicó el servidor. -->
+          <div class="pedidos__fila" data-prueba="promociones-pedido">
+            <span><i class="pi pi-tag" aria-hidden="true"></i> Desct. por promociones</span>
+            <strong class="cs-cifra">−{{ promociones }}</strong>
+          </div>
+        }
         @if (pedido.premio; as premio) {
           <!-- FID (D-99, D-100): el premio de fidelidad del pedido. -->
           <div class="pedidos__fila" data-prueba="premio-pedido">

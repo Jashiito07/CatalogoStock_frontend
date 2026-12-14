@@ -204,3 +204,13 @@
     white-space: nowrap;
   }
 }
+
+/* D-137: «Desct. por promociones» con el botón del ejemplo. */
+.carrito__promo {
+  display: inline-flex;
+  align-items: center;
+}
+
+.carrito__monto-promo {
+  white-space: nowrap;
+}
