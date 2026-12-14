@@ -17,10 +17,37 @@ export const ES_ANDROID_GOOGLE = new InjectionToken<boolean>('ES_ANDROID_GOOGLE'
   factory: () => Capacitor.isNativePlatform(),
 });
 
+/**
+ * DEC-91: en el navegador, Google solo acepta su ventana en direcciones `https` o en la propia PC
+ * (`localhost`). Devuelve el origen si se puede usar Google ahí; `null` si no (p. ej. por la IP de
+ * la PC desde el celular: `http://192.168.1.3:4300`).
+ */
+export function origenWebParaGoogle(origen: string): string | null {
+  try {
+    const url = new URL(origen);
+    const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    return url.protocol === 'https:' || (url.protocol === 'http:' && local) ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/** DEC-91: el origen web donde se puede usar Google; `null` en Android o donde Google no lo permite. */
+export const ORIGEN_WEB_GOOGLE = new InjectionToken<string | null>('ORIGEN_WEB_GOOGLE', {
+  providedIn: 'root',
+  factory: () =>
+    Capacitor.isNativePlatform() || typeof location === 'undefined' ? null : origenWebParaGoogle(location.origin),
+});
+
 /** Lo que se usa del plugin `@capgo/capacitor-social-login` (se reemplaza en las pruebas). */
 export interface PluginInicioSocial {
   initialize(opciones: {
-    google: { webClientId: string; skipAuthOnlyAuthorizationAfterSignIn?: boolean };
+    google: {
+      webClientId: string;
+      skipAuthOnlyAuthorizationAfterSignIn?: boolean;
+      mode?: 'online';
+      redirectUrl?: string;
+    };
   }): Promise<void>;
   login(opciones: { provider: 'google'; options: Record<string, never> }): Promise<{
     result?: { idToken?: string | null };
@@ -57,7 +84,10 @@ function esCancelacion(error: unknown): boolean {
 export class ProveedorGoogleCapacitor implements ProveedorGoogle {
   private readonly idCliente = inject(ID_CLIENTE_WEB_GOOGLE);
   private readonly cargarPlugin = inject(PLUGIN_INICIO_SOCIAL);
-  readonly disponible = inject(ES_ANDROID_GOOGLE) && !!this.idCliente;
+  private readonly android = inject(ES_ANDROID_GOOGLE);
+  private readonly origenWeb = inject(ORIGEN_WEB_GOOGLE);
+  /** En Android; y, desde DEC-91, en el navegador de la PC (`localhost`) o con `https`. */
+  readonly disponible = (this.android || this.origenWeb !== null) && !!this.idCliente;
 
   private inicializado: Promise<PluginInicioSocial> | null = null;
 
@@ -84,7 +114,10 @@ export class ProveedorGoogleCapacitor implements ProveedorGoogle {
     this.inicializado ??= this.cargarPlugin()
       .then(async (plugin) => {
         await plugin.initialize({
-          google: { webClientId: idCliente, skipAuthOnlyAuthorizationAfterSignIn: true },
+          google: this.android
+            ? { webClientId: idCliente, skipAuthOnlyAuthorizationAfterSignIn: true }
+            : // DEC-91: en la web, ventana de Google que vuelve a la raíz de la app (main.ts la cierra).
+              { webClientId: idCliente, mode: 'online', redirectUrl: `${this.origenWeb}/` },
         });
         return plugin;
       })
