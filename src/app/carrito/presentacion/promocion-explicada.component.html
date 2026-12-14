@@ -1,0 +1,54 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [modal]="true"
+  [dismissableMask]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(32rem, 94vw)' }"
+  header="Entiende el desct. por promo con un ejemplo real"
+>
+  <div class="promo" data-prueba="promo-explicada">
+    <i class="pi pi-info-circle promo__icono" aria-hidden="true"></i>
+    <p class="promo__texto">
+      En esta promoción, si agregas <strong>dos unidades del mismo producto</strong> se genera un descuento extra
+      en la segunda.
+    </p>
+
+    <table class="promo__tabla" [attr.aria-label]="'Ejemplo con ' + titulo()">
+      <caption>{{ titulo() }}</caption>
+      <thead>
+        <tr>
+          <td></td>
+          <th scope="col">1 ud.</th>
+          <th scope="col">2 uds.</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Precio</th>
+          <td class="cs-cifra">{{ ejemplo().una }}</td>
+          <td class="cs-cifra">{{ ejemplo().dos }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Por promoción</th>
+          <td class="cs-cifra">{{ ejemplo().una }}</td>
+          <td class="cs-cifra" data-prueba="promo-dos">{{ ejemplo().dosConPromocion }}</td>
+        </tr>
+        <tr class="promo__descuento">
+          <th scope="row">Descuento por promociones</th>
+          <td class="cs-cifra">−$0.00</td>
+          <td class="cs-cifra" data-prueba="promo-descuento">−{{ ejemplo().descuento }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <ul class="promo__reglas">
+      <li>Productos en stock (entrega inmediata): <strong>{{ porcentajes.stock }} %</strong> en la segunda unidad.</li>
+      <li>Productos de la revista: <strong>{{ porcentajes.revista }} %</strong> en la segunda unidad.</li>
+      <li>Revista en oferta 2x1 o SET: <strong>{{ porcentajes.oferta }} %</strong> en la segunda.</li>
+      <li>Con 3 o más, se descuenta una de cada par (la 2.ª, la 4.ª…). Solo entre productos iguales.</li>
+    </ul>
+    <p class="cs-ayuda">El descuento final lo confirma tu vendedor al recibir el pedido.</p>
+  </div>
+</p-dialog>

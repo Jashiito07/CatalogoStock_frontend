@@ -25,7 +25,8 @@ import {
   otraParteDe,
   partesDelSet,
 } from '../../dominio/codigo-encargo';
-import { BotonPedir, etiquetaOpcion } from '../../dominio/pedir-revista';
+import { BotonPedir, etiquetaEn, recorteDe } from '../../dominio/pedir-revista';
+import { FotoRecorteComponent } from './foto-recorte.component';
 
 /** Una opción de una lista desplegable de la tarjeta. */
 interface OpcionLista {
@@ -42,7 +43,7 @@ interface OpcionLista {
  */
 @Component({
   selector: 'app-tarjeta-pedir',
-  imports: [FormsModule, ButtonDirective, InputNumber, Message, Select],
+  imports: [FormsModule, ButtonDirective, FotoRecorteComponent, InputNumber, Message, Select],
   templateUrl: './tarjeta-pedir.component.html',
   styleUrl: './tarjeta-pedir.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,8 +55,10 @@ export class TarjetaPedirComponent {
   readonly boton = input.required<BotonPedir>();
   /** Todos los códigos del catálogo, para buscar la otra parte de un SET. */
   readonly codigosCatalogo = input<readonly CodigoEncargo[]>([]);
-  /** Se agregó al pedido (la página cierra la tarjeta). */
-  readonly agregado = output<void>();
+  /** REV2: la página donde está el producto (para su foto); `null` si no está descargada. */
+  readonly imagenPagina = input<string | null>(null);
+  /** Se agregó al pedido: la página cierra la ficha y muestra «¡Agregado con éxito!» (RNF-12). */
+  readonly agregado = output<{ readonly codigo: CodigoEncargo; readonly cantidad: number }>();
 
   protected readonly avisoPorEncargo = AVISO_POR_ENCARGO;
   protected readonly notaDosPorUno = NOTA_DOS_POR_UNO;
@@ -68,9 +71,34 @@ export class TarjetaPedirComponent {
     const opciones = this.boton().opciones;
     return opciones.find((c) => c.codigo === this.codigoElegido()) ?? opciones[0];
   });
-  protected readonly opciones = computed<OpcionLista[]>(() =>
-    this.boton().opciones.map((c) => ({ etiqueta: `${etiquetaOpcion(c)} · Código ${c.codigo}`, codigo: c.codigo })),
+  /** REV2: las opciones como muestras: con su color si se conoce; si no, con su nombre. */
+  protected readonly muestras = computed(() =>
+    this.boton().opciones.map((c) => ({
+      codigo: c.codigo,
+      etiqueta: etiquetaEn(this.boton(), c),
+      color: c.color ?? null,
+    })),
   );
+  /**
+   * Si las opciones tienen color (tonos), la cuadrícula es de círculos; la que no lo tiene va con sus
+   * iniciales. Sin colores (tallas, versiones), van píldoras con el nombre.
+   */
+  protected readonly todasConColor = computed(() => {
+    const muestras = this.muestras();
+    return muestras.filter((m) => m.color !== null).length * 2 >= muestras.length;
+  });
+
+  protected iniciales(etiqueta: string): string {
+    return etiqueta
+      .replace(/[^\p{L}\p{N}\s]/gu, '')
+      .split(/\s+/)
+      .filter((p) => p.length > 0)
+      .slice(0, 2)
+      .map((p) => p[0].toLocaleUpperCase('es'))
+      .join('');
+  }
+  protected readonly etiquetaElegida = computed(() => etiquetaEn(this.boton(), this.elegido()));
+  protected readonly recorte = computed(() => recorteDe(this.boton(), this.elegido()));
 
   /** D-111: las opciones de la otra parte del SET (vacío si no es un SET de combinación). */
   protected readonly otrasPartes = computed(() => otraParteDe(this.elegido(), this.codigosCatalogo()));
@@ -126,14 +154,8 @@ export class TarjetaPedirComponent {
         });
         return;
       }
-      // RNF-12: aviso al agregar; el contador de «Mi pedido» se actualiza solo.
-      this.mensajes.add({
-        severity: 'success',
-        summary: 'Añadido a tu pedido',
-        detail: 'Está en la sección «Por encargo» de tu carrito.',
-        life: 3000,
-      });
-      this.agregado.emit();
+      // RNF-12: la página muestra «¡Agregado con éxito!»; el contador de «Mi pedido» se actualiza solo.
+      this.agregado.emit({ codigo: this.elegido(), cantidad: this.cantidad() });
     } catch {
       this.mensajes.add({
         severity: 'error',

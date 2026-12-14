@@ -1,63 +1,122 @@
-/* D-119, parte D: la lámina mide lo mismo que su imagen; los botones van en % de la página. */
+/* REV2: la página ocupa el ancho del visor; los botones van en % encima de ella. */
 :host {
   position: relative;
-  flex: none;
-}
-
-/* Las páginas se miden contra el visor (contenedor con cqw y cqh). */
-.revista__pagina {
   display: block;
-  max-width: 100cqw;
-  max-height: 100cqh;
-  object-fit: contain;
+  width: 100%;
+}
+
+.lamina__imagen {
+  display: block;
+  width: 100%;
+  height: auto;
   background: var(--cs-superficie);
-  box-shadow: var(--cs-sombra);
+  user-select: none;
 }
 
-:host(.lamina--doble) .revista__pagina {
-  max-width: calc(50cqw - 1px);
-}
-
-:host(.lamina--ampliada) {
+/* Mientras llega la imagen: el alto aproximado de una página de revista. */
+.lamina__vacia {
+  display: grid;
+  place-items: center;
+  gap: var(--cs-espacio-2);
   width: 100%;
+  aspect-ratio: 1400 / 1812;
+  color: var(--cs-texto-secundario);
+  background: var(--cs-sup2);
 }
 
-:host(.lamina--ampliada.lamina--doble) {
-  width: 50%;
+.lamina__vacia--fallo {
+  align-content: center;
+  text-align: center;
 }
 
-:host(.lamina--ampliada) .revista__pagina {
-  width: 100%;
-  max-width: none;
-  max-height: none;
+.lamina__reintentar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-espacio-2);
+  min-height: var(--cs-tactil-minimo);
+  padding: 0 var(--cs-espacio-4);
+  font: inherit;
+  color: var(--cs-pri-t);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--cs-borde);
+  border-radius: var(--cs-radio-pildora);
 }
 
-/* «Pedir» sobre el producto: blanco sobre el primario (5.17:1, RNF-11). */
-.revista__pedir {
+/*
+ * «Pedir»: círculo oscuro con la manito que se despliega solo en una píldora con el texto (blanco
+ * sobre oscuro, 10:1 o más, RNF-11). Se abre uno tras otro (--retraso) al ver la página.
+ */
+.lamina__pedir {
   position: absolute;
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.3rem 0.6rem;
+  min-height: 2.5rem;
+  padding: 0.2rem;
   font: inherit;
-  font-size: var(--cs-texto-xs);
+  font-size: var(--cs-texto-sm);
   font-weight: 700;
   line-height: 1;
-  color: var(--cs-sobre-pri);
+  color: var(--cs-sobre-pedir);
   white-space: nowrap;
   cursor: pointer;
-  background: var(--cs-pri);
-  border: 2px solid var(--cs-sobre-pri);
+  background: var(--cs-pedir);
+  border: 0;
   border-radius: var(--cs-radio-pildora);
   box-shadow: var(--cs-sombra);
   transform: translate(-50%, -50%);
+  transition: transform var(--cs-duracion-corta) var(--cs-curva);
 
-  &:hover {
-    background: var(--p-primary-hover-color, var(--cs-pri));
+  &:active {
+    transform: translate(-50%, -50%) scale(0.95);
   }
 
   &:focus-visible {
-    outline: 3px solid var(--cs-texto);
+    outline: 3px solid var(--cs-sec);
     outline-offset: 2px;
+  }
+}
+
+/* La manito, en su círculo un poco más claro (como en la revista de la marca). */
+.lamina__manito {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  background: var(--cs-borde-pedir);
+  border-radius: 50%;
+
+  svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+/* El texto «Pedir» está cerrado hasta que la página se ve; luego se abre y se queda abierto. */
+.lamina__texto-pedir {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-width 420ms var(--cs-curva) var(--retraso, 0ms),
+    opacity 300ms var(--cs-curva) var(--retraso, 0ms),
+    padding 420ms var(--cs-curva) var(--retraso, 0ms);
+}
+
+.lamina__pedir--abierto .lamina__texto-pedir {
+  max-width: 4.5rem;
+  padding: 0 0.7rem 0 0.45rem;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamina__texto-pedir {
+    transition: none;
   }
 }

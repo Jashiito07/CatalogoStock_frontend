@@ -1,0 +1,78 @@
+:host {
+  display: block;
+}
+
+/* Productos de la página: tarjetas pequeñas que se deslizan de lado. */
+.productos {
+  display: flex;
+  gap: var(--cs-espacio-2);
+  margin: 0;
+  padding: var(--cs-espacio-2) var(--cs-espacio-3) var(--cs-espacio-3);
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+li {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.producto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-1);
+  width: 8.5rem;
+  height: 100%;
+  padding: var(--cs-espacio-2);
+  font: inherit;
+  text-align: left;
+  color: var(--cs-texto);
+  cursor: pointer;
+  background: var(--cs-superficie);
+  border: 1px solid var(--cs-borde);
+  border-radius: var(--cs-radio-tarjeta);
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-sec);
+    outline-offset: 2px;
+  }
+}
+
+.producto-foto {
+  height: 6.5rem;
+  aspect-ratio: auto !important;
+}
+
+.producto-nombre {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--cs-texto-xs);
+  line-height: 1.3;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.producto-precio {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-espacio-1);
+  font-weight: 700;
+}
+
+/* Insignia de oferta: fondo de acento con texto oscuro (RNF-11). */
+.producto-oferta {
+  padding: 0.1rem 0.4rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--cs-sobre-acento);
+  background: var(--cs-acento);
+  border-radius: var(--cs-radio-pildora);
+}
+
+.producto-opciones {
+  font-size: var(--cs-texto-xs);
+  color: var(--cs-sec-t);
+}
+

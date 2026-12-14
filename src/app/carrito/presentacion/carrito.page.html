@@ -221,6 +221,25 @@
               <strong class="cs-cifra" data-prueba="subtotal-encargo">{{ subtotalEncargos() }}</strong>
             </div>
           }
+          <!-- D-137: promoción por productos iguales, con su ejemplo como en la revista de la marca. -->
+          <div class="carrito__subtotal">
+            <span class="carrito__promo">
+              Desct. por promociones
+              <button
+                pButton
+                type="button"
+                id="carrito-ver-promo"
+                [text]="true"
+                [rounded]="true"
+                severity="secondary"
+                aria-label="¿Cómo funciona el descuento por promociones?"
+                (click)="verPromo.set(true)"
+              >
+                <i class="pi pi-info-circle" aria-hidden="true"></i>
+              </button>
+            </span>
+            <strong class="cs-cifra carrito__monto-promo" data-prueba="descuento-promociones">−{{ descuentoPromo() }}</strong>
+          </div>
           <div class="carrito__subtotal carrito__subtotal--total">
             <span>Total</span>
             <strong class="cs-cifra" data-prueba="total-carrito">{{ total() }}</strong>
@@ -300,3 +319,10 @@
 </ion-footer>
 
 <p-confirmdialog key="carrito" />
+
+<app-promocion-explicada
+  [(visible)]="verPromo"
+  [nombre]="ejemploPromo()?.nombre ?? null"
+  [precio]="ejemploPromo()?.precio ?? null"
+  [origen]="ejemploPromo()?.origen ?? 'STOCK'"
+/>

@@ -1,0 +1,37 @@
+:host {
+  display: block;
+  flex: none;
+}
+
+/* REV2: pestañas por marca (como en la revista digital de la marca). */
+.marcas {
+  display: flex;
+  flex: none;
+  gap: var(--cs-espacio-2);
+  padding: var(--cs-espacio-2) var(--cs-espacio-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--cs-borde);
+}
+
+.marca {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 var(--cs-espacio-4);
+  font-size: var(--cs-texto-sm);
+  font-weight: 600;
+  color: var(--cs-texto);
+  text-decoration: none;
+  background: var(--cs-superficie);
+  border: 1px solid var(--cs-borde);
+  border-radius: var(--cs-radio-pildora);
+}
+
+.marca--actual {
+  color: var(--cs-sobre-sec);
+  background: var(--cs-sec);
+  border-color: var(--cs-sec);
+}
+

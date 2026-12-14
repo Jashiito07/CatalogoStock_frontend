@@ -1,0 +1,42 @@
+<section class="exito" data-prueba="agregado-exito" aria-labelledby="exito-titulo">
+  <header class="exito__cabecera">
+    <i class="pi pi-check-circle exito__icono" aria-hidden="true"></i>
+    <h2 class="exito__titulo" id="exito-titulo">¡Agregado con éxito!</h2>
+    <button
+      pButton
+      type="button"
+      [rounded]="true"
+      [text]="true"
+      severity="secondary"
+      aria-label="Cerrar"
+      (click)="seguir.emit()"
+    >
+      <i class="pi pi-times" aria-hidden="true"></i>
+    </button>
+  </header>
+
+  <div class="exito__producto">
+    <app-foto-recorte
+      class="exito__foto"
+      [imagen]="imagenPagina()"
+      [recorte]="agregado().recorte"
+      [descripcion]="'Foto de ' + agregado().codigo.nombre"
+    />
+    <span class="exito__nombre">
+      {{ agregado().codigo.nombre }}
+      @if (agregado().cantidad > 1) {
+        <span class="exito__cantidad">× {{ agregado().cantidad }}</span>
+      }
+    </span>
+    <span class="exito__precio cs-cifra" data-prueba="exito-precio">{{ total() }}</span>
+  </div>
+
+  <footer class="exito__acciones">
+    <button pButton type="button" id="exito-seguir" [link]="true" class="exito__seguir" (click)="seguir.emit()">
+      Seguir explorando
+    </button>
+    <button pButton type="button" id="exito-revisar" [rounded]="true" class="exito__revisar" (click)="revisar.emit()">
+      Revisar mi pedido
+    </button>
+  </footer>
+</section>

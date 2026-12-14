@@ -74,139 +74,129 @@
         </div>
       }
       @case ('lista') {
-        <section
-          class="revista__visor"
-          [class.revista__visor--ampliada]="ampliada()"
-          aria-roledescription="revista"
-          [attr.aria-label]="'Página ' + contador()"
-          (pointerdown)="alTocar($event)"
-          (pointermove)="alMover($event)"
-          (pointerup)="alSoltar($event)"
-          (pointercancel)="alCancelar($event)"
-          (dblclick)="alDobleToque()"
-        >
-          <div
-            class="revista__pliego"
-            [class.revista__pliego--doble]="actuales().length === 2"
-            [style.width.%]="ampliada() ? zoom() * 100 : null"
-          >
-            @for (numero of actuales(); track numero) {
-              @let imagen = estado.imagen(numero, 'grande');
-              @if (imagen !== null) {
-                <app-lamina-revista
-                  [numero]="numero"
+        @if (estado.pestanas().length > 1) {
+          <!-- REV2: una pestaña por marca, como en la revista digital de la marca. -->
+          <app-marcas-revista [pestanas]="estado.pestanas()" [actual]="id()" />
+        }
+
+        <section #listaPaginas class="revista__feed" aria-roledescription="revista" [attr.aria-label]="'Página ' + contador()">
+          @for (p of estado.paginas(); track p.numero) {
+            @let colocados = estado.colocados(p.numero);
+            @let imagen = estado.imagen(p.numero, 'grande');
+            <article
+              class="revista__hoja-pagina"
+              [id]="'revista-pagina-' + p.numero"
+              appObservarVisible
+              [margenVisible]="margenDescarga"
+              (visible)="alAcercar(p.numero, $event)"
+            >
+              <app-lamina-revista
+                appObservarVisible
+                (visible)="alVer(p.numero, $event)"
+                [desplegar]="vistas().has(p.numero)"
+                [numero]="p.numero"
+                [imagen]="imagen"
+                [fallo]="estado.fallo(p.numero, 'grande')"
+                [botones]="colocados"
+                (pedir)="abrirTarjeta($event)"
+                (reintentar)="estado.reintentar(p.numero, 'grande')"
+              />
+              @if (colocados.length > 0) {
+                <!-- REV2: los productos de esta página, con su foto y su precio. -->
+                <app-productos-pagina
+                  [numero]="p.numero"
                   [imagen]="imagen"
-                  [botones]="estado.botones(numero)"
-                  [doble]="actuales().length === 2"
-                  [ampliada]="ampliada()"
+                  [botones]="colocados"
                   (pedir)="abrirTarjeta($event)"
                 />
-              } @else if (estado.fallo(numero, 'grande')) {
-                <div class="revista__pagina revista__pagina--fallo">
-                  <p>No se pudo cargar la página {{ numero }}.</p>
-                  <button
-                    pButton
-                    type="button"
-                    severity="secondary"
-                    [outlined]="true"
-                    [rounded]="true"
-                    (click)="estado.reintentar(numero, 'grande')"
-                  >
-                    <i class="pi pi-refresh" aria-hidden="true"></i>
-                    Reintentar
-                  </button>
-                </div>
-              } @else {
-                <p-skeleton
-                  styleClass="revista__pagina revista__pagina--cargando"
-                  [attr.aria-label]="'Cargando la página ' + numero"
-                />
               }
-            }
-          </div>
+            </article>
+          }
         </section>
 
-        <nav class="revista__controles" aria-label="Controles de la revista">
+        <!-- REV2: contador flotante (abre todas las páginas) y botón para volver arriba. -->
+        <div class="revista__flotantes">
           <button
-            pButton
-            type="button"
-            class="revista__anterior"
-            [rounded]="true"
-            [text]="true"
-            severity="secondary"
-            aria-label="Página anterior"
-            [disabled]="!hayAnterior()"
-            (click)="anterior()"
-          >
-            <i class="pi pi-chevron-left" aria-hidden="true"></i>
-          </button>
-          <button
-            pButton
             type="button"
             class="revista__contador"
-            [rounded]="true"
-            [outlined]="true"
             [attr.aria-label]="'Página ' + contador() + '. Ver todas las páginas'"
             (click)="abrirPaginas()"
           >
             <i class="pi pi-th-large" aria-hidden="true"></i>
             {{ contador() }}
           </button>
-          <button
-            pButton
-            type="button"
-            class="revista__siguiente"
-            [rounded]="true"
-            [text]="true"
-            severity="secondary"
-            aria-label="Página siguiente"
-            [disabled]="!haySiguiente()"
-            (click)="siguiente()"
-          >
-            <i class="pi pi-chevron-right" aria-hidden="true"></i>
-          </button>
-          <span class="revista__separador" aria-hidden="true"></span>
-          <button
-            pButton
-            type="button"
-            [rounded]="true"
-            [text]="true"
-            severity="secondary"
-            aria-label="Alejar"
-            [disabled]="zoom() <= zoomMinimo"
-            (click)="alejar()"
-          >
-            <i class="pi pi-search-minus" aria-hidden="true"></i>
-          </button>
-          <button
-            pButton
-            type="button"
-            [rounded]="true"
-            [text]="true"
-            severity="secondary"
-            aria-label="Acercar"
-            [disabled]="zoom() >= zoomMaximo"
-            (click)="acercar()"
-          >
-            <i class="pi pi-search-plus" aria-hidden="true"></i>
-          </button>
-        </nav>
+          @if (pagina() > 1) {
+            <button type="button" class="revista__arriba" aria-label="Volver a la primera página" (click)="arriba()">
+              <i class="pi pi-arrow-up" aria-hidden="true"></i>
+            </button>
+          }
+        </div>
+
+        <!-- REV2: tarjeta flotante del producto, como en la revista digital de la marca. -->
+        <p-dialog
+          [visible]="rapida() !== null"
+          (visibleChange)="$event || rapida.set(null)"
+          [modal]="true"
+          [dismissableMask]="true"
+          [showHeader]="false"
+          [draggable]="false"
+          [resizable]="false"
+          [closeOnEscape]="true"
+          styleClass="revista__flotante"
+          [style]="{ width: 'min(21rem, 90vw)' }"
+          ariaLabelledBy="rapida-nombre"
+        >
+          @if (rapida(); as boton) {
+            <app-vista-rapida
+              [boton]="boton"
+              [imagenPagina]="estado.imagen(boton.pagina, 'grande')"
+              [ocupado]="agregandoRapido()"
+              (loQuiero)="loQuiero(boton)"
+              (verDetalle)="verDetalle(boton)"
+              (cerrar)="rapida.set(null)"
+            />
+          }
+        </p-dialog>
 
         <p-drawer
           [visible]="tarjeta() !== null"
           (visibleChange)="$event || cerrarTarjeta()"
           position="bottom"
-          header="Pedir"
+          [header]="tarjeta()?.nombre ?? 'Pedir'"
           styleClass="revista__hoja revista__hoja--tarjeta"
         >
           @if (tarjeta(); as boton) {
             <app-tarjeta-pedir
               [boton]="boton"
               [codigosCatalogo]="estado.codigos()"
-              (agregado)="cerrarTarjeta()"
+              [imagenPagina]="estado.imagen(boton.pagina, 'grande')"
+              (agregado)="alAgregar(boton, $event.codigo, $event.cantidad)"
             />
           }
         </p-drawer>
+
+        <!-- REV2 (RNF-12): «¡Agregado con éxito!» con «Seguir explorando» y «Revisar mi pedido». -->
+        <p-dialog
+          [visible]="exito() !== null"
+          (visibleChange)="$event || exito.set(null)"
+          [modal]="true"
+          [dismissableMask]="true"
+          [showHeader]="false"
+          [draggable]="false"
+          [resizable]="false"
+          styleClass="revista__flotante"
+          [style]="{ width: 'min(28rem, 92vw)' }"
+          ariaLabelledBy="exito-titulo"
+        >
+          @if (exito(); as agregado) {
+            <app-agregado-exito
+              [agregado]="agregado"
+              [imagenPagina]="estado.imagen(agregado.codigo.pagina, 'grande')"
+              (seguir)="exito.set(null)"
+              (revisar)="revisarPedido()"
+            />
+          }
+        </p-dialog>
 
         <p-drawer
           [visible]="verPaginas()"
@@ -258,8 +248,8 @@
                 <button
                   type="button"
                   class="revista__miniatura"
-                  [class.revista__miniatura--actual]="actuales().includes(p.numero)"
-                  [attr.aria-current]="actuales().includes(p.numero) ? 'page' : null"
+                  [class.revista__miniatura--actual]="pagina() === p.numero"
+                  [attr.aria-current]="pagina() === p.numero ? 'page' : null"
                   [attr.aria-label]="'Ir a la página ' + p.numero"
                   (click)="elegirMiniatura(p.numero)"
                 >
