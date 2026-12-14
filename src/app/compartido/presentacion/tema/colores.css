@@ -58,6 +58,10 @@
 
   /* Velo detrás de la hoja inferior y de los cajones */
   --cs-velo: rgba(15, 23, 42, 0.55);
+  /* REV2: píldora «Pedir» de la revista: oscura translúcida sobre cualquier página, texto blanco. */
+  --cs-pedir: rgba(15, 23, 42, 0.82);
+  --cs-sobre-pedir: #ffffff;
+  --cs-borde-pedir: rgba(255, 255, 255, 0.35);
 
   /* Marcas conocidas (D-43, D-56): colores oficiales y texto elegido por contraste (4.5:1).
      Solo se usan los colores, no los logotipos. Para una marca que llega de la API se usan

@@ -1,0 +1,24 @@
+<ul class="productos" [attr.aria-label]="'Productos de la página ' + numero()">
+  @for (puesto of botones(); track puesto.boton.id) {
+    <li>
+      <button
+        type="button"
+        class="producto"
+        [attr.aria-label]="'Pedir ' + puesto.boton.nombre + ', ' + precioDe(puesto.boton)"
+        (click)="pedir.emit(puesto.boton)"
+      >
+        <app-foto-recorte class="producto-foto" [imagen]="imagen()" [recorte]="recorteDe(puesto.boton)" />
+        <span class="producto-nombre">{{ puesto.boton.nombre }}</span>
+        <span class="producto-precio cs-cifra">
+          {{ precioDe(puesto.boton) }}
+          @if (tieneOferta(puesto.boton)) {
+            <span class="producto-oferta">Oferta</span>
+          }
+        </span>
+        @if (puesto.boton.opciones.length > 1) {
+          <span class="producto-opciones">{{ puesto.boton.opciones.length }} opciones</span>
+        }
+      </button>
+    </li>
+  }
+</ul>

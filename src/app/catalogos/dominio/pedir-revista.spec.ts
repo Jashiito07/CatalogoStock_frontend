@@ -1,6 +1,16 @@
 import { Dinero } from '../../compartido/dominio/dinero';
 import { CodigoEncargo, ZonaCodigo } from './codigo-encargo';
-import { botonesDePagina, centroDelBoton, etiquetaOpcion, partesDelNombre } from './pedir-revista';
+import {
+  ALTO_PILDORA,
+  ANCHO_PILDORA,
+  botonesDePagina,
+  centroDelBoton,
+  colocarBotones,
+  etiquetaEn,
+  etiquetaOpcion,
+  partesDelNombre,
+  puntoDelBoton,
+} from './pedir-revista';
 
 function codigo(
   cod: string,
@@ -111,6 +121,84 @@ describe('Botones «Pedir» de la revista (D-119, parte D)', () => {
     it('no se sale de la página aunque la zona esté en el borde', () => {
       expect(centroDelBoton({ x: 0, y: 98, ancho: 4, alto: 2 })).toEqual({ x: 6, y: 97 });
       expect(centroDelBoton({ x: 97, y: 0, ancho: 3, alto: 1 })).toEqual({ x: 94, y: 3 });
+    });
+  });
+
+  describe('REV2: un solo «Pedir» por producto y sin choques', () => {
+    it('une en una familia las versiones con el mismo precio y nombre parecido (colonia niñas y niños)', () => {
+      const botones = botonesDePagina(
+        [
+          codigo('1001', 'Yanbal Kids Colonia Niñas', zona(10, 80), { pagina: 4 }),
+          codigo('1002', 'Yanbal Kids Colonia Niños', zona(40, 80), { pagina: 4 }),
+          codigo('1003', 'Ohm Now Parfum', zona(70, 20), { pagina: 4 }),
+        ],
+        4,
+      );
+      expect(botones.map((b) => b.nombre)).toEqual(['Ohm Now Parfum', 'Yanbal Kids Colonia']);
+      const familia = botones[1]!;
+      expect(familia.opciones.map((c) => etiquetaEn(familia, c))).toEqual(['Niñas', 'Niños']);
+    });
+
+    it('no une productos con distinto precio, con tonos propios, SET o sin nombre', () => {
+      const botones = botonesDePagina(
+        [
+          codigo('1', 'BB Cream Hidratante – Claro', zona(5, 90), { pagina: 100 }),
+          codigo('2', 'BB Cream Matificante – Claro', zona(55, 90), { pagina: 100 }),
+          codigo('3', 'Crema Total Día', zona(5, 20), { pagina: 100 }),
+          codigo('4', 'Crema Total Noche', zona(55, 20), { pagina: 100, precio: Dinero.desdeTexto('25.00') }),
+          codigo('5', 'Sin nombre (CÓD. 5)', zona(5, 50), { pagina: 100 }),
+          codigo('6', 'Sin nombre (CÓD. 6)', zona(55, 50), { pagina: 100 }),
+        ],
+        100,
+      );
+      expect(botones).toHaveLength(6);
+    });
+
+    it('el código que se llama como el producto va en el mismo botón y se etiqueta por su código', () => {
+      const [boton] = botonesDePagina(
+        [codigo('5169', 'Hydra-Lip Labial – Creme Nude', zona(2, 84)), codigo('5164', 'Hydra-Lip Labial', zona(70, 65))],
+        61,
+      );
+      expect(boton?.opciones.map((c) => etiquetaEn(boton, c))).toEqual(['Creme Nude', 'Código 5164']);
+    });
+
+    it('dos botones nunca quedan uno encima del otro ni fuera de la página', () => {
+      const botones = botonesDePagina(
+        [
+          codigo('1', 'Aretes Brilia Corto', zona(46, 80), { pagina: 45 }),
+          codigo('2', 'Collar Brilia Largo', zona(47, 81), { pagina: 45, precio: Dinero.desdeTexto('38.00') }),
+          codigo('3', 'Anillo Brilia', zona(48, 82), { pagina: 45, precio: Dinero.desdeTexto('12.00') }),
+          codigo('4', 'Pulsera Brilia', zona(95, 99), { pagina: 45, precio: Dinero.desdeTexto('9.00') }),
+        ],
+        45,
+      );
+      const puestos = colocarBotones(botones);
+      expect(puestos).toHaveLength(4);
+      for (const [i, a] of puestos.entries()) {
+        expect(a.x).toBeGreaterThanOrEqual(ANCHO_PILDORA / 2);
+        expect(a.x).toBeLessThanOrEqual(100 - ANCHO_PILDORA / 2);
+        expect(a.y).toBeLessThanOrEqual(100 - ALTO_PILDORA / 2);
+        for (const b of puestos.slice(i + 1)) {
+          expect(Math.abs(a.x - b.x) >= ANCHO_PILDORA || Math.abs(a.y - b.y) >= ALTO_PILDORA).toBe(true);
+        }
+      }
+    });
+  });
+
+  describe('REV2: puntoDelBoton (el botón va sobre la foto del producto)', () => {
+    it('con recorte de foto, va arriba y al centro de la foto', () => {
+      const [boton] = botonesDePagina(
+        [codigo('1', 'Colonia', zona(70, 80), { recorte: { x: 20, y: 30, ancho: 40, alto: 50 } })],
+        61,
+      );
+      // x: 20 + 40 / 2 = 40; y: 30 + 50 × 0.22 = 41.
+      expect(puntoDelBoton(boton)).toEqual({ x: 40, y: 41 });
+      expect(colocarBotones([boton])[0]).toMatchObject({ x: 40, y: 41 });
+    });
+
+    it('sin recorte, va en el centro de donde está impreso el código', () => {
+      const [boton] = botonesDePagina([codigo('1', 'Colonia', zona(70, 80))], 61);
+      expect(puntoDelBoton(boton)).toEqual(centroDelBoton(boton.zona));
     });
   });
 });

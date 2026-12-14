@@ -34,6 +34,10 @@ export interface CodigoRemoto {
   readonly combinacion: CombinacionEncargo | null;
   /** D-119: `null` o ausente si el catálogo se leyó antes de la revista. */
   readonly zona?: ZonaCodigo | null;
+  /** REV2 (D-131): color del tono, `#rrggbb`; `null` o ausente si no lo tiene. */
+  readonly color?: string | null;
+  /** REV2 (D-130): recuadro de la foto del producto en la página, en %. */
+  readonly recorte?: ZonaCodigo | null;
 }
 
 /** Un código del índice guardado en el celular, con su catálogo y su marca. */
@@ -53,6 +57,17 @@ export interface CodigoEncargo {
   readonly combinacion: CombinacionEncargo | null;
   /** D-119: dónde está impreso en la página; `null` si no se sabe (sin botón «Pedir»). */
   readonly zona: ZonaCodigo | null;
+  /** REV2 (D-131): color del tono para la cuadrícula de la ficha; `null` = se muestra el nombre. */
+  readonly color?: string | null;
+  /** REV2 (D-130): recuadro de la foto del producto en la página; `null` = sin foto en la ficha. */
+  readonly recorte?: ZonaCodigo | null;
+}
+
+const FORMATO_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** REV2: un color válido en minúsculas, o `null` (nunca se pinta un valor del servidor sin revisar). */
+export function colorValido(valor: unknown): string | null {
+  return typeof valor === 'string' && FORMATO_COLOR.test(valor) ? valor.toLowerCase() : null;
 }
 
 /** D-94: lo pedido por código siempre se puede agregar, con este aviso. */
@@ -190,5 +205,7 @@ export function aCodigoEncargo(
     dosPorUno: remoto.dosPorUno,
     combinacion: remoto.combinacion,
     zona: esZonaCodigo(remoto.zona) ? remoto.zona : null,
+    color: colorValido(remoto.color),
+    recorte: esZonaCodigo(remoto.recorte) ? remoto.recorte : null,
   };
 }

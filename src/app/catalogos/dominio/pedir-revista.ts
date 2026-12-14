@@ -52,11 +52,16 @@ function claveDeProducto(codigo: CodigoEncargo): string {
   ].join('|');
 }
 
+/** Diferencia de altura (en %) que todavía cuenta como la misma fila de la página. */
+const MISMA_FILA = 1.5;
+
 function porPosicion(a: CodigoEncargo, b: CodigoEncargo): number {
   const za = a.zona;
   const zb = b.zona;
   if (za === null || zb === null) return a.codigo.localeCompare(b.codigo);
-  return za.y - zb.y || za.x - zb.x || a.codigo.localeCompare(b.codigo);
+  // En la misma fila impresa (un poco más arriba o más abajo), de izquierda a derecha.
+  const misma = Math.abs(za.y - zb.y) < MISMA_FILA;
+  return (misma ? 0 : za.y - zb.y) || za.x - zb.x || a.codigo.localeCompare(b.codigo);
 }
 
 function unirZonas(zonas: readonly ZonaCodigo[]): ZonaCodigo {
@@ -67,29 +72,99 @@ function unirZonas(zonas: readonly ZonaCodigo[]): ZonaCodigo {
   return { x, y, ancho: derecha - x, alto: abajo - y };
 }
 
+/** Palabras en común al inicio de dos nombres. */
+function prefijoComun(a: readonly string[], b: readonly string[]): number {
+  let n = 0;
+  while (n < a.length && n < b.length && a[n].toLocaleLowerCase('es') === b[n].toLocaleLowerCase('es')) n++;
+  return n;
+}
+
+const PALABRAS_FAMILIA = 2;
+const SIN_NOMBRE = /^sin nombre\b/i;
+
+interface Grupo {
+  nombre: string;
+  codigos: CodigoEncargo[];
+}
+
+/** El grupo se puede unir a una familia: sin tonos propios, sin SET ni 2x1 y con nombre leído. */
+function esUnible(grupo: Grupo): boolean {
+  return grupo.codigos.every(
+    (c) =>
+      partesDelNombre(c.nombre).opcion === null &&
+      c.combinacion === null &&
+      !c.dosPorUno &&
+      !SIN_NOMBRE.test(c.nombre),
+  );
+}
+
+/**
+ * REV2: une en una familia los productos de la página con el mismo precio cuyo nombre empieza igual
+ * (al menos dos palabras): «Yanbal Kids Colonia Niñas» y «… Niños», «Pulsera Soy Glow» y «… Sexy».
+ * Así hay un solo «Pedir» y la ficha deja elegir la versión, como en la revista de la marca.
+ */
+function unirFamilias(grupos: Grupo[]): Grupo[] {
+  const resultado: Grupo[] = [];
+  for (const grupo of grupos) {
+    const familia = esUnible(grupo)
+      ? resultado.find((f) => {
+          if (!esUnible(f)) return false;
+          const [a] = f.codigos;
+          const [b] = grupo.codigos;
+          if (!a.precio.igualA(b.precio)) return false;
+          return prefijoComun(f.nombre.split(/\s+/), grupo.nombre.split(/\s+/)) >= PALABRAS_FAMILIA;
+        })
+      : undefined;
+    if (familia) {
+      const palabras = familia.nombre.split(/\s+/);
+      familia.nombre = palabras.slice(0, prefijoComun(palabras, grupo.nombre.split(/\s+/))).join(' ');
+      familia.codigos.push(...grupo.codigos);
+    } else {
+      resultado.push({ nombre: grupo.nombre, codigos: [...grupo.codigos] });
+    }
+  }
+  return resultado;
+}
+
 /** Los botones «Pedir» de una página. Un código sin zona no tiene botón (se pide por código). */
 export function botonesDePagina(codigos: readonly CodigoEncargo[], pagina: number): BotonPedir[] {
-  const grupos = new Map<string, CodigoEncargo[]>();
+  const grupos = new Map<string, Grupo>();
   for (const codigo of codigos) {
     if (codigo.pagina !== pagina || codigo.zona === null) continue;
     const clave = claveDeProducto(codigo);
     const grupo = grupos.get(clave);
-    if (grupo) grupo.push(codigo);
-    else grupos.set(clave, [codigo]);
+    if (grupo) grupo.codigos.push(codigo);
+    else grupos.set(clave, { nombre: partesDelNombre(codigo.nombre).producto, codigos: [codigo] });
   }
-  return [...grupos.values()]
-    .map((grupo) => [...grupo].sort(porPosicion))
-    .map((opciones): BotonPedir => {
-      const [primero] = opciones;
+  return unirFamilias([...grupos.values()])
+    .map((grupo): BotonPedir => {
+      // Las opciones con nombre propio («Ultra Red») van antes que la que se llama como el producto.
+      const sinNombre = (c: CodigoEncargo) => (partesDelNombre(c.nombre).opcion === null ? 1 : 0);
+      const opciones = [...grupo.codigos].sort((a, b) => sinNombre(a) - sinNombre(b) || porPosicion(a, b));
       return {
-        id: `${pagina}:${primero.codigo}`,
+        id: `${pagina}:${opciones[0].codigo}`,
         pagina,
         zona: unirZonas(opciones.flatMap((c) => (c.zona ? [c.zona] : []))),
-        nombre: partesDelNombre(primero.nombre).producto,
+        nombre: grupo.nombre,
         opciones,
       };
     })
     .sort((a, b) => a.zona.y - b.zona.y || a.zona.x - b.zona.x);
+}
+
+/**
+ * REV2: el nombre de una opción dentro de su botón: lo que sigue al nombre del producto
+ * («Chocolate Mousse», «Niñas»). Si el código se llama igual que el producto, «Código 5164».
+ */
+export function etiquetaEn(boton: BotonPedir, codigo: CodigoEncargo): string {
+  const propia = partesDelNombre(codigo.nombre).opcion;
+  if (propia !== null) return propia;
+  const nombre = codigo.nombre.trim();
+  if (nombre.toLocaleLowerCase('es').startsWith(boton.nombre.toLocaleLowerCase('es'))) {
+    const resto = nombre.slice(boton.nombre.length).replace(/^[\s:·–—-]+/, '').trim();
+    return resto.length > 0 ? resto : `Código ${codigo.codigo}`;
+  }
+  return nombre;
 }
 
 /** Márgenes (en %) para que el botón no se salga de la página. */
@@ -102,5 +177,95 @@ export function centroDelBoton(zona: ZonaCodigo): { readonly x: number; readonly
   return {
     x: limitar(zona.x + zona.ancho / 2, MARGEN_X),
     y: limitar(zona.y + zona.alto / 2, MARGEN_Y),
+  };
+}
+
+/** REV2: a qué altura de la foto va el botón (en fracción de su alto): en la parte de arriba. */
+const ALTURA_EN_FOTO = 0.22;
+
+/**
+ * REV2: dónde va el botón «Pedir»: sobre la foto del producto, arriba y al centro, como en la revista
+ * de la marca. Si ningún código tiene recorte de foto, en el centro de donde está impreso.
+ */
+export function puntoDelBoton(boton: BotonPedir): { readonly x: number; readonly y: number } {
+  const foto = boton.opciones.find((c) => c.recorte)?.recorte;
+  if (!foto) return centroDelBoton(boton.zona);
+  return centroDelBoton({ x: foto.x, y: foto.y + foto.alto * ALTURA_EN_FOTO, ancho: foto.ancho, alto: 0 });
+}
+
+/**
+ * REV2: lo que ocupa una píldora «Pedir» en la página del celular, en %. Sirve para que dos botones
+ * nunca queden uno encima del otro.
+ */
+export const ANCHO_PILDORA = 19;
+export const ALTO_PILDORA = 4.5;
+
+export interface BotonColocado {
+  readonly boton: BotonPedir;
+  readonly x: number;
+  readonly y: number;
+}
+
+function chocan(a: { x: number; y: number }, b: { x: number; y: number }): boolean {
+  return Math.abs(a.x - b.x) < ANCHO_PILDORA && Math.abs(a.y - b.y) < ALTO_PILDORA;
+}
+
+/**
+ * REV2: dónde va cada botón de la página. Empieza sobre la foto del producto y, si choca con uno ya
+ * puesto, prueba más abajo, más arriba y a los lados, hasta encontrar un sitio libre en la página.
+ */
+export function colocarBotones(botones: readonly BotonPedir[]): BotonColocado[] {
+  const limitar = (valor: number, margen: number) => Math.min(100 - margen, Math.max(margen, valor));
+  const puestos: BotonColocado[] = [];
+  for (const boton of botones) {
+    const base = puntoDelBoton(boton);
+    const intentos: { x: number; y: number }[] = [base];
+    for (let paso = 1; paso <= 12; paso++) {
+      const dy = paso * ALTO_PILDORA;
+      const dx = paso * (ANCHO_PILDORA / 2);
+      intentos.push(
+        { x: base.x, y: base.y + dy },
+        { x: base.x, y: base.y - dy },
+        { x: base.x + dx, y: base.y },
+        { x: base.x - dx, y: base.y },
+      );
+    }
+    const libre =
+      intentos
+        .map((p) => ({ x: limitar(p.x, ANCHO_PILDORA / 2), y: limitar(p.y, ALTO_PILDORA / 2) }))
+        .find((p) => puestos.every((q) => !chocan(p, q))) ?? base;
+    puestos.push({ boton, ...libre });
+  }
+  return puestos;
+}
+
+/** Proporción de una página de revista (ancho / alto) cuando todavía no se conoce la imagen. */
+export const PROPORCION_PAGINA = 1400 / 1812;
+
+/**
+ * REV2 (D-130): el recuadro de la foto del producto en la página. Sale del recorte que guardó el
+ * servidor (o que corrigió el Vendedor); si no hay, un recuadro alrededor de donde está impreso.
+ */
+export function recorteDe(boton: BotonPedir, elegido?: CodigoEncargo): ZonaCodigo {
+  const propio = elegido?.recorte ?? boton.opciones.find((c) => c.recorte)?.recorte;
+  if (propio) return propio;
+  const ancho = Math.min(100, Math.max(30, boton.zona.ancho + 10));
+  const alto = Math.min(100, Math.max(24, boton.zona.alto + 16));
+  const x = Math.min(100 - ancho, Math.max(0, boton.zona.x + boton.zona.ancho / 2 - ancho / 2));
+  const y = Math.min(100 - alto, Math.max(0, boton.zona.y + boton.zona.alto / 2 - alto * 0.7));
+  return { x, y, ancho, alto };
+}
+
+/** Cómo pintar un recorte de la página como fondo CSS: tamaño, posición y proporción del cuadro. */
+export function fondoDeRecorte(recorte: ZonaCodigo): {
+  readonly tamanio: string;
+  readonly posicion: string;
+  readonly proporcion: number;
+} {
+  const pos = (inicio: number, largo: number) => (largo >= 100 ? 0 : (inicio / (100 - largo)) * 100);
+  return {
+    tamanio: `${(100 * 100) / recorte.ancho}% ${(100 * 100) / recorte.alto}%`,
+    posicion: `${pos(recorte.x, recorte.ancho)}% ${pos(recorte.y, recorte.alto)}%`,
+    proporcion: (recorte.ancho * PROPORCION_PAGINA) / recorte.alto,
   };
 }

@@ -1,8 +1,37 @@
 <article class="tarjeta" data-prueba="tarjeta-pedir">
-  <span class="tarjeta__marca">
-    {{ elegido().marcaNombre }} · Código {{ elegido().codigo }} · Pág. {{ elegido().pagina }}
-  </span>
-  <h2 class="tarjeta__nombre">{{ partes().length > 0 ? 'Set' : boton().nombre }}</h2>
+  <!-- REV2: arriba la foto del producto (recortada de la página) y sus precios. -->
+  <div class="tarjeta__cabecera">
+    <app-foto-recorte
+      class="tarjeta__foto"
+      [imagen]="imagenPagina()"
+      [recorte]="recorte()"
+      [descripcion]="'Foto de ' + boton().nombre"
+    />
+    <div class="tarjeta__datos">
+      <span class="tarjeta__marca">{{ elegido().marcaNombre }} · Pág. {{ elegido().pagina }}</span>
+      <div class="tarjeta__precios">
+        <span class="tarjeta__precio cs-cifra" data-prueba="precio-tarjeta">{{ precio() }}</span>
+        @if (precioNormal(); as normal) {
+          <s
+            class="tarjeta__precio-normal cs-cifra"
+            data-prueba="precio-normal"
+            [attr.aria-label]="'Precio normal ' + normal"
+            >{{ normal }}</s
+          >
+        }
+      </div>
+      <div class="tarjeta__etiquetas">
+        @if (partes().length > 0 || esSet()) {
+          <span class="tarjeta__etiqueta">Set</span>
+        }
+        @if (elegido().dosPorUno) {
+          <span class="tarjeta__etiqueta tarjeta__etiqueta--oferta">2x1</span>
+        }
+      </div>
+      <span class="tarjeta__codigo">Código {{ elegido().codigo }}</span>
+    </div>
+  </div>
+
   @if (partes().length > 0) {
     <ul class="tarjeta__partes" data-prueba="partes-set">
       @for (parte of partes(); track $index) {
@@ -11,28 +40,37 @@
     </ul>
   }
 
-  <div class="tarjeta__precios">
-    <span class="tarjeta__precio cs-cifra" data-prueba="precio-tarjeta">{{ precio() }}</span>
-    @if (precioNormal(); as normal) {
-      <s class="tarjeta__precio-normal cs-cifra" data-prueba="precio-normal" [attr.aria-label]="'Precio normal ' + normal">{{
-        normal
-      }}</s>
-    }
-  </div>
-
-  @if (opciones().length > 1) {
-    <div class="tarjeta__campo">
-      <label for="tarjeta-opcion">Elige la opción ({{ opciones().length }})</label>
-      <p-select
-        inputId="tarjeta-opcion"
-        [options]="opciones()"
-        optionLabel="etiqueta"
-        optionValue="codigo"
-        appendTo="body"
-        [ngModel]="codigoElegido()"
-        (ngModelChange)="codigoElegido.set($event)"
-        [fluid]="true"
-      />
+  @if (muestras().length > 1) {
+    <p class="tarjeta__elige" id="tarjeta-elige">
+      Elige tu variante favorita: <strong data-prueba="opcion-elegida">{{ etiquetaElegida() }}</strong>
+    </p>
+    <div
+      class="tarjeta__muestras"
+      [class.tarjeta__muestras--colores]="todasConColor()"
+      role="radiogroup"
+      aria-labelledby="tarjeta-elige"
+    >
+      @for (m of muestras(); track m.codigo) {
+        <button
+          type="button"
+          role="radio"
+          class="tarjeta__muestra"
+          [class.tarjeta__muestra--color]="todasConColor()"
+          [class.tarjeta__muestra--sin-color]="todasConColor() && m.color === null"
+          [class.tarjeta__muestra--elegida]="m.codigo === elegido().codigo"
+          [attr.aria-checked]="m.codigo === elegido().codigo"
+          [attr.aria-label]="m.etiqueta + ', código ' + m.codigo"
+          [attr.data-codigo]="m.codigo"
+          [style.--muestra]="m.color"
+          (click)="codigoElegido.set(m.codigo)"
+        >
+          @if (!todasConColor()) {
+            {{ m.etiqueta }}
+          } @else if (m.color === null) {
+            <span class="tarjeta__iniciales" aria-hidden="true">{{ iniciales(m.etiqueta) }}</span>
+          }
+        </button>
+      }
     </div>
   } @else if (boton().opciones[0]; as unica) {
     @if (unica.nombre !== boton().nombre) {
@@ -47,9 +85,9 @@
   }
 
   @if (esSet()) {
+    <h3 class="tarjeta__subtitulo">Pídemelos juntos</h3>
     <p-message severity="info" icon="pi pi-box" size="small" data-prueba="aviso-set">
-      Este producto viene en un SET: el precio {{ precio() }} es por los dos productos juntos. Elige el otro
-      producto del SET.
+      El precio {{ precio() }} es por los dos productos del SET. Elige el otro producto.
     </p-message>
     @if (opcionesOtraParte().length > 0) {
       <div class="tarjeta__campo">
@@ -93,6 +131,7 @@
       ariaLabel="Cantidad"
       inputStyleClass="tarjeta__campo-cantidad"
     />
+    <!-- D-133: en el morado de la marca (blanco sobre secundario, 5.70:1). -->
     <button
       pButton
       type="button"
@@ -103,8 +142,8 @@
       [loading]="ocupado()"
       (click)="agregar()"
     >
-      <i class="pi pi-shopping-cart" aria-hidden="true"></i>
-      Agregar a mi pedido
+      <i class="pi pi-cart-plus" aria-hidden="true"></i>
+      Lo quiero en mi pedido
     </button>
   </div>
 </article>

@@ -206,4 +206,17 @@ export const MIGRACIONES_LOCALES: readonly MigracionLocal[] = [
     nombre: '009-revista-guardada',
     sentencias: [`ALTER TABLE catalogos_descargados ADD COLUMN paginas INTEGER`],
   },
+  {
+    // REV2 (D-130, D-131): color del tono (#rrggbb) para la cuadrícula de la ficha y recuadro de la
+    // foto del producto en la página (en %). NULL si el servidor no los obtuvo.
+    version: 10,
+    nombre: '010-aspecto-revista',
+    sentencias: [
+      `ALTER TABLE codigos_encargo ADD COLUMN color TEXT`,
+      `ALTER TABLE codigos_encargo ADD COLUMN recorte_x REAL`,
+      `ALTER TABLE codigos_encargo ADD COLUMN recorte_y REAL`,
+      `ALTER TABLE codigos_encargo ADD COLUMN recorte_ancho REAL`,
+      `ALTER TABLE codigos_encargo ADD COLUMN recorte_alto REAL`,
+    ],
+  },
 ];

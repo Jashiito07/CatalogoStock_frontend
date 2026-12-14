@@ -1,4 +1,4 @@
-/* D-119, parte D: tarjeta del producto que se abre al tocar «Pedir» en la revista. */
+/* D-119, parte D y REV2: ficha del producto que se abre al tocar «Pedir» en la revista. */
 .tarjeta {
   display: flex;
   flex-direction: column;
@@ -86,4 +86,137 @@
   flex: 1;
   justify-content: center;
   min-width: 12rem;
+}
+
+/* REV2: foto a la izquierda y precios a la derecha, como en la revista digital de la marca. */
+.tarjeta__cabecera {
+  display: grid;
+  grid-template-columns: minmax(7rem, 42%) 1fr;
+  gap: var(--cs-espacio-3);
+  align-items: start;
+}
+
+.tarjeta__foto {
+  max-height: 12rem;
+  box-shadow: var(--cs-sombra);
+}
+
+.tarjeta__datos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-1);
+}
+
+.tarjeta__codigo {
+  font-size: var(--cs-texto-xs);
+  color: var(--cs-texto2);
+}
+
+.tarjeta__etiquetas {
+  display: flex;
+  gap: var(--cs-espacio-1);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.tarjeta__etiqueta {
+  padding: 0.15rem 0.6rem;
+  font-size: var(--cs-texto-xs);
+  font-weight: 700;
+  color: var(--cs-sobre-sec);
+  background: var(--cs-sec);
+  border-radius: var(--cs-radio-pildora);
+}
+
+/* 2x1: fondo de acento con texto oscuro (RNF-11). */
+.tarjeta__etiqueta--oferta {
+  color: var(--cs-sobre-acento);
+  background: var(--cs-acento);
+}
+
+.tarjeta__elige {
+  margin: var(--cs-espacio-1) 0 0;
+  font-size: var(--cs-texto-sm);
+}
+
+.tarjeta__subtitulo {
+  margin: var(--cs-espacio-1) 0 0;
+  font-size: var(--cs-texto-base);
+}
+
+/* Cuadrícula de opciones: círculos de color (tonos) o píldoras con el nombre (tallas, versiones). */
+.tarjeta__muestras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-espacio-2);
+}
+
+.tarjeta__muestras--colores {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+}
+
+.tarjeta__muestra {
+  min-height: var(--cs-tactil-minimo);
+  padding: 0 var(--cs-espacio-3);
+  font: inherit;
+  font-size: var(--cs-texto-sm);
+  color: var(--cs-texto);
+  cursor: pointer;
+  background: var(--cs-superficie);
+  border: 1px solid var(--cs-borde);
+  border-radius: var(--cs-radio-pildora);
+
+  &:focus-visible {
+    outline: 3px solid var(--cs-sec);
+    outline-offset: 2px;
+  }
+}
+
+.tarjeta__muestra--color {
+  justify-self: center;
+  width: var(--cs-tactil-minimo);
+  height: var(--cs-tactil-minimo);
+  padding: 0;
+  background: var(--muestra);
+  border: 3px solid var(--cs-superficie);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--cs-borde);
+}
+
+.tarjeta__iniciales {
+  font-size: var(--cs-texto-xs);
+  font-weight: 700;
+  color: var(--cs-texto);
+}
+
+/* Un tono sin color conocido: círculo neutro con sus iniciales. */
+.tarjeta__muestra--sin-color {
+  background: var(--cs-sup2);
+}
+
+.tarjeta__muestra--elegida {
+  font-weight: 700;
+  border-color: var(--cs-sec);
+  box-shadow: 0 0 0 2px var(--cs-sec);
+}
+
+.tarjeta__muestra--color.tarjeta__muestra--elegida {
+  border-color: var(--cs-superficie);
+  box-shadow: 0 0 0 3px var(--cs-sec);
+}
+
+/* D-133: «Lo quiero en mi pedido» en el morado de la marca. */
+.tarjeta__agregar {
+  --p-button-primary-background: var(--cs-sec);
+  --p-button-primary-border-color: var(--cs-sec);
+  --p-button-primary-color: var(--cs-sobre-sec);
+  --p-button-primary-hover-background: var(--cs-sec);
+  --p-button-primary-hover-border-color: var(--cs-sec);
+  --p-button-primary-hover-color: var(--cs-sobre-sec);
+  --p-button-primary-active-background: var(--cs-sec);
+  --p-button-primary-active-border-color: var(--cs-sec);
+  --p-button-primary-active-color: var(--cs-sobre-sec);
 }

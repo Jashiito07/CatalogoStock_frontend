@@ -7,8 +7,14 @@ import { IndiceEncargo } from '../../aplicacion/casos-uso/indice-encargo.caso-us
 import { API_CATALOGOS } from '../../catalogos.providers';
 import { CatalogoDescargado } from '../../dominio/catalogo';
 import { CodigoEncargo } from '../../dominio/codigo-encargo';
-import { BotonPedir, botonesDePagina } from '../../dominio/pedir-revista';
-import { PaginaRevista, TamanioPagina, tituloRevista } from '../../dominio/revista';
+import { BotonColocado, BotonPedir, botonesDePagina, colocarBotones } from '../../dominio/pedir-revista';
+import { PaginaRevista, TamanioPagina, tituloRevista, totalRevista } from '../../dominio/revista';
+
+/** REV2: una revista de otra marca para las pestañas de arriba («Yanbal», «Leonisa»…). */
+export interface PestanaMarca {
+  readonly id: string;
+  readonly marca: string;
+}
 
 export type CargaRevista = 'cargando' | 'lista' | 'noLista' | 'sinConexion' | 'error';
 
@@ -59,6 +65,11 @@ export class EstadoRevista {
     }
     return new Map([...porPagina].map(([pagina, codigos]) => [pagina, botonesDePagina(codigos, pagina)]));
   });
+  private readonly colocadosPorPagina = computed(
+    () => new Map([...this.botonesPorPagina()].map(([pagina, botones]) => [pagina, colocarBotones(botones)])),
+  );
+  /** REV2: las revistas listas de cada marca, para las pestañas de arriba. */
+  readonly pestanas = signal<readonly PestanaMarca[]>([]);
 
   /** URL `blob:` de cada imagen ya descargada, por `<numero>-<tamaño>`. */
   private readonly imagenes = signal<ReadonlyMap<string, string>>(new Map());
@@ -79,6 +90,7 @@ export class EstadoRevista {
   }
 
   async cargar(catalogoId: string): Promise<void> {
+    if (this.catalogoId !== catalogoId) this.olvidar();
     this.catalogoId = catalogoId;
     this.carga.set('cargando');
     // La revista se ve con conexión: se aprovecha para traer el índice de códigos al día.
@@ -94,6 +106,11 @@ export class EstadoRevista {
       .then((catalogos) => {
         const remoto = catalogos.find((c) => c.id === catalogoId);
         if (remoto) this.catalogo.set(remoto);
+        this.pestanas.set(
+          catalogos
+            .filter((c) => c.id === catalogoId || totalRevista(c.paginas) !== null)
+            .map((c) => ({ id: c.id, marca: c.marca.nombre })),
+        );
       })
       .catch(() => undefined);
     const guardada = await this.gestion.revistaGuardada(catalogoId).catch(() => null);
@@ -117,6 +134,19 @@ export class EstadoRevista {
     } catch (error) {
       this.carga.set(error instanceof ErrorSinConexion ? 'sinConexion' : 'error');
     }
+  }
+
+  /** REV2: al pasar a la revista de otra marca se sueltan las imágenes y los códigos de la anterior. */
+  private olvidar(): void {
+    for (const url of this.imagenes().values()) liberar(url);
+    this.imagenes.set(new Map());
+    this.fallidas.set(new Set());
+    this.enCurso.clear();
+    this.usoGrandes.length = 0;
+    this.codigos.set([]);
+    this.guardada.set(null);
+    this.paginas.set([]);
+    this.catalogo.set(null);
   }
 
   imagen(numero: number, tamanio: TamanioPagina): string | null {
@@ -185,6 +215,11 @@ export class EstadoRevista {
   /** Los botones «Pedir» de una página (vacío si sus códigos no tienen zona). */
   botones(numero: number): readonly BotonPedir[] {
     return this.botonesPorPagina().get(numero) ?? [];
+  }
+
+  /** REV2: los botones de una página con su sitio, sin chocar entre sí. */
+  colocados(numero: number): readonly BotonColocado[] {
+    return this.colocadosPorPagina().get(numero) ?? [];
   }
 
   /** Lee los códigos guardados y, cuando termina la descarga del índice, los vuelve a leer. */

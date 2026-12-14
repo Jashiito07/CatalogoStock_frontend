@@ -1,9 +1,9 @@
 import { BaseDatosLocal, SentenciaSql } from '../../compartido/aplicacion/puertos/base-datos-local.puerto';
 import { Dinero } from '../../compartido/dominio/dinero';
 import { ClaveCodigo, IndiceEncargoLocal, MarcaConIndice } from '../aplicacion/puertos/indice-encargo.puerto';
-import { CodigoEncargo, esZonaCodigo, ZonaCodigo } from '../dominio/codigo-encargo';
+import { CodigoEncargo, colorValido, esZonaCodigo, ZonaCodigo } from '../dominio/codigo-encargo';
 
-/** Fila de la tabla local `codigos_encargo` (migraciones 006 y 008). */
+/** Fila de la tabla local `codigos_encargo` (migraciones 006, 008 y 010). */
 interface FilaCodigoEncargo {
   readonly catalogo_id: string;
   readonly catalogo_nombre: string;
@@ -21,27 +21,33 @@ interface FilaCodigoEncargo {
   readonly zona_y: number | null;
   readonly zona_ancho: number | null;
   readonly zona_alto: number | null;
+  readonly color: string | null;
+  readonly recorte_x: number | null;
+  readonly recorte_y: number | null;
+  readonly recorte_ancho: number | null;
+  readonly recorte_alto: number | null;
 }
 
 const COLUMNAS =
   'catalogo_id, catalogo_nombre, marca_id, marca_nombre, codigo, nombre, precio, precio_normal, ' +
-  'pagina, dos_por_uno, grupo_combinacion, parte_combinacion, zona_x, zona_y, zona_ancho, zona_alto';
-const MARCADORES_FILA = '(' + Array.from({ length: 16 }, () => '?').join(', ') + ')';
+  'pagina, dos_por_uno, grupo_combinacion, parte_combinacion, zona_x, zona_y, zona_ancho, zona_alto, ' +
+  'color, recorte_x, recorte_y, recorte_ancho, recorte_alto';
+const MARCADORES_FILA = '(' + Array.from({ length: 21 }, () => '?').join(', ') + ')';
 
 /** Clave de `metadatos` con la fecha de la última descarga del índice. */
 export const CLAVE_ACTUALIZADO = 'indice_encargo_actualizado_en';
 
-/** Filas por sentencia al insertar (SQLite admite hasta 999 parámetros: 16 × 60 = 960). */
-const FILAS_POR_SENTENCIA = 60;
+/** Filas por sentencia al insertar (SQLite admite hasta 999 parámetros: 21 × 45 = 945). */
+const FILAS_POR_SENTENCIA = 45;
 
-function zonaDe(fila: FilaCodigoEncargo): ZonaCodigo | null {
-  const zona = {
-    x: Number(fila.zona_x),
-    y: Number(fila.zona_y),
-    ancho: Number(fila.zona_ancho),
-    alto: Number(fila.zona_alto),
-  };
-  return fila.zona_x === null || !esZonaCodigo(zona) ? null : zona;
+function rectangulo(
+  x: number | null,
+  y: number | null,
+  ancho: number | null,
+  alto: number | null,
+): ZonaCodigo | null {
+  const zona = { x: Number(x), y: Number(y), ancho: Number(ancho), alto: Number(alto) };
+  return x === null || !esZonaCodigo(zona) ? null : zona;
 }
 
 function aCodigo(fila: FilaCodigoEncargo): CodigoEncargo {
@@ -61,7 +67,9 @@ function aCodigo(fila: FilaCodigoEncargo): CodigoEncargo {
       fila.grupo_combinacion !== null && (parte === 1 || parte === 2)
         ? { grupo: fila.grupo_combinacion, parte }
         : null,
-    zona: zonaDe(fila),
+    zona: rectangulo(fila.zona_x, fila.zona_y, fila.zona_ancho, fila.zona_alto),
+    color: colorValido(fila.color),
+    recorte: rectangulo(fila.recorte_x, fila.recorte_y, fila.recorte_ancho, fila.recorte_alto),
   };
 }
 
@@ -83,6 +91,11 @@ function valores(c: CodigoEncargo): (string | number | null)[] {
     c.zona?.y ?? null,
     c.zona?.ancho ?? null,
     c.zona?.alto ?? null,
+    c.color ?? null,
+    c.recorte?.x ?? null,
+    c.recorte?.y ?? null,
+    c.recorte?.ancho ?? null,
+    c.recorte?.alto ?? null,
   ];
 }
 

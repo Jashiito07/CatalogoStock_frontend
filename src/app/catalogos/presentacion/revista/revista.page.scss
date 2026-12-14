@@ -1,7 +1,8 @@
-/* D-119: visor de la revista. Ocupa toda la pantalla: encabezado, página y controles. */
+/* D-119 y REV2: visor de la revista. Ocupa toda la pantalla: encabezado, marcas y páginas. */
 .revista {
   display: flex;
   flex-direction: column;
+  position: relative;
   height: 100%;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
@@ -86,90 +87,71 @@
   --p-message-error-color: var(--cs-texto);
 }
 
-/* Sin ampliar, el visor no se desplaza: el dedo desliza y pellizca (lo atiende la página). */
-.revista__visor {
-  display: flex;
+/* REV2: las páginas van una debajo de otra; el dedo solo desplaza hacia abajo. */
+.revista__feed {
   flex: 1;
   min-height: 0;
-  align-items: center;
-  justify-content: center;
-  padding: var(--cs-espacio-2);
-  overflow: hidden;
-  touch-action: none;
-  user-select: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--cs-sup2);
-  /* Las páginas se miden contra el visor (cqw, cqh) para que los botones «Pedir» queden encima. */
-  container-type: size;
+  scroll-padding-top: var(--cs-espacio-2);
 }
 
-/* Ampliada, la página se mueve con el dedo como cualquier contenido que se desplaza. */
-.revista__visor--ampliada {
-  display: block;
-  overflow: auto;
-  touch-action: pan-x pan-y;
-}
-
-.revista__pliego {
-  display: flex;
-  height: 100%;
-  max-width: 100%;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-}
-
-.revista__visor--ampliada .revista__pliego {
-  height: auto;
-  max-width: none;
-  margin: 0 auto;
-}
-
-:host ::ng-deep .revista__hoja--tarjeta {
-  height: auto;
-  max-height: min(85vh, 40rem);
-}
-
-:host ::ng-deep .revista__pagina--cargando {
-  width: min(100%, 28rem);
-  height: 100%;
-  aspect-ratio: 3 / 4;
-}
-
-.revista__pagina--fallo {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--cs-espacio-2);
-  width: min(100%, 20rem);
-  aspect-ratio: 3 / 4;
-  padding: var(--cs-espacio-3);
-  text-align: center;
+.revista__hoja-pagina {
+  max-width: 48rem;
+  margin: 0 auto var(--cs-espacio-3);
   background: var(--cs-superficie);
   box-shadow: var(--cs-sombra);
 }
 
-.revista__controles {
+/* Contador flotante y «volver arriba», sobre las páginas. */
+.revista__flotantes {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--cs-espacio-4) + env(safe-area-inset-bottom));
+  left: 0;
   display: flex;
-  flex: none;
-  align-items: center;
   justify-content: center;
-  gap: var(--cs-espacio-1);
-  padding: var(--cs-espacio-2);
-  background: var(--cs-superficie);
-  border-top: 1px solid var(--cs-borde);
+  pointer-events: none;
+}
+
+.revista__contador,
+.revista__arriba {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-espacio-2);
+  min-height: var(--cs-tactil-minimo);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-sobre-pedir);
+  cursor: pointer;
+  pointer-events: auto;
+  background: var(--cs-pedir);
+  border: 1px solid var(--cs-borde-pedir);
+  border-radius: var(--cs-radio-pildora);
+  box-shadow: var(--cs-sombra-alta);
+
+  &:focus-visible {
+    outline: 3px solid var(--cs-sec);
+    outline-offset: 2px;
+  }
 }
 
 .revista__contador {
-  min-width: 8rem;
-  font-variant-numeric: tabular-nums;
+  padding: 0 var(--cs-espacio-4);
 }
 
-.revista__separador {
-  width: 1px;
-  height: 1.5rem;
-  margin: 0 var(--cs-espacio-1);
-  background: var(--cs-borde);
+.revista__arriba {
+  position: absolute;
+  right: var(--cs-espacio-4);
+  justify-content: center;
+  width: var(--cs-tactil-minimo);
+}
+
+:host ::ng-deep .revista__hoja--tarjeta {
+  height: auto;
+  max-height: min(90vh, 46rem);
 }
 
 :host ::ng-deep .revista__hoja {
@@ -248,4 +230,11 @@
 .revista__miniatura--actual {
   font-weight: 700;
   border-color: var(--cs-pri);
+}
+
+/* REV2: la tarjeta flotante y el aviso de agregado (el ancho va en la plantilla). */
+:host ::ng-deep .revista__flotante,
+:host ::ng-deep .revista__flotante .p-dialog-content {
+  padding: 0;
+  border-radius: var(--cs-radio-tarjeta);
 }

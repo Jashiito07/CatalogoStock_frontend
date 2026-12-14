@@ -23,18 +23,18 @@ function crearBase(filas: object[] = []) {
   return { base, consultar, transacciones };
 }
 
-describe('IndiceEncargoSqlite (migraciones 006 y 008)', () => {
+describe('IndiceEncargoSqlite (migraciones 006, 008 y 010)', () => {
   it('reemplaza todo el índice en una sola transacción, por lotes, y guarda la fecha', async () => {
     const { base, transacciones } = crearBase();
-    const codigos = Array.from({ length: 61 }, (_, i) => ({ ...codigosYanbalLocales()[0]!, codigo: String(1000 + i) }));
+    const codigos = Array.from({ length: 46 }, (_, i) => ({ ...codigosYanbalLocales()[0]!, codigo: String(1000 + i) }));
 
     await new IndiceEncargoSqlite(base).reemplazar(codigos, '2026-12-06T12:00:00.000Z');
 
     const [sentencias] = transacciones;
     expect(sentencias?.[0]?.sql).toBe('DELETE FROM codigos_encargo');
-    // 61 filas: un lote de 60 y otro de 1 (16 parámetros por fila, con la zona de D-119).
-    expect(sentencias?.[1]?.parametros).toHaveLength(60 * 16);
-    expect(sentencias?.[2]?.parametros).toHaveLength(16);
+    // 46 filas: un lote de 45 y otro de 1 (21 parámetros por fila: zona de D-119, color y recorte de REV2).
+    expect(sentencias?.[1]?.parametros).toHaveLength(45 * 21);
+    expect(sentencias?.[2]?.parametros).toHaveLength(21);
     expect(sentencias?.[3]?.parametros).toEqual([CLAVE_ACTUALIZADO, '2026-12-06T12:00:00.000Z']);
   });
 
@@ -76,7 +76,8 @@ describe('IndiceEncargoSqlite (migraciones 006 y 008)', () => {
 
     await new IndiceEncargoSqlite(base).reemplazar([{ ...conZona!, zona }], '2026-12-12T00:00:00.000Z');
 
-    expect(transacciones[0]?.[1]?.parametros?.slice(-4)).toEqual([10, 93.92, 7.69, 2.54]);
+    // Zona y, al final, color y recorte (REV2) vacíos.
+    expect(transacciones[0]?.[1]?.parametros?.slice(-9)).toEqual([10, 93.92, 7.69, 2.54, null, null, null, null, null]);
   });
 
   it('D-119: lee la zona de la fila; si falta o está fuera de la página, queda en null', async () => {
@@ -105,5 +106,42 @@ describe('IndiceEncargoSqlite (migraciones 006 y 008)', () => {
     expect(consultar.mock.calls[0]?.[1]).toEqual(['cat']);
     expect(codigos[0]?.zona).toEqual({ x: 10, y: 93.92, ancho: 7.69, alto: 2.54 });
     expect(codigos[1]?.zona).toBeNull();
+  });
+
+  it('REV2: guarda y lee el color del tono y el recorte de la foto; un color dañado queda en null', async () => {
+    const fila = {
+      catalogo_id: 'cat',
+      catalogo_nombre: 'Campaña 12',
+      marca_id: 'm-yanbal',
+      marca_nombre: 'Yanbal',
+      codigo: '6232',
+      nombre: 'Base en Polvo – Tono 1',
+      precio: '19.50',
+      precio_normal: '39.00',
+      pagina: 61,
+      dos_por_uno: 0,
+      grupo_combinacion: null,
+      parte_combinacion: null,
+      zona_x: 10,
+      zona_y: 90,
+      zona_ancho: 7,
+      zona_alto: 2,
+      color: '#DAB38B',
+      recorte_x: 30,
+      recorte_y: 60,
+      recorte_ancho: 40,
+      recorte_alto: 30,
+    };
+    const { base, consultar } = crearBase([fila, { ...fila, codigo: '6233', color: 'url(x)', recorte_x: null }]);
+    const codigos = await new IndiceEncargoSqlite(base).delCatalogo('cat');
+    expect(consultar).toHaveBeenCalled();
+    expect(codigos[0]?.color).toBe('#dab38b');
+    expect(codigos[0]?.recorte).toEqual({ x: 30, y: 60, ancho: 40, alto: 30 });
+    expect(codigos[1]?.color).toBeNull();
+    expect(codigos[1]?.recorte).toBeNull();
+
+    const { base: otra, transacciones } = crearBase();
+    await new IndiceEncargoSqlite(otra).reemplazar([codigos[0]!], '2026-12-13T00:00:00.000Z');
+    expect(transacciones[0]?.[1]?.parametros?.slice(-5)).toEqual(['#dab38b', 30, 60, 40, 30]);
   });
 });
