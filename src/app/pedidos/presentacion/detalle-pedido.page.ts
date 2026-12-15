@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, InjectionToken, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -12,9 +12,17 @@ import { Tag } from 'primeng/tag';
 
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
 import { PagoPedidoComponent } from '../../pagos/presentacion/pago-pedido/pago-pedido.component';
+import { API_TIENDA } from '../../usuarios/usuarios.providers';
 import { ErrorCancelacion } from '../aplicacion/gestion-pedidos';
+import { enlaceWhatsApp, mensajeDelPedido } from '../dominio/mensaje-whatsapp';
 import { PedidosEnPantalla } from './pedidos-en-pantalla';
 import { aVistaPedido } from './vista-pedido';
+
+/** F9: abre un enlace fuera de la app (en el celular, `wa.me` abre WhatsApp). Se reemplaza en las pruebas. */
+export const ABRIR_ENLACE = new InjectionToken<(url: string) => void>('ABRIR_ENLACE', {
+  providedIn: 'root',
+  factory: () => (url: string) => void window.open(url, '_blank', 'noopener'),
+});
 
 /**
  * Detalle de un pedido (RF-PED-02, RF-PED-05): líneas por sección (D-95), avisos de revisión y
@@ -50,6 +58,14 @@ export class DetallePedidoPage {
   private readonly confirmacion = inject(ConfirmationService);
   private readonly mensajes = inject(MessageService);
   private readonly router = inject(Router);
+  private readonly tienda = inject(API_TIENDA);
+  private readonly abrirEnlace = inject(ABRIR_ENLACE);
+  /** D-143: recién creado (viene del carrito con `?nuevo=1`): se invita a enviarlo por WhatsApp. */
+  protected readonly recienCreado = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(map((q) => q.get('nuevo') === '1')),
+    { initialValue: false },
+  );
+  protected readonly abriendoWhatsapp = signal(false);
 
   protected readonly cancelando = signal(false);
   /** El pedido oficial guardado en el celular (CA-18). */
@@ -61,6 +77,34 @@ export class DetallePedidoPage {
     const pedido = this.pedidoOficial();
     return pedido === null ? null : aVistaPedido(pedido);
   });
+
+  /**
+   * F9 (RF-WAP-01 a RF-WAP-03, CA-29): abre WhatsApp con el resumen del pedido para la vendedora; el
+   * Cliente lo revisa y lo envía. No cambia el estado (RN-05). Sin número de la vendedora, WhatsApp
+   * deja elegir el contacto (D-142).
+   */
+  protected async enviarPorWhatsapp(): Promise<void> {
+    const pedido = this.pedidoOficial();
+    if (pedido === null || this.abriendoWhatsapp()) return;
+    this.abriendoWhatsapp.set(true);
+    try {
+      const [numero, nombre] = await Promise.all([
+        this.tienda.whatsapp().catch(() => null),
+        this.tienda.nombreComercial().catch(() => null),
+      ]);
+      if (numero === null) {
+        this.mensajes.add({
+          severity: 'info',
+          summary: 'Tu vendedora aún no registró su WhatsApp',
+          detail: 'Elige su contacto en WhatsApp para enviarle el pedido.',
+          life: 6000,
+        });
+      }
+      this.abrirEnlace(enlaceWhatsApp(numero, mensajeDelPedido(pedido, nombre)));
+    } finally {
+      this.abriendoWhatsapp.set(false);
+    }
+  }
 
   /** F7: tras elegir transferencia o enviar el comprobante se trae el estado oficial. */
   protected alCambiarPago(): void {
