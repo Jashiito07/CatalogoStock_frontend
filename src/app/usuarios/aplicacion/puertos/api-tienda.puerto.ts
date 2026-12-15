@@ -5,4 +5,9 @@ export interface ApiTienda {
    * `null` si la tienda todavía no está configurada (404 `TIENDA_NO_CONFIGURADA`).
    */
   nombreComercial(): Promise<string | null>;
+  /**
+   * F9 (RF-WAP-03): WhatsApp de la vendedora (E.164) para enviarle el pedido. `null` si no lo registró
+   * o la tienda no está configurada (D-142: entonces el Cliente elige el contacto).
+   */
+  whatsapp(): Promise<string | null>;
 }

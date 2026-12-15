@@ -3,6 +3,12 @@
     <a class="pedidos__volver" routerLink="/pedidos"><i class="pi pi-arrow-left" aria-hidden="true"></i> Mis pedidos</a>
 
     @if (vista(); as pedido) {
+      @if (recienCreado()) {
+        <!-- F9 (D-143): justo después de crear el pedido, la invitación a enviárselo a la vendedora. -->
+        <p-message severity="success" styleClass="pedidos__nuevo" data-prueba="pedido-nuevo">
+          ¡Pedido creado! Envíaselo a tu vendedora por WhatsApp para coordinar la entrega.
+        </p-message>
+      }
       <header class="pedidos__encabezado">
         <h1 class="cs-titulo" data-prueba="titulo-pedido">{{ pedido.titulo }}</h1>
         <span class="cs-ayuda">{{ pedido.fecha }}</span>
@@ -109,6 +115,20 @@
         @if (pedido.nota; as nota) {
           <p class="cs-ayuda">Tu nota: {{ nota }}</p>
         }
+        <!-- F9 (RF-WAP-03, CA-29): el mensaje es editable en WhatsApp y no cambia el estado (RN-05). -->
+        <button
+          pButton
+          type="button"
+          id="pedido-whatsapp"
+          severity="success"
+          [rounded]="true"
+          [fluid]="true"
+          [loading]="abriendoWhatsapp()"
+          (click)="enviarPorWhatsapp()"
+        >
+          <i class="pi pi-whatsapp" aria-hidden="true"></i>
+          Enviar mi pedido por WhatsApp
+        </button>
         @if (pedido.cancelable) {
           <button
             pButton

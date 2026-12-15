@@ -13,7 +13,8 @@ import { GestionPagos } from '../../pagos/aplicacion/gestion-pagos';
 import { ApiPagosFalsa } from '../../pagos/pruebas/dobles';
 import { GestionPedidos } from '../aplicacion/gestion-pedidos';
 import { crearApiPedidosFalsa, RepositorioPedidosEnMemoria } from '../pruebas/dobles';
-import { DetallePedidoPage } from './detalle-pedido.page';
+import { API_TIENDA } from '../../usuarios/usuarios.providers';
+import { ABRIR_ENLACE, DetallePedidoPage } from './detalle-pedido.page';
 import { MisPedidosPage } from './mis-pedidos.page';
 import { PedidosEnPantalla } from './pedidos-en-pantalla';
 
@@ -24,11 +25,17 @@ describe('Mis pedidos y detalle (F6: CA-16, CA-18, RF-PED-07)', () => {
   let conectividad: ConectividadFalsa;
   let gestion: GestionPedidos;
   let parametros: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let consulta: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let abrirEnlace: ReturnType<typeof vi.fn>;
+  let whatsapp: string | null;
 
   async function preparar(): Promise<void> {
     const gestor = new GestorSesion(crearApiFalsa(), new AlmacenSesionEnMemoria(SESION_CORREO_VERIFICADO));
     await gestor.restaurar();
     parametros = new BehaviorSubject(convertToParamMap({ clave: '' }));
+    consulta = new BehaviorSubject(convertToParamMap({}));
+    abrirEnlace = vi.fn();
+    whatsapp = '+593987654321';
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -39,7 +46,9 @@ describe('Mis pedidos y detalle (F6: CA-16, CA-18, RF-PED-07)', () => {
         { provide: GestionPagos, useValue: new GestionPagos(new ApiPagosFalsa(), conectividad, () => 'id') },
         { provide: CarritoEnPantalla, useValue: { recargar: vi.fn(async () => undefined) } },
         { provide: CONTADOR_CARRITO, useValue: () => 0 },
-        { provide: ActivatedRoute, useValue: { paramMap: parametros.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: parametros.asObservable(), queryParamMap: consulta.asObservable() } },
+        { provide: ABRIR_ENLACE, useValue: abrirEnlace },
+        { provide: API_TIENDA, useValue: { nombreComercial: async () => 'Carina', whatsapp: async () => whatsapp } },
       ],
     });
   }
@@ -101,6 +110,31 @@ describe('Mis pedidos y detalle (F6: CA-16, CA-18, RF-PED-07)', () => {
     expect(elemento.querySelector('[data-prueba="aviso-sin-enviar"]')).toBeNull();
   });
 
+  it('F9 (CA-29, D-142, D-143): recién creado invita a enviarlo; WhatsApp abre el chat con el resumen y el estado no cambia', async () => {
+    const pedidos = TestBed.inject(PedidosEnPantalla);
+    const pedido = await pedidos.crear('');
+    parametros.next(convertToParamMap({ clave: pedido.clave }));
+    consulta.next(convertToParamMap({ nuevo: '1' }));
+    const fixture = TestBed.createComponent(DetallePedidoPage);
+    fixture.detectChanges();
+    await refrescar(fixture);
+    const elemento = fixture.nativeElement as HTMLElement;
+    expect(elemento.querySelector('[data-prueba="pedido-nuevo"]')?.textContent).toContain('Envíaselo a tu vendedora');
+
+    elemento.querySelector<HTMLButtonElement>('#pedido-whatsapp')?.click();
+    await refrescar(fixture);
+    const url = String(abrirEnlace.mock.calls[0]?.[0]);
+    expect(url.startsWith('https://wa.me/593987654321?text=')).toBe(true);
+    expect(decodeURIComponent(url)).toContain('Crema hidratante');
+    expect((await gestion.buscar(USUARIO, pedido.clave))?.estado).toBe('PENDIENTE_SINCRONIZACION');
+
+    // Sin número de la vendedora, WhatsApp deja elegir el contacto (D-142).
+    whatsapp = null;
+    elemento.querySelector<HTMLButtonElement>('#pedido-whatsapp')?.click();
+    await refrescar(fixture);
+    expect(String(abrirEnlace.mock.calls[1]?.[0]).startsWith('https://wa.me/?text=')).toBe(true);
+  });
+
   it('RF-PED-07: cancelar pide confirmación y deja el pedido Cancelado', async () => {
     const pedidos = TestBed.inject(PedidosEnPantalla);
     const pedido = await pedidos.crear('');
@@ -124,4 +158,5 @@ describe('Mis pedidos y detalle (F6: CA-16, CA-18, RF-PED-07)', () => {
     expect(elemento.querySelector('[data-prueba="estado"]')?.textContent).toContain('Cancelado');
     expect(elemento.querySelector('#pedido-cancelar')).toBeNull();
   });
+
 });

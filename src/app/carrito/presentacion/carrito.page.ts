@@ -275,7 +275,8 @@ export class CarritoPage {
               life: 6000,
             },
       );
-      await this.router.navigate(['/pedidos', pedido.clave]);
+      // F9 (D-143): el detalle invita a enviar el pedido por WhatsApp.
+      await this.router.navigate(['/pedidos', pedido.clave], { queryParams: { nuevo: 1 } });
     } catch {
       this.mensajes.add({
         severity: 'error',

@@ -21,7 +21,7 @@ describe('ApiTiendaHttp (GET /tienda, D-119)', () => {
 
   afterEach(() => controlador.verify());
 
-  it('devuelve el nombre comercial de «Mi negocio» (sin guardar el WhatsApp)', async () => {
+  it('devuelve el nombre comercial de «Mi negocio»', async () => {
     const promesa = api.nombreComercial();
     controlador.expectOne(`${URL}/tienda`).flush({
       nombreComercial: '  Carina Quintero ',
@@ -31,6 +31,15 @@ describe('ApiTiendaHttp (GET /tienda, D-119)', () => {
       whatsapp: '+593990000000',
     });
     expect(await promesa).toBe('Carina Quintero');
+  });
+
+  it('F9: devuelve el WhatsApp de la vendedora solo si es un número E.164 de Ecuador', async () => {
+    const bueno = api.whatsapp();
+    controlador.expectOne(`${URL}/tienda`).flush({ nombreComercial: 'Carina', whatsapp: '+593990000000' });
+    expect(await bueno).toBe('+593990000000');
+    const malo = api.whatsapp();
+    controlador.expectOne(`${URL}/tienda`).flush({ nombreComercial: 'Carina', whatsapp: 'javascript:x' });
+    expect(await malo).toBeNull();
   });
 
   it('sin tienda configurada (404) devuelve null; otro error se lanza', async () => {
