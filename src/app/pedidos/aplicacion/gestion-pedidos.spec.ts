@@ -1,9 +1,9 @@
 import { Dinero } from '../../compartido/dominio/dinero';
 import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
 import { ConectividadFalsa } from '../../usuarios/pruebas/dobles';
-import { LineaParaPedir } from '../dominio/pedido';
+import { LineaParaPedir, lineasPorDecidir } from '../dominio/pedido';
 import { crearApiPedidosFalsa, RepositorioPedidosEnMemoria } from '../pruebas/dobles';
-import { ErrorCancelacion, GestionPedidos } from './gestion-pedidos';
+import { ErrorCancelacion, ErrorModificacion, GestionPedidos } from './gestion-pedidos';
 import { CarritoParaPedidos } from './puertos/pedidos.puertos';
 
 const USUARIO = 'cliente-1';
@@ -121,6 +121,36 @@ describe('GestionPedidos (F6: RN-06, CA-16, CA-17, CA-18, RNF-07, D-115)', () =>
     expect(cancelado).toMatchObject({ estado: 'CANCELADO', clave: pedido.clave });
     expect(api.cancelar).toHaveBeenCalledWith(expect.any(String), expect.any(String), 'Ya no lo necesito');
     await expect(gestion.cancelar(USUARIO, pedido.clave, '')).rejects.toThrow('ya no se puede cancelar');
+  });
+
+  it('D-147: una línea sin stock ya revisada se decide antes de pagar; quitarla baja el total', async () => {
+    const pedido = await gestion.crearDesdeCarrito(USUARIO, '');
+    conectividad.conectado = true;
+    await gestion.sincronizar(USUARIO);
+    // El Vendedor resolvió la revisión pero la Crema sigue sin stock.
+    const [enviado] = api.recibidos;
+    if (!enviado) throw new Error('sin pedido');
+    api.recibidos.splice(0, 1, {
+      ...enviado,
+      enRevision: false,
+      notaRevision: 'Llega el 20',
+      lineas: enviado.lineas.map((l) => (l.tipo === 'INMEDIATA' ? { ...l, senal: 'SIN_STOCK' as const } : l)),
+    });
+    await gestion.sincronizar(USUARIO);
+    const sincronizado = (await gestion.listar(USUARIO))[0];
+    if (!sincronizado) throw new Error('sin pedido local');
+    const [sinStock] = lineasPorDecidir(sincronizado);
+    expect(sinStock?.nombre).toBe(enviado.lineas[0]?.nombre);
+
+    conectividad.conectado = false;
+    await expect(gestion.quitarLinea(USUARIO, pedido.clave, sinStock?.id ?? '')).rejects.toThrow(ErrorModificacion);
+    conectividad.conectado = true;
+    const actualizado = await gestion.quitarLinea(USUARIO, pedido.clave, sinStock?.id ?? '');
+    expect(actualizado.lineas.map((l) => l.tipo)).toEqual(['ENCARGO']);
+    expect(actualizado.total.aTexto()).toBe('19.50');
+    expect(lineasPorDecidir(actualizado)).toEqual([]);
+    // La única línea que queda no se quita: se cancela el pedido.
+    await expect(gestion.quitarLinea(USUARIO, pedido.clave, actualizado.lineas[0]?.id ?? '')).rejects.toThrow('único producto');
   });
 
   it('sin productos disponibles no se crea el pedido', async () => {

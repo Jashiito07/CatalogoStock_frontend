@@ -99,3 +99,11 @@
     color: var(--cs-primario);
   }
 }
+
+// D-147: «Esperar» o «Quitar del pedido» en una línea sin stock.
+.pedidos__decision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
+}

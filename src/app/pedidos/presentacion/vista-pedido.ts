@@ -1,5 +1,5 @@
 import { Dinero } from '../../compartido/dominio/dinero';
-import { esCancelable, EstadoPedido, ETIQUETAS_ESTADO, LineaPedido, PedidoApp } from '../dominio/pedido';
+import { esCancelable, EstadoPedido, ETIQUETAS_ESTADO, LineaPedido, lineasPorDecidir, PedidoApp } from '../dominio/pedido';
 
 type Severidad = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
 
@@ -18,6 +18,10 @@ const SEVERIDAD: Readonly<Record<EstadoPedido, Severidad>> = {
 };
 
 export interface VistaLineaPedido {
+  /** Id del servidor; `null` mientras no se envía. */
+  readonly id: string | null;
+  /** D-147: el Cliente debe elegir esperar o quitarla antes de pagar. */
+  readonly porDecidir: boolean;
   readonly nombre: string;
   readonly detalle: string;
   readonly total: string;
@@ -55,15 +59,25 @@ const enDolares = (d: Dinero) => `$${d.aTexto()}`;
 
 const FORMATO_FECHA = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short' });
 
-function linea(l: LineaPedido): VistaLineaPedido {
+/** D-147: el aviso de una línea sin stock según en qué va el pedido. */
+function avisoSinStock(pedido: PedidoApp, porDecidir: boolean): string {
+  if (pedido.enRevision) return 'No hay stock suficiente: tu vendedor te propondrá una alternativa o una fecha.';
+  if (porDecidir) return 'Tu vendedor no lo tiene ahora. ¿Esperas a que llegue o lo quitas del pedido?';
+  return 'Esperando que llegue: tu vendedor lo apartará para ti y luego confirmará el pedido.';
+}
+
+function linea(pedido: PedidoApp, l: LineaPedido): VistaLineaPedido {
   const codigos = l.codigos.length === 0 ? '' : ` · Código ${l.codigos.join(' + ')}`;
+  const porDecidir = lineasPorDecidir(pedido).includes(l);
   return {
+    id: l.id,
+    porDecidir,
     nombre: l.nombre,
     detalle: `${l.cantidad} × ${l.precioUnitario === null ? 'precio por confirmar' : enDolares(l.precioUnitario)}${codigos}`,
     total: enDolares(l.total),
     aviso:
       l.senal === 'SIN_STOCK'
-        ? 'No hay stock suficiente: tu vendedor te propondrá una alternativa o una fecha.'
+        ? avisoSinStock(pedido, porDecidir)
         : l.senal === 'CODIGO_NO_VIGENTE'
           ? 'Este código ya no está en el catálogo vigente: tu vendedor lo revisará.'
           : null,
@@ -86,8 +100,8 @@ export function aVistaPedido(pedido: PedidoApp): VistaPedido {
     premio: pedido.premioFidelidad
       ? { descuento: pedido.idServidor === null ? null : enDolares(pedido.descuentoFidelidad) }
       : null,
-    inmediata: pedido.lineas.filter((l) => l.tipo === 'INMEDIATA').map(linea),
-    encargo: pedido.lineas.filter((l) => l.tipo === 'ENCARGO').map(linea),
+    inmediata: pedido.lineas.filter((l) => l.tipo === 'INMEDIATA').map((l) => linea(pedido, l)),
+    encargo: pedido.lineas.filter((l) => l.tipo === 'ENCARGO').map((l) => linea(pedido, l)),
     nota: pedido.nota,
     enRevision: pedido.enRevision,
     notaRevision: pedido.notaRevision,
