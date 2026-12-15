@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MessageService } from 'primeng/api';
 
+import { REDUCTOR_IMAGEN } from '../../../compartido/compartido.providers';
 import { ErrorApi } from '../../../compartido/dominio/error-api';
 import { EstadoPedido } from '../../../pedidos/dominio/pedido';
 import { ConectividadFalsa } from '../../../usuarios/pruebas/dobles';
@@ -17,12 +18,20 @@ describe('PagoPedidoComponent (F7: CA-24, CA-25, RN-01, PA-05)', () => {
   let fixture: ComponentFixture<PagoPedidoComponent>;
   let elemento: HTMLElement;
   let cambios: number;
+  // D-146: el doble «reduce» a JPEG toda foto de más de 5 MB.
+  const reductor = {
+    reducir: vi.fn((archivo: File, opciones: { maxBytes: number }) => {
+      if (archivo.size <= opciones.maxBytes) return Promise.resolve(archivo);
+      return Promise.resolve(new File(['x'], 'captura.jpg', { type: 'image/jpeg' }));
+    }),
+  };
 
   async function crear(estado: EstadoPedido, enRevision = false): Promise<void> {
     avisos = { add: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         { provide: MessageService, useValue: avisos },
+        { provide: REDUCTOR_IMAGEN, useValue: reductor },
         { provide: GestionPagos, useValue: new GestionPagos(api, new ConectividadFalsa(true), () => 'd0a10000-0000-4000-8000-000000000001') },
       ],
     });
@@ -117,6 +126,37 @@ describe('PagoPedidoComponent (F7: CA-24, CA-25, RN-01, PA-05)', () => {
     expect(registro?.datos).toMatchObject({ monto: '25.50', referencia: 'REF-777', nombreComprobante: 'foto.jpg' });
     expect(avisos.add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Comprobante enviado' }));
     expect(cambios).toBe(1);
+  });
+
+  it('D-146: una foto de más de 5 MB se reduce a JPEG y queda lista para enviar', async () => {
+    await crear('PENDIENTE_PAGO');
+    const pesada = new File(['x'], 'captura.png', { type: 'image/png' });
+    Object.defineProperty(pesada, 'size', { value: 9 * 1024 * 1024 });
+    elegirArchivo(pesada);
+    await refrescar();
+    expect(reductor.reducir).toHaveBeenCalledWith(pesada, expect.objectContaining({ formato: 'image/jpeg' }));
+    expect(prueba('pago-archivo')?.textContent).toContain('captura.jpg');
+    expect(elemento.querySelector('.pago__error')).toBeNull();
+  });
+
+  it('sin HTTPS (sin portapapeles moderno) copia el número con el respaldo de selección', async () => {
+    await crear('PENDIENTE_PAGO');
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    const documento = document as Document & { execCommand: (c: string) => boolean };
+    const execOriginal = documento.execCommand;
+    const exec = vi.fn(() => true);
+    documento.execCommand = exec;
+    try {
+      const copiar = (fixture.componentInstance as unknown as { copiar(c: unknown): Promise<void> }).copiar;
+      await copiar.call(fixture.componentInstance, { numero: '2202463473', banco: 'Banco Pichincha' });
+      expect(exec).toHaveBeenCalledWith('copy');
+      expect(avisos.add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Número copiado' }));
+    } finally {
+      documento.execCommand = execOriginal;
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
   });
 
   it('en Pago en revisión avisa la espera y el monto distinto (D-123)', async () => {

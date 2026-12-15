@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
@@ -8,7 +8,9 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
 
+import { REDUCTOR_IMAGEN } from '../../../compartido/compartido.providers';
 import { Dinero } from '../../../compartido/dominio/dinero';
+import { INTENTOS_COMPROBANTE } from '../../../compartido/dominio/reducir-imagen';
 import { EstadoPedido } from '../../../pedidos/dominio/pedido';
 import { GestionPagos, mensajeDeErrorDePago } from '../../aplicacion/gestion-pagos';
 import {
@@ -70,6 +72,10 @@ export class PagoPedidoComponent {
   private readonly gestion = inject(GestionPagos);
   private readonly mensajes = inject(MessageService);
   private readonly cargador = viewChild<FileUpload>('cargador');
+  private readonly reductor = inject(REDUCTOR_IMAGEN);
+  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** D-146: mientras se reduce una foto pesada. */
+  protected readonly preparando = signal(false);
 
   readonly idPedido = input.required<string | null>();
   readonly estado = input.required<EstadoPedido>();
@@ -194,9 +200,23 @@ export class PagoPedidoComponent {
     }
   }
 
-  protected alSeleccionar(evento: FileSelectEvent): void {
-    const [archivo] = Array.from(evento.currentFiles ?? evento.files ?? []);
+  protected async alSeleccionar(evento: FileSelectEvent): Promise<void> {
+    const [elegido] = Array.from(evento.currentFiles ?? evento.files ?? []);
     this.cargador()?.clear();
+    let archivo = elegido;
+    if (elegido !== undefined) {
+      this.preparando.set(true);
+      try {
+        // D-146: una foto de más de 5 MB se reduce a JPEG legible aquí mismo (un PDF no se toca).
+        archivo = await this.reductor.reducir(elegido, {
+          maxBytes: TAMANIO_MAXIMO_COMPROBANTE,
+          formato: 'image/jpeg',
+          intentos: INTENTOS_COMPROBANTE,
+        });
+      } finally {
+        this.preparando.set(false);
+      }
+    }
     const problema = validarComprobante(archivo ?? null);
     this.errores.update((e) => ({ ...e, comprobante: problema }));
     this.archivo.set(problema === null ? (archivo ?? null) : null);
@@ -248,11 +268,48 @@ export class PagoPedidoComponent {
   }
 
   protected async copiar(cuenta: CuentaBancaria): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(cuenta.numero);
+    const copiado = (await this.copiarConPortapapeles(cuenta.numero)) || this.copiarConSeleccion(cuenta.numero);
+    if (copiado) {
       this.mensajes.add({ severity: 'info', summary: 'Número copiado', detail: cuenta.banco, life: 2500 });
-    } catch {
+    } else {
       this.mensajes.add({ severity: 'warn', summary: 'No se pudo copiar', detail: 'Escríbelo a mano.', life: 3000 });
+    }
+  }
+
+  /** La forma moderna solo existe con HTTPS o en la app instalada (contexto seguro). */
+  private async copiarConPortapapeles(texto: string): Promise<boolean> {
+    try {
+      if (navigator.clipboard === undefined) return false;
+      await navigator.clipboard.writeText(texto);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Respaldo para páginas sin HTTPS (por ejemplo, la prueba por Wi-Fi en http://192.168…): copia
+   * seleccionando el texto en un campo oculto, como hace el navegador con «Copiar».
+   */
+  private copiarConSeleccion(texto: string): boolean {
+    const documento = this.elemento.nativeElement.ownerDocument;
+    const campo = documento.createElement('textarea');
+    campo.value = texto;
+    campo.setAttribute('readonly', '');
+    campo.style.position = 'fixed';
+    campo.style.opacity = '0';
+    campo.style.fontSize = '16px';
+    documento.body.append(campo);
+    try {
+      campo.focus();
+      campo.select();
+      campo.setSelectionRange(0, texto.length);
+      // `execCommand` está en desuso, pero es el único respaldo en páginas sin HTTPS.
+      return documento.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      campo.remove();
     }
   }
 
