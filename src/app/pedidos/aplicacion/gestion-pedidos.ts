@@ -1,6 +1,6 @@
 import { Conectividad } from '../../compartido/aplicacion/puertos/conectividad.puerto';
 import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
-import { desdeServidor, esCancelable, limpiarNota, nuevoPedido, PedidoApp } from '../dominio/pedido';
+import { desdeServidor, esCancelable, esModificable, limpiarNota, nuevoPedido, PedidoApp } from '../dominio/pedido';
 import { ApiPedidos, CarritoParaPedidos, RepositorioPedidosLocales } from './puertos/pedidos.puertos';
 
 export interface ResultadoSincronizacion {
@@ -15,6 +15,14 @@ export class ErrorCancelacion extends Error {
   constructor(mensaje: string) {
     super(mensaje);
     this.name = 'ErrorCancelacion';
+  }
+}
+
+/** D-147: no se pudo quitar la línea (sin conexión, estado que ya no se modifica o última línea). */
+export class ErrorModificacion extends Error {
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = 'ErrorModificacion';
   }
 }
 
@@ -114,6 +122,31 @@ export class GestionPedidos {
       throw new ErrorCancelacion('Necesitas conexión para cancelar un pedido que ya recibió tu vendedor.');
     }
     const servidor = await this.api.cancelar(pedido.idServidor, this.generarId(), limpiarNota(motivoTexto));
+    const actualizado = desdeServidor(servidor, pedido.clave);
+    await this.repositorio.guardarDelServidor(usuarioId, actualizado);
+    return actualizado;
+  }
+
+  /**
+   * D-147 / D-116: el Cliente quita del pedido una línea sin stock; el servidor recalcula el total
+   * y devuelve la reserva. Requiere conexión.
+   */
+  async quitarLinea(usuarioId: string, clave: string, idLinea: string): Promise<PedidoApp> {
+    await this.sincronizando?.catch(() => undefined);
+    const pedido = await this.repositorio.buscar(usuarioId, clave);
+    if (pedido === null || pedido.idServidor === null || !pedido.lineas.some((l) => l.id === idLinea)) {
+      throw new ErrorModificacion('No encontramos ese producto en tu pedido. Actualiza e inténtalo de nuevo.');
+    }
+    if (!esModificable(pedido.estado)) {
+      throw new ErrorModificacion('Este pedido ya no se puede cambiar.');
+    }
+    if (pedido.lineas.length === 1) {
+      throw new ErrorModificacion('Es el único producto del pedido: si no lo quieres, cancela el pedido.');
+    }
+    if (!(await this.conectividad.estaConectado())) {
+      throw new ErrorModificacion('Necesitas conexión para quitar un producto del pedido.');
+    }
+    const servidor = await this.api.modificar(pedido.idServidor, this.generarId(), [{ id: idLinea, cantidad: 0 }]);
     const actualizado = desdeServidor(servidor, pedido.clave);
     await this.repositorio.guardarDelServidor(usuarioId, actualizado);
     return actualizado;

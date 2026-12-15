@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, InjectionToken, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, DOCUMENT, inject, InjectionToken, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -13,7 +13,8 @@ import { Tag } from 'primeng/tag';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
 import { PagoPedidoComponent } from '../../pagos/presentacion/pago-pedido/pago-pedido.component';
 import { API_TIENDA } from '../../usuarios/usuarios.providers';
-import { ErrorCancelacion } from '../aplicacion/gestion-pedidos';
+import { ErrorCancelacion, ErrorModificacion } from '../aplicacion/gestion-pedidos';
+import { lineasPorDecidir } from '../dominio/pedido';
 import { enlaceWhatsApp, mensajeDelPedido } from '../dominio/mensaje-whatsapp';
 import { PedidosEnPantalla } from './pedidos-en-pantalla';
 import { aVistaPedido } from './vista-pedido';
@@ -68,6 +69,25 @@ export class DetallePedidoPage {
   protected readonly abriendoWhatsapp = signal(false);
 
   protected readonly cancelando = signal(false);
+  protected readonly quitando = signal<string | null>(null);
+  /** D-147: líneas sin stock en las que el Cliente aún no eligió esperar ni quitar. */
+  protected readonly porDecidir = computed(() => {
+    const pedido = this.pedidoOficial();
+    const esperando = this.pedidos.esperando();
+    return pedido === null ? [] : lineasPorDecidir(pedido).filter((l) => l.id !== null && !esperando.has(l.id));
+  });
+  protected readonly esperando = this.pedidos.esperando;
+
+  constructor() {
+    // D-147: al volver a la app se trae el estado oficial sin recargar la página (no se pierde lo
+    // escrito en el formulario de pago); así el aviso de stock se quita cuando el Vendedor repone.
+    const documento = inject(DOCUMENT);
+    const alVolver = () => {
+      if (documento.visibilityState === 'visible') void this.pedidos.sincronizar();
+    };
+    documento.addEventListener('visibilitychange', alVolver);
+    inject(DestroyRef).onDestroy(() => documento.removeEventListener('visibilitychange', alVolver));
+  }
   /** El pedido oficial guardado en el celular (CA-18). */
   protected readonly pedidoOficial = computed(() => {
     const clave = this.clave();
@@ -113,6 +133,54 @@ export class DetallePedidoPage {
 
   ionViewWillEnter(): void {
     void this.pedidos.recargar();
+    // D-147: también trae el estado oficial (por ejemplo, si el Vendedor ya repuso el stock).
+    void this.pedidos.sincronizar();
+  }
+
+  /** D-147: el Cliente espera a que llegue el producto; ya puede pagar. */
+  protected esperar(idLinea: string | null): void {
+    if (idLinea === null) return;
+    this.pedidos.esperar(idLinea);
+    this.mensajes.add({
+      severity: 'info',
+      summary: 'Esperarás el producto',
+      detail: 'Tu vendedor lo apartará cuando llegue y luego confirmará el pedido.',
+      life: 4000,
+    });
+  }
+
+  /** D-147: quitar la línea sin stock baja el total; se confirma antes (RNF-12). */
+  protected confirmarQuitar(idLinea: string | null, nombre: string): void {
+    if (idLinea === null) return;
+    this.confirmacion.confirm({
+      key: 'pedido',
+      header: '¿Quitar del pedido?',
+      message: `Se quitará «${nombre}» y el total bajará. Esto no se puede deshacer.`,
+      icon: 'pi pi-trash',
+      acceptLabel: 'Quitar',
+      rejectLabel: 'Volver',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => void this.quitar(idLinea, nombre),
+    });
+  }
+
+  private async quitar(idLinea: string, nombre: string): Promise<void> {
+    if (this.quitando() !== null) return;
+    this.quitando.set(idLinea);
+    try {
+      await this.pedidos.quitarLinea(this.clave(), idLinea);
+      this.mensajes.add({ severity: 'success', summary: 'Producto quitado', detail: `${nombre}: el total ya se actualizó.`, life: 4000 });
+    } catch (error) {
+      this.mensajes.add({
+        severity: 'error',
+        summary: 'No se pudo quitar',
+        detail: error instanceof ErrorModificacion ? error.message : 'Revisa tu conexión e inténtalo de nuevo.',
+        life: 5000,
+      });
+    } finally {
+      this.quitando.set(null);
+    }
   }
 
   protected confirmarCancelar(): void {

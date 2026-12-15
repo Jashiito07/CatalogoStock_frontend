@@ -77,7 +77,8 @@ export class RepositorioPedidosEnMemoria implements RepositorioPedidosLocales {
 
 /** Respuesta del servidor para una solicitud (precios del servidor = los vistos). */
 export function pedidoServidor(solicitud: SolicitudPedido, parcial: Partial<PedidoServidor> = {}): PedidoServidor {
-  const lineas = solicitud.lineas.map((l) => ({
+  const lineas = solicitud.lineas.map((l, i) => ({
+    id: `0e0e0e0e-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
     tipo: l.tipo,
     nombre: l.tipo === 'INMEDIATA' ? `Producto ${l.productoId.slice(0, 4)}` : `Código ${l.codigos.join(' + ')}`,
     codigos: l.tipo === 'ENCARGO' ? l.codigos : [],
@@ -124,6 +125,24 @@ export function crearApiPedidosFalsa() {
       return pedido;
     }),
     listar: vi.fn<ApiPedidos['listar']>(async () => [...recibidos].reverse()),
+    // D-116 / D-147: cantidad 0 quita la línea y el total se recalcula.
+    modificar: vi.fn<ApiPedidos['modificar']>(async (id, _idCambio, cambios) => {
+      const pedido = recibidos.find((p) => p.id === id);
+      if (!pedido) throw new Error('no existe');
+      const quitar = new Set(cambios.filter((c) => c.cantidad === 0).map((c) => c.id));
+      const lineas = pedido.lineas.filter((l) => !quitar.has(l.id ?? ''));
+      const suma = (tipo: string) =>
+        lineas.filter((l) => l.tipo === tipo).reduce((s, l) => s + Number(l.total), 0).toFixed(2);
+      const modificado: PedidoServidor = {
+        ...pedido,
+        lineas,
+        subtotalInmediata: suma('INMEDIATA'),
+        subtotalEncargo: suma('ENCARGO'),
+        total: (Number(suma('INMEDIATA')) + Number(suma('ENCARGO'))).toFixed(2),
+      };
+      recibidos.splice(recibidos.indexOf(pedido), 1, modificado);
+      return modificado;
+    }),
     cancelar: vi.fn<ApiPedidos['cancelar']>(async (id) => {
       const pedido = recibidos.find((p) => p.id === id);
       if (!pedido) throw new Error('no existe');

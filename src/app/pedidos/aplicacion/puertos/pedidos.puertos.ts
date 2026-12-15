@@ -36,6 +36,8 @@ export interface ApiPedidos {
   crear(solicitud: SolicitudPedido): Promise<PedidoServidor>;
   /** `GET /pedidos`: los míos, del más nuevo al más viejo. */
   listar(): Promise<PedidoServidor[]>;
+  /** `PATCH /pedidos/{id}` (D-116): cantidad 0 quita la línea. Idempotente por `idCambio`. */
+  modificar(id: string, idCambio: string, lineas: readonly { id: string; cantidad: number }[]): Promise<PedidoServidor>;
   /** `POST /pedidos/{id}/cancelar`. */
   cancelar(id: string, idCambio: string, motivo: string | null): Promise<PedidoServidor>;
 }

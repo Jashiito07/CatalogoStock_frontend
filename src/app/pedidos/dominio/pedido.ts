@@ -40,10 +40,26 @@ export function esCancelable(estado: EstadoPedido): boolean {
   return estado !== 'ENTREGADO' && estado !== 'CANCELADO';
 }
 
+/** D-116 / PA-06: el Cliente cambia o quita líneas solo en Recibido o Pendiente de pago. */
+export function esModificable(estado: EstadoPedido): boolean {
+  return estado === 'RECIBIDO' || estado === 'PENDIENTE_PAGO';
+}
+
+/**
+ * D-147: líneas de entrega inmediata sin stock que el Vendedor ya revisó y que el Cliente debe
+ * decidir antes de pagar: esperar a que llegue o quitarla del pedido.
+ */
+export function lineasPorDecidir(pedido: PedidoApp): LineaPedido[] {
+  if (pedido.envio !== 'ENVIADO' || pedido.enRevision || !esModificable(pedido.estado)) return [];
+  return pedido.lineas.filter((l) => l.tipo === 'INMEDIATA' && l.senal === 'SIN_STOCK' && l.id !== null);
+}
+
 export type TipoLinea = 'INMEDIATA' | 'ENCARGO';
 export type SenalLinea = 'SIN_STOCK' | 'CODIGO_NO_VIGENTE';
 
 export interface LineaPedido {
+  /** Id de la línea en el servidor; `null` mientras el pedido no se envía (D-147: para quitarla). */
+  readonly id: string | null;
   readonly tipo: TipoLinea;
   readonly nombre: string;
   readonly codigos: readonly string[];
@@ -185,6 +201,7 @@ export function nuevoPedido(
       envio: 'PENDIENTE',
       errorEnvio: null,
       lineas: lineas.map((l) => ({
+        id: null,
         tipo: l.tipo,
         nombre: l.nombre,
         codigos: l.tipo === 'ENCARGO' ? [...l.codigos] : [],
@@ -234,6 +251,8 @@ export interface PedidoServidor {
   readonly creadoEnDispositivo: string;
   readonly cancelacion: { readonly por: string; readonly motivo: string | null } | null;
   readonly lineas: readonly {
+    /** Opcional para tolerar un servidor anterior. */
+    readonly id?: string;
     readonly tipo: TipoLinea;
     readonly nombre: string;
     readonly codigos: readonly string[];
@@ -267,6 +286,7 @@ export function desdeServidor(servidor: PedidoServidor, clave: string): PedidoAp
     envio: 'ENVIADO',
     errorEnvio: null,
     lineas: servidor.lineas.map((l) => ({
+      id: l.id ?? null,
       tipo: l.tipo,
       nombre: l.nombre,
       codigos: [...l.codigos],
@@ -287,6 +307,7 @@ function esLineaServidor(valor: unknown): boolean {
   if (typeof valor !== 'object' || valor === null) return false;
   const l = valor as Record<string, unknown>;
   return (
+    (l['id'] === undefined || esTexto(l['id'])) &&
     (l['tipo'] === 'INMEDIATA' || l['tipo'] === 'ENCARGO') &&
     esTexto(l['nombre']) &&
     Array.isArray(l['codigos']) &&

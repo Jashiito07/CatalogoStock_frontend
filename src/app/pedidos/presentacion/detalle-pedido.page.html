@@ -63,6 +63,33 @@
                     @if (linea.aviso; as aviso) {
                       <p-message severity="warn" size="small" icon="pi pi-exclamation-triangle">{{ aviso }}</p-message>
                     }
+                    @if (linea.porDecidir && linea.id !== null) {
+                      <!-- D-147: antes de pagar, el Cliente elige qué hacer con lo que no hay. -->
+                      @if (esperando().has(linea.id)) {
+                        <span class="cs-ayuda" data-prueba="linea-esperando">
+                          <i class="pi pi-clock" aria-hidden="true"></i> Elegiste esperar a que llegue.
+                        </span>
+                      } @else {
+                        <div class="pedidos__decision" data-prueba="decidir-linea">
+                          <button pButton type="button" size="small" [rounded]="true" [outlined]="true" (click)="esperar(linea.id)">
+                            <i class="pi pi-clock" aria-hidden="true"></i> Esperar
+                          </button>
+                          <button
+                            pButton
+                            type="button"
+                            size="small"
+                            severity="danger"
+                            [rounded]="true"
+                            [outlined]="true"
+                            [loading]="quitando() === linea.id"
+                            (click)="confirmarQuitar(linea.id, linea.nombre)"
+                            data-prueba="quitar-linea"
+                          >
+                            <i class="pi pi-trash" aria-hidden="true"></i> Quitar del pedido
+                          </button>
+                        </div>
+                      }
+                    }
                   </li>
                 }
               </ul>
@@ -76,7 +103,11 @@
       }
 
       @if (pedidoOficial(); as oficial) {
-        @if (oficial.envio === 'ENVIADO' && oficial.estado !== 'CANCELADO') {
+        @if (porDecidir().length > 0) {
+          <p-message severity="info" icon="pi pi-info-circle" data-prueba="decidir-antes-de-pagar">
+            Antes de pagar, elige qué hacer con los productos sin stock: esperar a que lleguen o quitarlos.
+          </p-message>
+        } @else if (oficial.envio === 'ENVIADO' && oficial.estado !== 'CANCELADO') {
           <!-- F7: RF-PAG-01 a RF-PAG-05 -->
           <section class="pedidos__seccion" aria-label="Pago">
             <app-pago-pedido

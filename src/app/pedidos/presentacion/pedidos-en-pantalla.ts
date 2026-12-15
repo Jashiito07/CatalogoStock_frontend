@@ -21,6 +21,11 @@ export class PedidosEnPantalla {
   readonly cargando = signal(false);
   readonly sincronizando = signal(false);
   readonly error = signal<string | null>(null);
+  /**
+   * D-147: líneas sin stock en las que el Cliente eligió esperar (ids del servidor). Vale mientras
+   * la app está abierta; pagar el pedido ya confirma que espera.
+   */
+  readonly esperando = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
     const destruir = inject(DestroyRef);
@@ -88,6 +93,21 @@ export class PedidosEnPantalla {
     await this.recargar();
     void this.sincronizar();
     return pedido;
+  }
+
+  esperar(idLinea: string): void {
+    this.esperando.update((ids) => new Set([...ids, idLinea]));
+  }
+
+  /** D-147: quita del pedido una línea sin stock; el total baja (lo recalcula el servidor). */
+  async quitarLinea(clave: string, idLinea: string): Promise<PedidoApp> {
+    const usuarioId = this.usuarioId();
+    if (usuarioId === null) throw new Error('No hay una sesión iniciada.');
+    try {
+      return await this.gestion.quitarLinea(usuarioId, clave, idLinea);
+    } finally {
+      await this.recargar();
+    }
   }
 
   async cancelar(clave: string, motivo: string): Promise<PedidoApp | null> {

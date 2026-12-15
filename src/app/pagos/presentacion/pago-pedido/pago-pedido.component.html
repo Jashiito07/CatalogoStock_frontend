@@ -117,7 +117,7 @@
         }
       </div>
       <div class="pago__campo">
-        <span>Comprobante (foto o PDF, hasta 5 MB)</span>
+        <span>Comprobante (foto o PDF, hasta 5 MB; una foto más pesada se reduce sola)</span>
         @if (archivo(); as elegido) {
           <div class="pago__archivo" data-prueba="pago-archivo">
             <i class="pi pi-file" aria-hidden="true"></i>
@@ -126,6 +126,10 @@
               Quitar
             </button>
           </div>
+        } @else if (preparando()) {
+          <p class="cs-ayuda" role="status" data-prueba="pago-preparando">
+            <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Reduciendo la foto…
+          </p>
         } @else {
           <p-fileupload
             #cargador

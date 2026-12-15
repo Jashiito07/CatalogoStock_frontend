@@ -47,6 +47,8 @@ export function desdeJson(texto: string, envio: string, errorEnvio: string | nul
     errorEnvio,
     lineas: crudo.lineas.map((l) => ({
       ...(l as unknown as PedidoApp['lineas'][number]),
+      // D-147: un pedido guardado antes no tiene el id de la línea (se completa al sincronizar).
+      id: typeof l['id'] === 'string' ? l['id'] : null,
       precioUnitario: dinero(l['precioUnitario']),
       total: dinero(l['total']) ?? Dinero.cero(),
       precioAnterior: dinero(l['precioAnterior']),

@@ -28,6 +28,7 @@ describe('Mis pedidos y detalle (F6: CA-16, CA-18, RF-PED-07)', () => {
   let consulta: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let abrirEnlace: ReturnType<typeof vi.fn>;
   let whatsapp: string | null;
+  let api: ReturnType<typeof crearApiPedidosFalsa>;
 
   async function preparar(): Promise<void> {
     const gestor = new GestorSesion(crearApiFalsa(), new AlmacenSesionEnMemoria(SESION_CORREO_VERIFICADO));
@@ -63,7 +64,7 @@ describe('Mis pedidos y detalle (F6: CA-16, CA-18, RF-PED-07)', () => {
     let n = 0;
     gestion = new GestionPedidos(
       new RepositorioPedidosEnMemoria(),
-      crearApiPedidosFalsa(),
+      (api = crearApiPedidosFalsa()),
       {
         lineasParaPedir: async () => [
           { tipo: 'INMEDIATA', productoId: 'p1', nombre: 'Crema hidratante', cantidad: 2, precio: Dinero.desdeTexto('12.50') },
@@ -159,4 +160,42 @@ describe('Mis pedidos y detalle (F6: CA-16, CA-18, RF-PED-07)', () => {
     expect(elemento.querySelector('#pedido-cancelar')).toBeNull();
   });
 
+  it('D-147: sin stock tras la revisión, el Cliente elige antes de pagar; quitar baja el total', async () => {
+    const pedidos = TestBed.inject(PedidosEnPantalla);
+    const pedido = await pedidos.crear('');
+    conectividad.conectado = true;
+    await pedidos.sincronizar();
+    const [enviado] = api.recibidos;
+    if (!enviado) throw new Error('sin pedido');
+    api.recibidos.splice(0, 1, {
+      ...enviado,
+      notaRevision: 'Llega el 20',
+      lineas: enviado.lineas.map((l) => (l.tipo === 'INMEDIATA' ? { ...l, senal: 'SIN_STOCK' as const } : l)),
+    });
+    await pedidos.sincronizar();
+    parametros.next(convertToParamMap({ clave: pedido.clave }));
+    const fixture = TestBed.createComponent(DetallePedidoPage);
+    fixture.detectChanges();
+    await refrescar(fixture);
+    const elemento = fixture.nativeElement as HTMLElement;
+
+    // Mientras no elige, no puede pagar.
+    expect(elemento.querySelector('[data-prueba="decidir-antes-de-pagar"]')).not.toBeNull();
+    expect(elemento.querySelector('app-pago-pedido')).toBeNull();
+    expect(elemento.textContent).toContain('¿Esperas a que llegue o lo quitas del pedido?');
+
+    elemento.querySelector<HTMLButtonElement>('[data-prueba="quitar-linea"]')?.click();
+    await refrescar(fixture);
+    Array.from(document.body.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button'))
+      .find((b) => b.textContent?.includes('Quitar'))
+      ?.click();
+    await refrescar(fixture);
+    await refrescar(fixture);
+
+    expect(api.modificar).toHaveBeenCalledTimes(1);
+    expect(elemento.querySelectorAll('[data-prueba="linea-pedido"]')).toHaveLength(1);
+    expect(elemento.querySelector('[data-prueba="total-pedido"]')?.textContent).toContain('$39.00');
+    expect(elemento.querySelector('[data-prueba="decidir-antes-de-pagar"]')).toBeNull();
+    expect(elemento.querySelector('app-pago-pedido')).not.toBeNull();
+  });
 });

@@ -4,10 +4,12 @@ import { environment } from '../../environments/environment';
 import { UrlsPoliticas, urlsPoliticasDe } from './dominio/politicas';
 import { BaseDatosLocal } from './aplicacion/puertos/base-datos-local.puerto';
 import { Conectividad } from './aplicacion/puertos/conectividad.puerto';
+import { ReductorImagen } from './aplicacion/puertos/reductor-imagen.puerto';
 import { BaseDatosSqlite } from './infraestructura/base-datos';
 import { BarraEstadoCapacitor } from './infraestructura/barra-estado-capacitor';
 import { ConectividadCapacitor } from './infraestructura/conectividad-capacitor';
 import { PreferenciaTemaSqlite } from './infraestructura/preferencia-tema.sqlite';
+import { ReductorImagenCanvas } from './infraestructura/reductor-imagen.canvas';
 import { resolverUrlApi, resolverUrlPanel } from './infraestructura/url-api';
 import { ALMACEN_PREFERENCIA_TEMA, BARRA_ESTADO } from './presentacion/tema/servicio-tema';
 
@@ -34,6 +36,12 @@ export type LimpiezaDeCuenta = (usuarioId: string) => Promise<void>;
 export const LIMPIEZAS_DE_CUENTA = new InjectionToken<readonly LimpiezaDeCuenta[]>(
   'LIMPIEZAS_DE_CUENTA',
 );
+
+/** D-146: reduce las fotos pesadas en el celular antes de subirlas (comprobantes). */
+export const REDUCTOR_IMAGEN = new InjectionToken<ReductorImagen>('REDUCTOR_IMAGEN', {
+  providedIn: 'root',
+  factory: () => new ReductorImagenCanvas(),
+});
 
 /** URL base de la API (`…/api/v1`, sin barra final). */
 export const URL_API = new InjectionToken<string>('URL_API', {

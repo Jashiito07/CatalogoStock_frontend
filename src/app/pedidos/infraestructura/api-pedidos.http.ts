@@ -38,6 +38,17 @@ export class ApiPedidosHttp implements ApiPedidos {
     return elementos;
   }
 
+  async modificar(
+    id: string,
+    idCambio: string,
+    lineas: readonly { id: string; cantidad: number }[],
+  ): Promise<PedidoServidor> {
+    if (!FORMATO_UUID.test(id)) throw respuestaInvalida();
+    return this.pedido(
+      this.http.patch<unknown>(`${this.urlApi}${RUTAS_PEDIDOS.pedidos}/${id}`, { idCambio, lineas }),
+    );
+  }
+
   async cancelar(id: string, idCambio: string, motivo: string | null): Promise<PedidoServidor> {
     if (!FORMATO_UUID.test(id)) throw respuestaInvalida();
     return this.pedido(
