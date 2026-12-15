@@ -219,4 +219,11 @@ export const MIGRACIONES_LOCALES: readonly MigracionLocal[] = [
       `ALTER TABLE codigos_encargo ADD COLUMN recorte_alto REAL`,
     ],
   },
+  {
+    // D-138: otras páginas donde aparece cada código (JSON `[{ pagina, zona, recorte }]`); NULL si
+    // solo está en su página. Hay que volver a descargar el índice para llenarla.
+    version: 11,
+    nombre: '011-ubicaciones-codigos',
+    sentencias: [`ALTER TABLE codigos_encargo ADD COLUMN ubicaciones TEXT`],
+  },
 ];
