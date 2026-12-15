@@ -28,7 +28,10 @@ import { map } from 'rxjs';
 
 import { CarritoEnPantalla } from '../../../carrito/presentacion/carrito-en-pantalla';
 import { CodigoEncargo } from '../../dominio/codigo-encargo';
-import { BotonPedir, recorteDe } from '../../dominio/pedir-revista';
+import { BotonColocado, BotonPedir, recorteDe } from '../../dominio/pedir-revista';
+import { archivoParaCompartir, textoParaCompartir } from '../../dominio/compartir-pagina';
+import { CompartirPagina } from '../../aplicacion/puertos/compartir-pagina.puerto';
+import { CompartirPaginaCapacitor } from '../../infraestructura/compartir-pagina.capacitor';
 import { limitarPagina } from '../../dominio/revista';
 import { AgregadoExitoComponent, AgregadoRevista } from './agregado-exito.component';
 import { EstadoRevista } from './estado-revista';
@@ -87,6 +90,7 @@ export class RevistaPage implements OnInit {
   private readonly carrito = inject(CarritoEnPantalla);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly compartidor: CompartirPagina = inject(CompartirPaginaCapacitor);
 
   private readonly feed = viewChild<ElementRef<HTMLElement>>('listaPaginas');
 
@@ -218,6 +222,21 @@ export class RevistaPage implements OnInit {
       this.elegirMiniatura(numero);
     } finally {
       this.buscandoCodigo.set(false);
+    }
+  }
+
+  /**
+   * D-140: envía la imagen de la página por WhatsApp con un texto (catálogo, página, códigos y
+   * precios). Compartir no crea pedidos ni cambia estados (RN-05).
+   */
+  protected async compartirPagina(numero: number, colocados: readonly BotonColocado[]): Promise<void> {
+    const url = this.estado.imagen(numero, 'grande');
+    if (url === null) return;
+    const texto = textoParaCompartir(this.estado.catalogo()?.nombre ?? null, numero, colocados.map((c) => c.boton));
+    try {
+      await this.compartidor.compartir(url, texto, archivoParaCompartir(numero));
+    } catch {
+      this.mensajes.add({ severity: 'warn', summary: 'No se pudo enviar la página', detail: 'Inténtalo de nuevo.' });
     }
   }
 

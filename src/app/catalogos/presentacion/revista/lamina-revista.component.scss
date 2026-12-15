@@ -120,3 +120,13 @@
     transition: none;
   }
 }
+
+/* D-140: enviar la página por WhatsApp, arriba a la izquierda (el precio suele ir a la derecha). */
+.lamina__compartir {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 2;
+  gap: 0.35rem;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+}

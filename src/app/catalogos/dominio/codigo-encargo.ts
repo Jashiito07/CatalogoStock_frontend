@@ -23,6 +23,13 @@ export interface ZonaCodigo {
   readonly alto: number;
 }
 
+/** D-138: otra página donde aparece el mismo código, con su zona y el recorte de la foto allí. */
+export interface UbicacionCodigo {
+  readonly pagina: number;
+  readonly zona: ZonaCodigo | null;
+  readonly recorte: ZonaCodigo | null;
+}
+
 /** Un código del índice tal como lo devuelve `GET /catalogos/{id}/codigos` al Cliente. */
 export interface CodigoRemoto {
   readonly codigo: string;
@@ -38,6 +45,8 @@ export interface CodigoRemoto {
   readonly color?: string | null;
   /** REV2 (D-130): recuadro de la foto del producto en la página, en %. */
   readonly recorte?: ZonaCodigo | null;
+  /** D-138: otras páginas donde aparece; ausente en un servidor anterior. */
+  readonly ubicaciones?: readonly unknown[];
 }
 
 /** Un código del índice guardado en el celular, con su catálogo y su marca. */
@@ -61,6 +70,8 @@ export interface CodigoEncargo {
   readonly color?: string | null;
   /** REV2 (D-130): recuadro de la foto del producto en la página; `null` = sin foto en la ficha. */
   readonly recorte?: ZonaCodigo | null;
+  /** D-138: otras páginas donde aparece (también llevan botón «Pedir»). */
+  readonly ubicaciones?: readonly UbicacionCodigo[];
 }
 
 const FORMATO_COLOR = /^#[0-9a-f]{6}$/i;
@@ -207,5 +218,28 @@ export function aCodigoEncargo(
     zona: esZonaCodigo(remoto.zona) ? remoto.zona : null,
     color: colorValido(remoto.color),
     recorte: esZonaCodigo(remoto.recorte) ? remoto.recorte : null,
+    ubicaciones: ubicacionesValidas(remoto.ubicaciones),
   };
+}
+
+/** D-138: solo las ubicaciones bien formadas (nunca se confía a ciegas en el servidor). */
+export function ubicacionesValidas(valor: unknown): UbicacionCodigo[] {
+  if (!Array.isArray(valor)) return [];
+  return valor.flatMap((u: unknown): UbicacionCodigo[] => {
+    if (typeof u !== 'object' || u === null) return [];
+    const r = u as Record<string, unknown>;
+    const pagina = r['pagina'];
+    if (typeof pagina !== 'number' || !Number.isSafeInteger(pagina) || pagina < 1) return [];
+    return [{ pagina, zona: esZonaCodigo(r['zona']) ? r['zona'] : null, recorte: esZonaCodigo(r['recorte']) ? r['recorte'] : null }];
+  });
+}
+
+/**
+ * D-138: el código visto en la página `pagina`: en su página principal tal cual; en otra página
+ * donde aparece, con la zona y el recorte de allí. `null` si no aparece en esa página.
+ */
+export function codigoEnPagina(codigo: CodigoEncargo, pagina: number): CodigoEncargo | null {
+  if (codigo.pagina === pagina) return codigo;
+  const otra = codigo.ubicaciones?.find((u) => u.pagina === pagina);
+  return otra ? { ...codigo, pagina, zona: otra.zona, recorte: otra.recorte } : null;
 }

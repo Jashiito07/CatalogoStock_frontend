@@ -33,8 +33,8 @@ describe('IndiceEncargoSqlite (migraciones 006, 008 y 010)', () => {
     const [sentencias] = transacciones;
     expect(sentencias?.[0]?.sql).toBe('DELETE FROM codigos_encargo');
     // 46 filas: un lote de 45 y otro de 1 (21 parámetros por fila: zona de D-119, color y recorte de REV2).
-    expect(sentencias?.[1]?.parametros).toHaveLength(45 * 21);
-    expect(sentencias?.[2]?.parametros).toHaveLength(21);
+    expect(sentencias?.[1]?.parametros).toHaveLength(45 * 22);
+    expect(sentencias?.[2]?.parametros).toHaveLength(22);
     expect(sentencias?.[3]?.parametros).toEqual([CLAVE_ACTUALIZADO, '2026-12-06T12:00:00.000Z']);
   });
 
@@ -77,7 +77,7 @@ describe('IndiceEncargoSqlite (migraciones 006, 008 y 010)', () => {
     await new IndiceEncargoSqlite(base).reemplazar([{ ...conZona!, zona }], '2026-12-12T00:00:00.000Z');
 
     // Zona y, al final, color y recorte (REV2) vacíos.
-    expect(transacciones[0]?.[1]?.parametros?.slice(-9)).toEqual([10, 93.92, 7.69, 2.54, null, null, null, null, null]);
+    expect(transacciones[0]?.[1]?.parametros?.slice(-10)).toEqual([10, 93.92, 7.69, 2.54, null, null, null, null, null, null]);
   });
 
   it('D-119: lee la zona de la fila; si falta o está fuera de la página, queda en null', async () => {
@@ -142,6 +142,25 @@ describe('IndiceEncargoSqlite (migraciones 006, 008 y 010)', () => {
 
     const { base: otra, transacciones } = crearBase();
     await new IndiceEncargoSqlite(otra).reemplazar([codigos[0]!], '2026-12-13T00:00:00.000Z');
-    expect(transacciones[0]?.[1]?.parametros?.slice(-5)).toEqual(['#dab38b', 30, 60, 40, 30]);
+    expect(transacciones[0]?.[1]?.parametros?.slice(-6)).toEqual(['#dab38b', 30, 60, 40, 30, null]);
+  });
+
+  it('D-138: guarda y lee las otras páginas donde aparece; JSON dañado o mal formado queda en []', async () => {
+    const ubicaciones = [{ pagina: 7, zona: { x: 80, y: 20, ancho: 10, alto: 3 }, recorte: null }];
+    const fila = {
+      catalogo_id: 'cat', catalogo_nombre: 'C12', marca_id: 'm', marca_nombre: 'Yanbal', codigo: '2042',
+      nombre: 'Cielo', precio: '32.00', precio_normal: null, pagina: 3, dos_por_uno: 0,
+      grupo_combinacion: null, parte_combinacion: null, zona_x: null, zona_y: null, zona_ancho: null, zona_alto: null,
+      color: null, recorte_x: null, recorte_y: null, recorte_ancho: null, recorte_alto: null,
+      ubicaciones: JSON.stringify([...ubicaciones, { pagina: 'x' }]),
+    };
+    const { base } = crearBase([fila, { ...fila, codigo: '2043', ubicaciones: '{roto' }]);
+    const codigos = await new IndiceEncargoSqlite(base).delCatalogo('cat');
+    expect(codigos[0]?.ubicaciones).toEqual(ubicaciones);
+    expect(codigos[1]?.ubicaciones).toEqual([]);
+
+    const { base: otra, transacciones } = crearBase();
+    await new IndiceEncargoSqlite(otra).reemplazar([codigos[0]!], '2026-12-14T00:00:00.000Z');
+    expect(transacciones[0]?.[1]?.parametros?.at(-1)).toBe(JSON.stringify(ubicaciones));
   });
 });

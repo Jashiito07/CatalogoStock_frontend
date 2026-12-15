@@ -1,9 +1,9 @@
 import { BaseDatosLocal, SentenciaSql } from '../../compartido/aplicacion/puertos/base-datos-local.puerto';
 import { Dinero } from '../../compartido/dominio/dinero';
 import { ClaveCodigo, IndiceEncargoLocal, MarcaConIndice } from '../aplicacion/puertos/indice-encargo.puerto';
-import { CodigoEncargo, colorValido, esZonaCodigo, ZonaCodigo } from '../dominio/codigo-encargo';
+import { CodigoEncargo, colorValido, esZonaCodigo, ubicacionesValidas, ZonaCodigo } from '../dominio/codigo-encargo';
 
-/** Fila de la tabla local `codigos_encargo` (migraciones 006, 008 y 010). */
+/** Fila de la tabla local `codigos_encargo` (migraciones 006, 008, 010 y 011). */
 interface FilaCodigoEncargo {
   readonly catalogo_id: string;
   readonly catalogo_nombre: string;
@@ -26,18 +26,20 @@ interface FilaCodigoEncargo {
   readonly recorte_y: number | null;
   readonly recorte_ancho: number | null;
   readonly recorte_alto: number | null;
+  /** D-138: JSON con las otras páginas donde aparece. */
+  readonly ubicaciones: string | null;
 }
 
 const COLUMNAS =
   'catalogo_id, catalogo_nombre, marca_id, marca_nombre, codigo, nombre, precio, precio_normal, ' +
   'pagina, dos_por_uno, grupo_combinacion, parte_combinacion, zona_x, zona_y, zona_ancho, zona_alto, ' +
-  'color, recorte_x, recorte_y, recorte_ancho, recorte_alto';
-const MARCADORES_FILA = '(' + Array.from({ length: 21 }, () => '?').join(', ') + ')';
+  'color, recorte_x, recorte_y, recorte_ancho, recorte_alto, ubicaciones';
+const MARCADORES_FILA = '(' + Array.from({ length: 22 }, () => '?').join(', ') + ')';
 
 /** Clave de `metadatos` con la fecha de la última descarga del índice. */
 export const CLAVE_ACTUALIZADO = 'indice_encargo_actualizado_en';
 
-/** Filas por sentencia al insertar (SQLite admite hasta 999 parámetros: 21 × 45 = 945). */
+/** Filas por sentencia al insertar (SQLite admite hasta 999 parámetros: 22 × 45 = 990). */
 const FILAS_POR_SENTENCIA = 45;
 
 function rectangulo(
@@ -70,7 +72,17 @@ function aCodigo(fila: FilaCodigoEncargo): CodigoEncargo {
     zona: rectangulo(fila.zona_x, fila.zona_y, fila.zona_ancho, fila.zona_alto),
     color: colorValido(fila.color),
     recorte: rectangulo(fila.recorte_x, fila.recorte_y, fila.recorte_ancho, fila.recorte_alto),
+    ubicaciones: leerUbicaciones(fila.ubicaciones),
   };
+}
+
+function leerUbicaciones(texto: string | null): CodigoEncargo['ubicaciones'] {
+  if (texto === null || texto === '') return [];
+  try {
+    return ubicacionesValidas(JSON.parse(texto));
+  } catch {
+    return [];
+  }
 }
 
 function valores(c: CodigoEncargo): (string | number | null)[] {
@@ -96,6 +108,7 @@ function valores(c: CodigoEncargo): (string | number | null)[] {
     c.recorte?.y ?? null,
     c.recorte?.ancho ?? null,
     c.recorte?.alto ?? null,
+    c.ubicaciones && c.ubicaciones.length > 0 ? JSON.stringify(c.ubicaciones) : null,
   ];
 }
 

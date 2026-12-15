@@ -185,15 +185,32 @@ describe('Botones «Pedir» de la revista (D-119, parte D)', () => {
     });
   });
 
+  describe('D-138: botón en todas las páginas donde aparece el código', () => {
+    const cielo = codigo('2042', 'Cielo EDL Eau de Parfum', zona(76, 42), {
+      pagina: 3,
+      ubicaciones: [{ pagina: 7, zona: zona(80, 20), recorte: { x: 30, y: 25, ancho: 60, alto: 50 } }],
+    });
+
+    it('aparece en su página principal y también en la otra, con la zona y el recorte de allí', () => {
+      expect(botonesDePagina([cielo], 3)).toHaveLength(1);
+      const [enLa7] = botonesDePagina([cielo], 7);
+      expect(enLa7?.pagina).toBe(7);
+      expect(enLa7?.zona).toEqual(zona(80, 20));
+      expect(enLa7?.opciones[0]?.recorte).toEqual({ x: 30, y: 25, ancho: 60, alto: 50 });
+      expect(enLa7?.opciones[0]?.codigo).toBe('2042');
+      expect(botonesDePagina([cielo], 8)).toEqual([]);
+    });
+  });
+
   describe('REV2: puntoDelBoton (el botón va sobre la foto del producto)', () => {
     it('con recorte de foto, va arriba y al centro de la foto', () => {
       const [boton] = botonesDePagina(
         [codigo('1', 'Colonia', zona(70, 80), { recorte: { x: 20, y: 30, ancho: 40, alto: 50 } })],
         61,
       );
-      // x: 20 + 40 / 2 = 40; y: 30 + 50 × 0.22 = 41.
-      expect(puntoDelBoton(boton)).toEqual({ x: 40, y: 41 });
-      expect(colocarBotones([boton])[0]).toMatchObject({ x: 40, y: 41 });
+      // x: 20 + 40 / 2 = 40; y: 30 + 50 × 0.42 = 51.
+      expect(puntoDelBoton(boton)).toEqual({ x: 40, y: 51 });
+      expect(colocarBotones([boton])[0]).toMatchObject({ x: 40, y: 51 });
     });
 
     it('sin recorte, va en el centro de donde está impreso el código', () => {

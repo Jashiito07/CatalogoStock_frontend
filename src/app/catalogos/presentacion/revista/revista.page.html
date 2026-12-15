@@ -100,6 +100,7 @@
                 [botones]="colocados"
                 (pedir)="abrirTarjeta($event)"
                 (reintentar)="estado.reintentar(p.numero, 'grande')"
+                (compartir)="compartirPagina(p.numero, colocados)"
               />
               @if (colocados.length > 0) {
                 <!-- REV2: los productos de esta página, con su foto y su precio. -->

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ButtonDirective } from 'primeng/button';
 
 import { BotonColocado, BotonPedir } from '../../dominio/pedir-revista';
 
@@ -12,6 +13,7 @@ import { BotonColocado, BotonPedir } from '../../dominio/pedir-revista';
   selector: 'app-lamina-revista',
   templateUrl: './lamina-revista.component.html',
   styleUrl: './lamina-revista.component.scss',
+  imports: [ButtonDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LaminaRevistaComponent {
@@ -24,4 +26,6 @@ export class LaminaRevistaComponent {
   readonly desplegar = input(false);
   readonly pedir = output<BotonPedir>();
   readonly reintentar = output<void>();
+  /** D-140: enviar esta página por WhatsApp (imagen y texto). */
+  readonly compartir = output<void>();
 }

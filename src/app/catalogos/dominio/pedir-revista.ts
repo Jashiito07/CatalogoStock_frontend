@@ -1,4 +1,4 @@
-import { CodigoEncargo, ZonaCodigo } from './codigo-encargo';
+import { CodigoEncargo, codigoEnPagina, ZonaCodigo } from './codigo-encargo';
 
 /**
  * Botones «Pedir» de la revista (D-119, parte D). El servidor sabe dónde está impreso cada código
@@ -126,11 +126,13 @@ function unirFamilias(grupos: Grupo[]): Grupo[] {
   return resultado;
 }
 
-/** Los botones «Pedir» de una página. Un código sin zona no tiene botón (se pide por código). */
+/** Los botones «Pedir» de una página (D-119, D-138). Un código sin zona no tiene botón (se pide por código). */
 export function botonesDePagina(codigos: readonly CodigoEncargo[], pagina: number): BotonPedir[] {
   const grupos = new Map<string, Grupo>();
-  for (const codigo of codigos) {
-    if (codigo.pagina !== pagina || codigo.zona === null) continue;
+  for (const original of codigos) {
+    // D-138: también los códigos que aparecen en esta página y tienen su página principal en otra.
+    const codigo = codigoEnPagina(original, pagina);
+    if (codigo === null || codigo.zona === null) continue;
     const clave = claveDeProducto(codigo);
     const grupo = grupos.get(clave);
     if (grupo) grupo.codigos.push(codigo);
@@ -180,12 +182,15 @@ export function centroDelBoton(zona: ZonaCodigo): { readonly x: number; readonly
   };
 }
 
-/** REV2: a qué altura de la foto va el botón (en fracción de su alto): en la parte de arriba. */
-const ALTURA_EN_FOTO = 0.22;
+/**
+ * D-139: a qué altura de la foto va el botón (en fracción de su alto). El recorte es el área de la
+ * foto del producto, así que el botón va un poco arriba del centro, sobre el producto.
+ */
+const ALTURA_EN_FOTO = 0.42;
 
 /**
- * REV2: dónde va el botón «Pedir»: sobre la foto del producto, arriba y al centro, como en la revista
- * de la marca. Si ningún código tiene recorte de foto, en el centro de donde está impreso.
+ * REV2/D-139: dónde va el botón «Pedir»: sobre la foto del producto, al centro, como en la revista de
+ * la marca. Si ningún código tiene recorte de foto, en el centro de donde está impreso.
  */
 export function puntoDelBoton(boton: BotonPedir): { readonly x: number; readonly y: number } {
   const foto = boton.opciones.find((c) => c.recorte)?.recorte;

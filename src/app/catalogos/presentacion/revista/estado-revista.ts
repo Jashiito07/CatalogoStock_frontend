@@ -59,9 +59,12 @@ export class EstadoRevista {
   private readonly botonesPorPagina = computed(() => {
     const porPagina = new Map<number, CodigoEncargo[]>();
     for (const codigo of this.codigos()) {
-      const lista = porPagina.get(codigo.pagina);
-      if (lista) lista.push(codigo);
-      else porPagina.set(codigo.pagina, [codigo]);
+      // D-138: también en las otras páginas donde aparece el código.
+      for (const pagina of [codigo.pagina, ...(codigo.ubicaciones ?? []).map((u) => u.pagina)]) {
+        const lista = porPagina.get(pagina);
+        if (lista) lista.push(codigo);
+        else porPagina.set(pagina, [codigo]);
+      }
     }
     return new Map([...porPagina].map(([pagina, codigos]) => [pagina, botonesDePagina(codigos, pagina)]));
   });

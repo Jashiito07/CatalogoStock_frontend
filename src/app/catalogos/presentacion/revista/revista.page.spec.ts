@@ -315,6 +315,18 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
       await refrescar(harness);
     }
 
+    it('D-138: un código también tiene «Pedir» en las otras páginas donde aparece; D-140: cada página tiene «Enviar»', async () => {
+      api.listarCodigos.mockResolvedValue([
+        ...CODIGOS_REVISTA.filter((c) => c.codigo !== '8888'),
+        { ...CODIGOS_REVISTA.find((c) => c.codigo === '8888')!, ubicaciones: [{ pagina: 2, zona: zona(60, 20), recorte: null }] },
+      ]);
+      const { elemento } = await abrir();
+      const etiquetas = (pagina: number) => botonesDe(elemento, pagina).map((b) => b.getAttribute('aria-label') ?? '');
+      expect(etiquetas(4).some((e) => e.includes('Colonia Única'))).toBe(true);
+      expect(etiquetas(2).some((e) => e.includes('Colonia Única'))).toBe(true);
+      expect(elemento.querySelector('#revista-pagina-2 [data-compartir="2"]')).not.toBeNull();
+    });
+
     it('REV2: el botón es la manito y se despliega solo en «Pedir» al ver la página', async () => {
       const { elemento } = await abrir();
       const [boton] = botonesDe(elemento, 1);
