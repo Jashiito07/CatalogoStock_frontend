@@ -406,12 +406,25 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
       expect(document.querySelector('.revista__hoja--tarjeta')?.textContent).toContain('Base en Polvo');
       expect(ficha?.querySelector('[data-prueba="precio-tarjeta"]')?.textContent).toContain('$19.50');
       expect(ficha?.querySelector('[data-prueba="precio-normal"]')?.textContent).toContain('$39.00');
-      // REV2: «Elige tu variante favorita» con la opción elegida; sin colores, píldoras con el nombre.
+      // REV2: «Elige tu variante favorita»; sin colores, píldoras con el nombre.
       expect(ficha?.textContent).toContain('Elige tu variante favorita');
-      expect(ficha?.querySelector('[data-prueba="opcion-elegida"]')?.textContent).toBe('Tono 1');
       expect(ficha?.querySelectorAll('.tarjeta__muestra')).toHaveLength(2);
       expect(ficha?.querySelector('.tarjeta__muestra--color')).toBeNull();
       expect(ficha?.textContent).toContain('Por encargo');
+      // D-156: ninguna opción viene marcada y no se puede pedir hasta elegir una.
+      expect(ficha?.querySelector('[data-prueba="opcion-elegida"]')).toBeNull();
+      expect(ficha?.querySelector('[data-prueba="falta-elegir"]')).not.toBeNull();
+      expect(ficha?.querySelector('[data-prueba="aviso-elegir"]')).not.toBeNull();
+      expect(ficha?.querySelector('.tarjeta__codigo')).toBeNull();
+      expect(ficha?.querySelector<HTMLButtonElement>('#tarjeta-agregar')?.disabled).toBe(true);
+      ficha?.querySelector<HTMLButtonElement>('#tarjeta-agregar')?.click();
+      await refrescar(harness);
+      expect(carrito.agregarEncargo).not.toHaveBeenCalled();
+      ficha?.querySelectorAll<HTMLButtonElement>('.tarjeta__muestra')[0]?.click();
+      await refrescar(harness);
+      expect(ficha?.querySelector('[data-prueba="opcion-elegida"]')?.textContent).toBe('Tono 1');
+      expect(ficha?.querySelector('[data-prueba="aviso-elegir"]')).toBeNull();
+      expect(ficha?.querySelector('.tarjeta__codigo')?.textContent).toContain('6232');
 
       // Sube la cantidad a 2 con el botón «+» y agrega.
       const mas = ficha?.querySelector<HTMLButtonElement>('.p-inputnumber-increment-button');
@@ -473,7 +486,7 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
       const circulos = Array.from(tarjeta()?.querySelectorAll<HTMLButtonElement>('.tarjeta__muestra--color') ?? []);
       expect(circulos).toHaveLength(2);
       expect(circulos[0]?.style.getPropertyValue('--muestra')).toBe('#dab38b');
-      expect(circulos[0]?.getAttribute('aria-checked')).toBe('true');
+      expect(circulos[0]?.getAttribute('aria-checked')).toBe('false');
       circulos[1]?.click();
       await refrescar(harness);
       expect(tarjeta()?.querySelector('[data-prueba="opcion-elegida"]')?.textContent).toBe('Tono 2');

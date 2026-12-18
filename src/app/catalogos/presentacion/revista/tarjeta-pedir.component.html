@@ -28,12 +28,14 @@
           <span class="tarjeta__etiqueta tarjeta__etiqueta--oferta">2x1</span>
         }
       </div>
-      <span class="tarjeta__codigo">Código {{ elegido().codigo }}</span>
+      @if (seleccion(); as s) {
+        <span class="tarjeta__codigo">Código {{ s.codigo }}</span>
+      }
     </div>
   </div>
 
-  @if (elegido().descripcion; as descripcion) {
-    <!-- D-153: qué es y para qué sirve, tal como lo dice el catálogo. -->
+  @if (seleccion()?.descripcion; as descripcion) {
+    <!-- D-153: qué es y para qué sirve, tal como lo dice el catálogo (con el tono o color elegido). -->
     <p class="tarjeta__descripcion" data-prueba="descripcion-tarjeta">{{ descripcion }}</p>
   }
 
@@ -47,7 +49,13 @@
 
   @if (muestras().length > 1) {
     <p class="tarjeta__elige" id="tarjeta-elige">
-      Elige tu variante favorita: <strong data-prueba="opcion-elegida">{{ etiquetaElegida() }}</strong>
+      <!-- D-156: ninguna opción viene marcada; el Cliente elige antes de pedir. -->
+      Elige tu variante favorita:
+      @if (seleccion()) {
+        <strong data-prueba="opcion-elegida">{{ etiquetaElegida() }}</strong>
+      } @else {
+        <strong class="tarjeta__falta" data-prueba="falta-elegir">toca una opción</strong>
+      }
     </p>
     <div
       class="tarjeta__muestras"
@@ -62,8 +70,8 @@
           class="tarjeta__muestra"
           [class.tarjeta__muestra--color]="todasConColor()"
           [class.tarjeta__muestra--sin-color]="todasConColor() && m.color === null"
-          [class.tarjeta__muestra--elegida]="m.codigo === elegido().codigo"
-          [attr.aria-checked]="m.codigo === elegido().codigo"
+          [class.tarjeta__muestra--elegida]="m.codigo === codigoElegido()"
+          [attr.aria-checked]="m.codigo === codigoElegido()"
           [attr.aria-label]="m.etiqueta + ', código ' + m.codigo"
           [attr.data-codigo]="m.codigo"
           [style.--muestra]="m.color"
@@ -119,6 +127,12 @@
   <p-message severity="info" icon="pi pi-truck" size="small" data-prueba="aviso-encargo">
     {{ avisoPorEncargo }}
   </p-message>
+
+  @if (faltaElegir()) {
+    <p-message severity="warn" icon="pi pi-hand-pointer" size="small" data-prueba="aviso-elegir">
+      Elige una opción de arriba para poder pedirlo.
+    </p-message>
+  }
 
   <div class="tarjeta__acciones">
     <p-inputnumber
