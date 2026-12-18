@@ -21,6 +21,10 @@
 
   <p class="rapida__catalogo">Catálogo {{ primero().marcaNombre }} · Pág. {{ primero().pagina }}</p>
   <h2 class="rapida__nombre" id="rapida-nombre">{{ boton().nombre }}</h2>
+  @if (primero().descripcion; as descripcion) {
+    <!-- D-153: qué es y para qué sirve, tal como lo dice el catálogo. -->
+    <p class="rapida__descripcion" data-prueba="rapida-descripcion">{{ descripcion }}</p>
+  }
 
   @if (precioNormal(); as normal) {
     <p class="rapida__normal">

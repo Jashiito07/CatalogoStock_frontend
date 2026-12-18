@@ -1,6 +1,9 @@
 @if (imagen(); as url) {
   <img class="lamina__imagen" [src]="url" [alt]="'Página ' + numero()" draggable="false" />
-  <!-- D-140: enviar la página por WhatsApp (abre el menú de compartir del celular). -->
+  <!--
+    D-140 y D-153: enviar la página por WhatsApp. Pequeño, abajo, y alterna de lado en cada página
+    (impar a la derecha, par a la izquierda) para no tapar siempre la misma zona.
+  -->
   <button
     pButton
     type="button"
@@ -8,12 +11,12 @@
     size="small"
     [rounded]="true"
     class="lamina__compartir"
+    [class.lamina__compartir--izquierda]="numero() % 2 === 0"
     [attr.data-compartir]="numero()"
     [attr.aria-label]="'Enviar la página ' + numero() + ' por WhatsApp'"
     (click)="compartir.emit()"
   >
     <i class="pi pi-whatsapp" aria-hidden="true"></i>
-    <span>Enviar</span>
   </button>
   @for (puesto of botones(); track puesto.boton.id) {
     <!-- REV2: círculo oscuro con la manito que se despliega solo en «Pedir», sobre la foto. -->

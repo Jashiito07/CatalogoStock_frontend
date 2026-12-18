@@ -32,6 +32,11 @@
     </div>
   </div>
 
+  @if (elegido().descripcion; as descripcion) {
+    <!-- D-153: qué es y para qué sirve, tal como lo dice el catálogo. -->
+    <p class="tarjeta__descripcion" data-prueba="descripcion-tarjeta">{{ descripcion }}</p>
+  }
+
   @if (partes().length > 0) {
     <ul class="tarjeta__partes" data-prueba="partes-set">
       @for (parte of partes(); track $index) {
