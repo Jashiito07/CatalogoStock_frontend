@@ -226,4 +226,11 @@ export const MIGRACIONES_LOCALES: readonly MigracionLocal[] = [
     nombre: '011-ubicaciones-codigos',
     sentencias: [`ALTER TABLE codigos_encargo ADD COLUMN ubicaciones TEXT`],
   },
+  {
+    // D-153: descripción breve del producto (tipo, contenido y notas del catálogo); NULL si no hay.
+    // Hay que volver a descargar el índice para llenarla.
+    version: 12,
+    nombre: '012-descripcion-codigos',
+    sentencias: [`ALTER TABLE codigos_encargo ADD COLUMN descripcion TEXT`],
+  },
 ];

@@ -220,3 +220,16 @@
   --p-button-primary-active-border-color: var(--cs-sec);
   --p-button-primary-active-color: var(--cs-sobre-sec);
 }
+
+/* D-153: descripción breve del catálogo, en texto secundario y como máximo 3 líneas. */
+.tarjeta__descripcion {
+  display: -webkit-box;
+  margin: 0 0 var(--cs-espacio-2);
+  overflow: hidden;
+  font-size: var(--cs-texto-sm);
+  line-height: 1.4;
+  color: var(--cs-texto-secundario);
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+}

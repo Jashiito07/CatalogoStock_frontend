@@ -327,6 +327,16 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
       expect(elemento.querySelector('#revista-pagina-2 [data-compartir="2"]')).not.toBeNull();
     });
 
+    it('D-153: «Enviar por WhatsApp» es solo el ícono y alterna de lado (par a la izquierda, impar a la derecha)', async () => {
+      const { elemento } = await abrir();
+      const par = elemento.querySelector<HTMLButtonElement>('#revista-pagina-2 [data-compartir="2"]');
+      expect(par?.classList).toContain('lamina__compartir--izquierda');
+      expect(par?.textContent?.trim()).toBe('');
+      expect(par?.getAttribute('aria-label')).toBe('Enviar la página 2 por WhatsApp');
+      const impar = elemento.querySelector<HTMLButtonElement>('[data-compartir="1"], [data-compartir="3"]');
+      expect(impar?.classList).not.toContain('lamina__compartir--izquierda');
+    });
+
     it('REV2: el botón es la manito y se despliega solo en «Pedir» al ver la página', async () => {
       const { elemento } = await abrir();
       const [boton] = botonesDe(elemento, 1);

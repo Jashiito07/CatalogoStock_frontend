@@ -1,4 +1,5 @@
 import {
+  descripcionValida,
   aCodigoEncargo,
   esCodigoRemoto,
   esZonaCodigo,
@@ -76,5 +77,15 @@ describe('Código por encargo (F5b: D-91, D-103, D-109, D-111)', () => {
       expect(esCodigoRemoto(danada)).toBe(true);
       expect(aCodigoEncargo(danada, catalogo).zona).toBeNull();
     });
+  });
+});
+
+describe('D-153: descripción breve del producto', () => {
+  it('acepta texto, une espacios, corta a 300 y descarta lo demás', () => {
+    expect(descripcionValida('  Perfume   (Parfum).  Cont. 50 ml. ')).toBe('Perfume (Parfum). Cont. 50 ml.');
+    expect(descripcionValida('')).toBeNull();
+    expect(descripcionValida(null)).toBeNull();
+    expect(descripcionValida(42)).toBeNull();
+    expect([...(descripcionValida('a'.repeat(400)) ?? '')].length).toBe(300);
   });
 });

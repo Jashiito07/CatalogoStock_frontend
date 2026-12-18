@@ -34,6 +34,8 @@ export interface UbicacionCodigo {
 export interface CodigoRemoto {
   readonly codigo: string;
   readonly nombre: string;
+  /** D-153: descripción breve; `null` o ausente si no hay (o servidor anterior). */
+  readonly descripcion?: string | null;
   readonly precio: string;
   readonly precioNormal: string | null;
   readonly pagina: number;
@@ -57,6 +59,8 @@ export interface CodigoEncargo {
   readonly marcaNombre: string;
   readonly codigo: string;
   readonly nombre: string;
+  /** D-153: descripción breve (qué es y para qué sirve, del catálogo); `null` si no hay. */
+  readonly descripcion?: string | null;
   /** D-93: el que paga el Cliente (el de oferta si hay). */
   readonly precio: Dinero;
   /** D-93: solo referencia tachada; `null` si no hay oferta. */
@@ -75,6 +79,15 @@ export interface CodigoEncargo {
 }
 
 const FORMATO_COLOR = /^#[0-9a-f]{6}$/i;
+/** D-153: largo máximo de la descripción (igual que en el servidor). */
+const LONGITUD_MAXIMA_DESCRIPCION = 300;
+
+/** D-153: texto de hasta 300 caracteres, o `null` (nunca se muestra un valor sin revisar). */
+export function descripcionValida(valor: unknown): string | null {
+  if (typeof valor !== 'string') return null;
+  const texto = valor.replace(/\s+/g, ' ').trim();
+  return texto === '' ? null : [...texto].slice(0, LONGITUD_MAXIMA_DESCRIPCION).join('');
+}
 
 /** REV2: un color válido en minúsculas, o `null` (nunca se pinta un valor del servidor sin revisar). */
 export function colorValido(valor: unknown): string | null {
@@ -210,6 +223,7 @@ export function aCodigoEncargo(
     marcaNombre: catalogo.marcaNombre,
     codigo: remoto.codigo,
     nombre: remoto.nombre,
+    descripcion: descripcionValida(remoto.descripcion),
     precio: Dinero.desdeTexto(remoto.precio),
     precioNormal: remoto.precioNormal === null ? null : Dinero.desdeTexto(remoto.precioNormal),
     pagina: remoto.pagina,
