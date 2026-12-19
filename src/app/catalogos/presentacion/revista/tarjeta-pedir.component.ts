@@ -65,12 +65,22 @@ export class TarjetaPedirComponent {
   protected readonly minimo = CANTIDAD_MINIMA;
   protected readonly maximo = CANTIDAD_MAXIMA;
 
-  /** Código de la opción elegida: al abrir otro producto vuelve a la primera. */
-  protected readonly codigoElegido = linkedSignal(() => this.boton().opciones[0]?.codigo ?? '');
-  protected readonly elegido = computed<CodigoEncargo>(() => {
+  /**
+   * D-156: código de la opción que el Cliente tocó. Con varias opciones (color, tono, talla) ninguna
+   * viene marcada: hay que elegir antes de pedir. Con una sola, ya viene elegida. Al abrir otro
+   * producto se vuelve a empezar.
+   */
+  protected readonly codigoElegido = linkedSignal<string | null>(() => {
     const opciones = this.boton().opciones;
-    return opciones.find((c) => c.codigo === this.codigoElegido()) ?? opciones[0];
+    return opciones.length === 1 ? opciones[0].codigo : null;
   });
+  /** La opción elegida, o `null` si todavía falta elegir. */
+  protected readonly seleccion = computed<CodigoEncargo | null>(
+    () => this.boton().opciones.find((c) => c.codigo === this.codigoElegido()) ?? null,
+  );
+  /** Lo que se muestra: la opción elegida o, mientras no elige, la primera (marca, página, precio). */
+  protected readonly elegido = computed<CodigoEncargo>(() => this.seleccion() ?? this.boton().opciones[0]);
+  protected readonly faltaElegir = computed(() => this.seleccion() === null);
   /** REV2: las opciones como muestras: con su color si se conoce; si no, con su nombre. */
   protected readonly muestras = computed(() =>
     this.boton().opciones.map((c) => ({
@@ -98,14 +108,14 @@ export class TarjetaPedirComponent {
       .join('');
   }
   protected readonly etiquetaElegida = computed(() => etiquetaEn(this.boton(), this.elegido()));
-  protected readonly recorte = computed(() => recorteDe(this.boton(), this.elegido()));
+  protected readonly recorte = computed(() => recorteDe(this.boton(), this.seleccion() ?? undefined));
 
   /** D-111: las opciones de la otra parte del SET (vacío si no es un SET de combinación). */
   protected readonly otrasPartes = computed(() => otraParteDe(this.elegido(), this.codigosCatalogo()));
   protected readonly opcionesOtraParte = computed<OpcionLista[]>(() =>
     this.otrasPartes().map((c) => ({ etiqueta: `${c.nombre} · Código ${c.codigo} · Pág. ${c.pagina}`, codigo: c.codigo })),
   );
-  /** La otra parte elegida; si solo hay una opción, ya viene elegida. */
+  /** La otra parte elegida; si solo hay una opción, ya viene elegida (D-111, D-156). */
   protected readonly codigoOtraParte = linkedSignal(() => {
     const otras = this.otrasPartes();
     return otras.length === 1 ? otras[0].codigo : null;
@@ -129,7 +139,7 @@ export class TarjetaPedirComponent {
   });
   protected readonly ocupado = signal(false);
   protected readonly puedeAgregar = computed(
-    () => !this.ocupado() && (!this.esSet() || this.otraParte() !== null),
+    () => !this.ocupado() && !this.faltaElegir() && (!this.esSet() || this.otraParte() !== null),
   );
 
   protected cambiarCantidad(valor: number | string | null): void {
