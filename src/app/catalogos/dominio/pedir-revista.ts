@@ -199,10 +199,11 @@ export function puntoDelBoton(boton: BotonPedir): { readonly x: number; readonly
 }
 
 /**
- * REV2: lo que ocupa una píldora «Pedir» en la página del celular, en %. Sirve para que dos botones
+ * REV2/D-160: lo que ocupa el botón «Pedir» en la página del celular, en % (el círculo con la manito
+ * y algo de aire; la palabra «Pedir» se abre por momentos). Sirve para que dos botones
  * nunca queden uno encima del otro.
  */
-export const ANCHO_PILDORA = 19;
+export const ANCHO_PILDORA = 13;
 export const ALTO_PILDORA = 4.5;
 
 export interface BotonColocado {
@@ -261,12 +262,28 @@ export function recorteDe(boton: BotonPedir, elegido?: CodigoEncargo): ZonaCodig
   return { x, y, ancho, alto };
 }
 
+/**
+ * D-160: el recorte llevado a un cuadro parejo (1:1 en pantalla), con el producto entero y centrado:
+ * se suma fondo a los lados (o arriba y abajo) sin salirse de la página. Así un tubo alto no queda
+ * estirado ni cortado en la ficha.
+ */
+export function recorteCuadrado(recorte: ZonaCodigo): ZonaCodigo {
+  const proporcion = (recorte.ancho * PROPORCION_PAGINA) / recorte.alto;
+  let { ancho, alto } = recorte;
+  if (proporcion < 1) ancho = Math.min(100, recorte.alto / PROPORCION_PAGINA);
+  else alto = Math.min(100, recorte.ancho * PROPORCION_PAGINA);
+  const centrar = (inicio: number, largo: number, nuevo: number) =>
+    Math.min(100 - nuevo, Math.max(0, inicio + largo / 2 - nuevo / 2));
+  return { x: centrar(recorte.x, recorte.ancho, ancho), y: centrar(recorte.y, recorte.alto, alto), ancho, alto };
+}
+
 /** Cómo pintar un recorte de la página como fondo CSS: tamaño, posición y proporción del cuadro. */
-export function fondoDeRecorte(recorte: ZonaCodigo): {
+export function fondoDeRecorte(original: ZonaCodigo): {
   readonly tamanio: string;
   readonly posicion: string;
   readonly proporcion: number;
 } {
+  const recorte = recorteCuadrado(original);
   const pos = (inicio: number, largo: number) => (largo >= 100 ? 0 : (inicio / (100 - largo)) * 100);
   return {
     tamanio: `${(100 * 100) / recorte.ancho}% ${(100 * 100) / recorte.alto}%`,
