@@ -127,6 +127,32 @@
                   "with": "src/environments/licencia-primeng.local.ts"
                 }
               ]
+            },
+            "web": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "1MB",
+                  "maximumError": "1.5MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all",
+              "outputPath": "dist/catalogostock-web",
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.web.ts"
+                },
+                {
+                  "replace": "src/environments/licencia-primeng.ts",
+                  "with": "src/environments/licencia-primeng.local.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -145,7 +171,9 @@
         },
         "test": {
           "builder": "@angular/build:unit-test",
-          "options": { "runnerConfig": "vitest-base.config.mts" }
+          "options": {
+            "runnerConfig": "vitest-base.config.mts"
+          }
         },
         "lint": {
           "builder": "@angular-eslint/builder:lint",

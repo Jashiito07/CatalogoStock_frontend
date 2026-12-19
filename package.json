@@ -24,6 +24,9 @@
     "prebuild:demo": "npm run preparar-licencia",
     "build:demo": "ng build --configuration demo",
     "demo": "node scripts/servidor-demo.mjs",
+    "prebuild:web": "npm run preparar-licencia",
+    "build:web": "ng build --configuration web",
+    "web": "node scripts/servidor-produccion.mjs",
     "test:scripts": "vitest run scripts"
   },
   "prettier": {
