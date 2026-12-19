@@ -37,19 +37,21 @@ interface FilaCodigoEncargo {
   readonly ubicaciones: string | null;
   /** D-153: descripción breve. */
   readonly descripcion: string | null;
+  /** D-167: 1 si el Vendedor fijó el botón. */
+  readonly boton_fijo: number | null;
 }
 
 const COLUMNAS =
   'catalogo_id, catalogo_nombre, marca_id, marca_nombre, codigo, nombre, precio, precio_normal, ' +
   'pagina, dos_por_uno, grupo_combinacion, parte_combinacion, zona_x, zona_y, zona_ancho, zona_alto, ' +
-  'color, recorte_x, recorte_y, recorte_ancho, recorte_alto, ubicaciones, descripcion';
-const MARCADORES_FILA = '(' + Array.from({ length: 23 }, () => '?').join(', ') + ')';
+  'color, recorte_x, recorte_y, recorte_ancho, recorte_alto, ubicaciones, descripcion, boton_fijo';
+const MARCADORES_FILA = '(' + Array.from({ length: 24 }, () => '?').join(', ') + ')';
 
 /** Clave de `metadatos` con la fecha de la última descarga del índice. */
 export const CLAVE_ACTUALIZADO = 'indice_encargo_actualizado_en';
 
-/** Filas por sentencia al insertar (SQLite admite hasta 999 parámetros: 23 × 43 = 989). */
-const FILAS_POR_SENTENCIA = 43;
+/** Filas por sentencia al insertar (SQLite admite hasta 999 parámetros: 24 × 41 = 984; D-167). */
+const FILAS_POR_SENTENCIA = 41;
 
 function rectangulo(
   x: number | null,
@@ -83,6 +85,7 @@ function aCodigo(fila: FilaCodigoEncargo): CodigoEncargo {
     recorte: rectangulo(fila.recorte_x, fila.recorte_y, fila.recorte_ancho, fila.recorte_alto),
     ubicaciones: leerUbicaciones(fila.ubicaciones),
     descripcion: descripcionValida(fila.descripcion),
+    botonFijo: Number(fila.boton_fijo) === 1,
   };
 }
 
@@ -120,6 +123,7 @@ function valores(c: CodigoEncargo): (string | number | null)[] {
     c.recorte?.alto ?? null,
     c.ubicaciones && c.ubicaciones.length > 0 ? JSON.stringify(c.ubicaciones) : null,
     c.descripcion ?? null,
+    c.botonFijo === true ? 1 : 0,
   ];
 }
 

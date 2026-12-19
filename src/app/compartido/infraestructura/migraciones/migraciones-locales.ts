@@ -233,4 +233,11 @@ export const MIGRACIONES_LOCALES: readonly MigracionLocal[] = [
     nombre: '012-descripcion-codigos',
     sentencias: [`ALTER TABLE codigos_encargo ADD COLUMN descripcion TEXT`],
   },
+  {
+    // D-167: el Vendedor movió el botón «Pedir» a mano (1) y no se acomoda solo; 0 si no. Se llena
+    // al volver a descargar el índice.
+    version: 13,
+    nombre: '013-boton-fijo-codigos',
+    sentencias: [`ALTER TABLE codigos_encargo ADD COLUMN boton_fijo INTEGER NOT NULL DEFAULT 0`],
+  },
 ];

@@ -188,7 +188,13 @@ function chocan(a: { x: number; y: number }, b: { x: number; y: number }): boole
 export function colocarBotones(botones: readonly BotonPedir[]): BotonColocado[] {
   const limitar = (valor: number, margen: number) => Math.min(100 - margen, Math.max(margen, valor));
   const puestos: BotonColocado[] = [];
-  for (const boton of botones) {
+  // D-167: los botones que el Vendedor dejó a mano van primero, justo donde los dejó; los demás
+  // los esquivan. Así un botón fijo nunca se mueve solo.
+  const esFijo = (boton: BotonPedir) => boton.opciones.some((c) => c.botonFijo === true);
+  for (const boton of botones.filter(esFijo)) {
+    puestos.push({ boton, ...puntoDelBoton(boton) });
+  }
+  for (const boton of botones.filter((b) => !esFijo(b))) {
     const base = puntoDelBoton(boton);
     const intentos: { x: number; y: number }[] = [base];
     for (let paso = 1; paso <= 12; paso++) {
@@ -207,7 +213,8 @@ export function colocarBotones(botones: readonly BotonPedir[]): BotonColocado[] 
         .find((p) => puestos.every((q) => !chocan(p, q))) ?? base;
     puestos.push({ boton, ...libre });
   }
-  return puestos;
+  // En el orden de la página (de arriba abajo), como antes.
+  return botones.map((boton) => puestos.find((p) => p.boton === boton) as BotonColocado);
 }
 
 /** Proporción de una página de revista (ancho / alto) cuando todavía no se conoce la imagen. */
