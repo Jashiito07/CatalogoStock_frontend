@@ -72,58 +72,9 @@ function unirZonas(zonas: readonly ZonaCodigo[]): ZonaCodigo {
   return { x, y, ancho: derecha - x, alto: abajo - y };
 }
 
-/** Palabras en común al inicio de dos nombres. */
-function prefijoComun(a: readonly string[], b: readonly string[]): number {
-  let n = 0;
-  while (n < a.length && n < b.length && a[n].toLocaleLowerCase('es') === b[n].toLocaleLowerCase('es')) n++;
-  return n;
-}
-
-const PALABRAS_FAMILIA = 2;
-const SIN_NOMBRE = /^sin nombre\b/i;
-
 interface Grupo {
   nombre: string;
   codigos: CodigoEncargo[];
-}
-
-/** El grupo se puede unir a una familia: sin tonos propios, sin SET ni 2x1 y con nombre leído. */
-function esUnible(grupo: Grupo): boolean {
-  return grupo.codigos.every(
-    (c) =>
-      partesDelNombre(c.nombre).opcion === null &&
-      c.combinacion === null &&
-      !c.dosPorUno &&
-      !SIN_NOMBRE.test(c.nombre),
-  );
-}
-
-/**
- * REV2: une en una familia los productos de la página con el mismo precio cuyo nombre empieza igual
- * (al menos dos palabras): «Yanbal Kids Colonia Niñas» y «… Niños», «Pulsera Soy Glow» y «… Sexy».
- * Así hay un solo «Pedir» y la ficha deja elegir la versión, como en la revista de la marca.
- */
-function unirFamilias(grupos: Grupo[]): Grupo[] {
-  const resultado: Grupo[] = [];
-  for (const grupo of grupos) {
-    const familia = esUnible(grupo)
-      ? resultado.find((f) => {
-          if (!esUnible(f)) return false;
-          const [a] = f.codigos;
-          const [b] = grupo.codigos;
-          if (!a.precio.igualA(b.precio)) return false;
-          return prefijoComun(f.nombre.split(/\s+/), grupo.nombre.split(/\s+/)) >= PALABRAS_FAMILIA;
-        })
-      : undefined;
-    if (familia) {
-      const palabras = familia.nombre.split(/\s+/);
-      familia.nombre = palabras.slice(0, prefijoComun(palabras, grupo.nombre.split(/\s+/))).join(' ');
-      familia.codigos.push(...grupo.codigos);
-    } else {
-      resultado.push({ nombre: grupo.nombre, codigos: [...grupo.codigos] });
-    }
-  }
-  return resultado;
 }
 
 /** Los botones «Pedir» de una página (D-119, D-138). Un código sin zona no tiene botón (se pide por código). */
@@ -138,7 +89,10 @@ export function botonesDePagina(codigos: readonly CodigoEncargo[], pagina: numbe
     if (grupo) grupo.codigos.push(codigo);
     else grupos.set(clave, { nombre: partesDelNombre(codigo.nombre).producto, codigos: [codigo] });
   }
-  return unirFamilias([...grupos.values()])
+  // D-164: cada producto distinto lleva su propio botón (antes REV2 juntaba «familias» de nombre
+  // parecido, como «Te Deseo Felicidad» y «Te Deseo Ilusión»). Solo van juntos los tonos, colores
+  // y tallas de un mismo producto (D-156).
+  return [...grupos.values()]
     .map((grupo): BotonPedir => {
       // Las opciones con nombre propio («Ultra Red») van antes que la que se llama como el producto.
       const sinNombre = (c: CodigoEncargo) => (partesDelNombre(c.nombre).opcion === null ? 1 : 0);
@@ -154,17 +108,28 @@ export function botonesDePagina(codigos: readonly CodigoEncargo[], pagina: numbe
     .sort((a, b) => a.zona.y - b.zona.y || a.zona.x - b.zona.x);
 }
 
+/** D-165: el tono o color que el servidor deja al inicio de la descripción («Tono: Malvalate. Cont. 2 g.»). */
+const TONO_EN_DESCRIPCION = /^(?:Tono|Color):\s*([^.]+?)\s*\./;
+
+/** D-165: sin los asteriscos de nota de la revista («Tierra de Rosas***»). */
+function sinNotas(texto: string): string {
+  return texto.replace(/\*+$/, '').trim();
+}
+
 /**
  * REV2: el nombre de una opción dentro de su botón: lo que sigue al nombre del producto
- * («Chocolate Mousse», «Niñas»). Si el código se llama igual que el producto, «Código 5164».
+ * («Chocolate Mousse», «Niñas»). Si el código se llama igual que el producto, su tono de la
+ * descripción (D-165) y, si no tiene, «Código 5164».
  */
 export function etiquetaEn(boton: BotonPedir, codigo: CodigoEncargo): string {
   const propia = partesDelNombre(codigo.nombre).opcion;
-  if (propia !== null) return propia;
+  if (propia !== null) return sinNotas(propia);
   const nombre = codigo.nombre.trim();
   if (nombre.toLocaleLowerCase('es').startsWith(boton.nombre.toLocaleLowerCase('es'))) {
     const resto = nombre.slice(boton.nombre.length).replace(/^[\s:·–—-]+/, '').trim();
-    return resto.length > 0 ? resto : `Código ${codigo.codigo}`;
+    if (resto.length > 0) return sinNotas(resto);
+    const tono = TONO_EN_DESCRIPCION.exec(codigo.descripcion?.trim() ?? '');
+    return tono ? tono[1] : `Código ${codigo.codigo}`;
   }
   return nombre;
 }
