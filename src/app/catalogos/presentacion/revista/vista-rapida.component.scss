@@ -16,8 +16,8 @@
 }
 
 .rapida__foto {
-  width: 55%;
-  max-height: 11rem;
+  /* D-160: cuadro parejo; el ancho manda y el alto sale de la proporción (sin estirar ni cortar). */
+  width: min(55%, 11rem);
   margin: var(--cs-espacio-2) auto var(--cs-espacio-2);
   border-radius: var(--cs-radio-tarjeta);
 }

@@ -3,6 +3,8 @@ import { CodigoEncargo, ZonaCodigo } from './codigo-encargo';
 import {
   ALTO_PILDORA,
   ANCHO_PILDORA,
+  PROPORCION_PAGINA,
+  recorteCuadrado,
   botonesDePagina,
   centroDelBoton,
   colocarBotones,
@@ -219,3 +221,21 @@ describe('Botones «Pedir» de la revista (D-119, parte D)', () => {
     });
   });
 });
+
+describe('D-160: la foto de la ficha en un cuadro parejo', () => {
+  it('un producto alto (un tubo) suma fondo a los lados: se ve entero y centrado', () => {
+    const tubo = { x: 37, y: 30, ancho: 13, alto: 28 };
+    const cuadro = recorteCuadrado(tubo);
+    expect((cuadro.ancho * PROPORCION_PAGINA) / cuadro.alto).toBeCloseTo(1, 5);
+    expect(cuadro.alto).toBe(28);
+    expect(cuadro.x).toBeLessThan(tubo.x);
+    expect(cuadro.x + cuadro.ancho).toBeGreaterThan(tubo.x + tubo.ancho);
+  });
+
+  it('nunca se sale de la página', () => {
+    const borde = recorteCuadrado({ x: 0, y: 90, ancho: 60, alto: 10 });
+    expect(borde.y + borde.alto).toBeLessThanOrEqual(100);
+    expect(borde.y).toBeGreaterThanOrEqual(0);
+  });
+});
+
