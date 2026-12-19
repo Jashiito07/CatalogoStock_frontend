@@ -127,18 +127,20 @@ describe('Botones «Pedir» de la revista (D-119, parte D)', () => {
   });
 
   describe('REV2: un solo «Pedir» por producto y sin choques', () => {
-    it('une en una familia las versiones con el mismo precio y nombre parecido (colonia niñas y niños)', () => {
+    it('D-164: productos distintos llevan cada uno su botón aunque su nombre se parezca (Te Deseo)', () => {
       const botones = botonesDePagina(
         [
-          codigo('1001', 'Yanbal Kids Colonia Niñas', zona(10, 80), { pagina: 4 }),
-          codigo('1002', 'Yanbal Kids Colonia Niños', zona(40, 80), { pagina: 4 }),
-          codigo('1003', 'Ohm Now Parfum', zona(70, 20), { pagina: 4 }),
+          codigo('907', 'Te Deseo Felicidad', zona(10, 80), { pagina: 3 }),
+          codigo('905', 'Te Deseo Ilusión', zona(40, 80), { pagina: 3 }),
+          codigo('1003', 'Ohm Now Parfum', zona(70, 20), { pagina: 3 }),
         ],
-        4,
+        3,
       );
-      expect(botones.map((b) => b.nombre)).toEqual(['Ohm Now Parfum', 'Yanbal Kids Colonia']);
-      const familia = botones[1]!;
-      expect(familia.opciones.map((c) => etiquetaEn(familia, c))).toEqual(['Niñas', 'Niños']);
+      expect(botones.map((b) => [b.nombre, b.opciones.length])).toEqual([
+        ['Ohm Now Parfum', 1],
+        ['Te Deseo Felicidad', 1],
+        ['Te Deseo Ilusión', 1],
+      ]);
     });
 
     it('no une productos con distinto precio, con tonos propios, SET o sin nombre', () => {
@@ -162,6 +164,25 @@ describe('Botones «Pedir» de la revista (D-119, parte D)', () => {
         61,
       );
       expect(boton?.opciones.map((c) => etiquetaEn(boton, c))).toEqual(['Creme Nude', 'Código 5164']);
+    });
+
+    it('D-165: si el nombre no trae la opción, usa el tono de la descripción y quita los asteriscos', () => {
+      const botones = botonesDePagina(
+        [
+          codigo('4892', 'Hydra-Lip Labial Líquido Mate', zona(10, 80), { pagina: 71, descripcion: 'Tono: Malvalate. Cont. 4 g.' }),
+          codigo('4890', 'Hydra-Lip Labial Líquido Mate', zona(30, 80), { pagina: 71, descripcion: 'Color: Caramel Nude.' }),
+          codigo('5173', 'Hydra-Lip Labial Líquido Mate – Tierra de Rosas***', zona(50, 80), { pagina: 71 }),
+          codigo('4977', 'Hydra-Lip Labial Líquido Mate', zona(70, 80), { pagina: 71, descripcion: 'Cont. 4 g.' }),
+        ],
+        71,
+      );
+      expect(botones).toHaveLength(1);
+      expect(botones[0].opciones.map((c) => etiquetaEn(botones[0], c))).toEqual([
+        'Tierra de Rosas',
+        'Malvalate',
+        'Caramel Nude',
+        'Código 4977',
+      ]);
     });
 
     it('dos botones nunca quedan uno encima del otro ni fuera de la página', () => {
