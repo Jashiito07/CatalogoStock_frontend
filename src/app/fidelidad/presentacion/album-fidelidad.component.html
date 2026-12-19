@@ -1,0 +1,39 @@
+<section class="album" [attr.aria-label]="'Mi fidelidad: ' + etiqueta()" data-prueba="album-fidelidad">
+  <header class="album__encabezado">
+    <h2 class="album__titulo">
+      <i class="pi pi-gift" aria-hidden="true"></i>
+      Mi fidelidad
+    </h2>
+    @if (!album().activo) {
+      <p-tag value="En pausa" severity="secondary" [rounded]="true" />
+    } @else if (album().premio?.estado === 'DISPONIBLE') {
+      <p-tag value="¡Premio!" severity="warn" [rounded]="true" data-prueba="etiqueta-premio" />
+    }
+  </header>
+
+  <ol class="album__fichas" [attr.aria-label]="etiqueta()">
+    @for (llena of casillas(); track $index) {
+      <li class="album__ficha" [class.album__ficha--llena]="llena">
+        <i [class]="llena ? 'pi pi-star-fill' : 'pi pi-star'" aria-hidden="true"></i>
+      </li>
+    }
+  </ol>
+
+  <p class="album__texto" data-prueba="texto-album">
+    @if (!album().activo) {
+      Tu vendedor pausó el programa. Tus fichas y tu premio se guardan para cuando vuelva.
+    } @else if (album().premio?.estado === 'DISPONIBLE') {
+      ¡Tienes un premio! Úsalo en tu próximo pedido desde el carrito.
+    } @else if (album().premio?.estado === 'RESERVADO') {
+      Tu premio se está usando en un pedido en curso.
+    } @else if (faltan() === 1) {
+      Te falta 1 compra entregada para tu premio.
+    } @else {
+      Te faltan {{ faltan() }} compras entregadas para tu premio.
+    }
+  </p>
+
+  @if (compacto()) {
+    <a class="album__enlace" routerLink="/fidelidad" data-prueba="ver-fidelidad">Ver mi fidelidad</a>
+  }
+</section>

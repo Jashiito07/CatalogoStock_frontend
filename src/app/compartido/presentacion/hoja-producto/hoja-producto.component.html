@@ -1,0 +1,91 @@
+<p-drawer
+  position="bottom"
+  appendTo="body"
+  styleClass="cs-hoja-producto"
+  ariaCloseLabel="Cerrar detalle"
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [modal]="true"
+  [dismissible]="true"
+  [closeOnEscape]="true"
+  [showCloseIcon]="true"
+  [blockScroll]="true"
+>
+  <ng-template #header>
+    <span class="hoja__titulo-oculto">Detalle del producto</span>
+  </ng-template>
+
+  @if (producto(); as p) {
+    <article class="hoja">
+      <div class="hoja__imagen" [class.hoja__imagen--atenuada]="p.atenuado">
+        @if (imagenVisible(); as url) {
+          <!-- La foto se ve completa (sin recortes ni deformación); al tocarla se abre a pantalla
+               completa con zoom y giro (PrimeNG Image). -->
+          <p-image
+            [src]="url"
+            [previewImageSrc]="url"
+            [preview]="true"
+            [alt]="'Foto de ' + p.nombre + '. Toca para verla completa.'"
+            appendTo="body"
+            imageClass="hoja__foto"
+            (onImageError)="alFallarImagen()"
+          />
+        } @else {
+          <span class="hoja__marcador" aria-hidden="true"><i class="pi pi-image"></i></span>
+        }
+      </div>
+
+      <span
+        class="cs-marca-etiqueta"
+        [style.--marca-fondo]="p.marca.color"
+        [style.--marca-texto]="p.marca.texto"
+        >{{ p.marca.nombre }}</span
+      >
+      <h2 class="hoja__nombre cs-titulo-serif">{{ p.nombre }}</h2>
+
+      <div class="hoja__precio-fila">
+        <span class="hoja__precio cs-cifra">{{ p.precio }}</span>
+        <app-etiqueta-estado [texto]="p.estado.texto" [icono]="p.estado.icono" [tipo]="p.estado.tipo" />
+      </div>
+
+      @if (p.descripcion) {
+        <p class="hoja__descripcion">{{ p.descripcion }}</p>
+      }
+
+      <div class="hoja__acciones">
+        <button
+          pButton
+          type="button"
+          id="hoja-agregar"
+          class="hoja__agregar"
+          [rounded]="true"
+          [fluid]="true"
+          [disabled]="ocupado()"
+          (click)="agregar.emit(p.id)"
+        >
+          <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+          Agregar al carrito
+        </button>
+        <button
+          pButton
+          type="button"
+          id="hoja-guardar"
+          severity="secondary"
+          [outlined]="true"
+          [rounded]="true"
+          [fluid]="true"
+          [disabled]="ocupado() || guardado()"
+          [attr.aria-pressed]="guardado()"
+          (click)="guardar.emit(p.id)"
+        >
+          <i [class]="guardado() ? 'pi pi-heart-fill' : 'pi pi-heart'" aria-hidden="true"></i>
+          {{ guardado() ? 'Ya está en guardados' : 'Guardar para después' }}
+        </button>
+      </div>
+      <p class="hoja__aviso cs-ayuda">
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        El precio y la disponibilidad finales se confirman al enviar el pedido.
+      </p>
+    </article>
+  }
+</p-drawer>

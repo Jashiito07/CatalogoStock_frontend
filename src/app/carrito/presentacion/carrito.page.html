@@ -1,0 +1,328 @@
+<ion-content>
+  <main class="cs-pagina carrito">
+    <header class="carrito__encabezado">
+      <p class="cs-kicker">Tu compra</p>
+      <h1 class="cs-titulo">Carrito</h1>
+      <p class="cs-ayuda">Funciona también sin conexión: lo que agregues queda guardado en tu celular.</p>
+    </header>
+
+    <!-- F5b / D-91: pedir por encargo con el código del PDF de la marca. -->
+    <app-agregar-por-codigo [abierto]="carrito.listo() ? vacio() : null" />
+
+    @if (carrito.error(); as error) {
+      <p-message severity="error" icon="pi pi-exclamation-triangle" role="alert">{{ error }}</p-message>
+    }
+
+    @if (vacio()) {
+      @if (carrito.listo()) {
+        <section class="carrito__vacio" role="status">
+          <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+          <h2>Tu carrito está vacío</h2>
+          <p class="cs-ayuda">
+            Abre un producto del catálogo y toca «Agregar al carrito», o pide por encargo con el código del catálogo de
+            la marca.
+          </p>
+          <a pButton routerLink="/catalogo" [rounded]="true" id="carrito-ir-catalogo">
+            <i class="pi pi-search" aria-hidden="true"></i>
+            Explorar el catálogo
+          </a>
+        </section>
+      }
+    } @else {
+      @if (lineas().length > 0) {
+        <section class="carrito__seccion" aria-labelledby="seccion-inmediata" data-prueba="seccion-inmediata">
+          <h2 class="carrito__seccion-titulo" id="seccion-inmediata">
+            <i class="pi pi-bolt" aria-hidden="true"></i>
+            Entrega inmediata
+          </h2>
+          <ul class="carrito__lista" aria-label="Productos de entrega inmediata">
+            @for (linea of lineas(); track linea.id) {
+              <li data-prueba="linea-carrito">
+                <p-card class="carrito__tarjeta" [class.carrito__tarjeta--no-disponible]="!linea.disponible">
+                  <div class="carrito__fila">
+                    <div class="carrito__imagen" aria-hidden="true">
+                      @if (linea.imagenUrl) {
+                        <img [src]="linea.imagenUrl" alt="" loading="lazy" />
+                      } @else {
+                        <i class="pi pi-image"></i>
+                      }
+                    </div>
+                    <div class="carrito__datos">
+                      <span class="carrito__marca">{{ linea.marca }}</span>
+                      <h2 class="carrito__nombre">{{ linea.nombre }}</h2>
+                      <span class="carrito__precio cs-cifra">{{ linea.precio }} c/u</span>
+                      @if (linea.cambioDePrecio; as cambio) {
+                        <p-tag severity="info" icon="pi pi-info-circle" [value]="cambio" data-prueba="cambio-precio" />
+                      }
+                    </div>
+                  </div>
+
+                  @if (linea.noDisponible; as aviso) {
+                    <p-message severity="warn" icon="pi pi-clock" size="small" data-prueba="no-disponible">
+                      {{ aviso }} No suma al subtotal.
+                    </p-message>
+                  } @else {
+                    <div class="carrito__cantidad">
+                      <label [for]="'cantidad-' + linea.id">Cantidad</label>
+                      <p-inputnumber
+                        [inputId]="'cantidad-' + linea.id"
+                        [ngModel]="linea.cantidad"
+                        (ngModelChange)="cambiarCantidad(linea, $event)"
+                        [showButtons]="true"
+                        buttonLayout="horizontal"
+                        [min]="minimo"
+                        [max]="maximo"
+                        [step]="1"
+                        [allowEmpty]="false"
+                        incrementButtonIcon="pi pi-plus"
+                        decrementButtonIcon="pi pi-minus"
+                        [ariaLabel]="'Cantidad de ' + linea.nombre"
+                        inputStyleClass="carrito__campo-cantidad"
+                      />
+                      <span class="carrito__total cs-cifra" data-prueba="total-linea">{{ linea.total }}</span>
+                    </div>
+                  }
+
+                  <div class="carrito__acciones">
+                    <button
+                      pButton
+                      type="button"
+                      severity="secondary"
+                      [text]="true"
+                      size="small"
+                      [disabled]="ocupado() !== null"
+                      (click)="moverAGuardados(linea)"
+                      [attr.aria-label]="'Guardar para después ' + linea.nombre"
+                    >
+                      <i class="pi pi-heart" aria-hidden="true"></i>
+                      Guardar para después
+                    </button>
+                    <button
+                      pButton
+                      type="button"
+                      severity="danger"
+                      [text]="true"
+                      size="small"
+                      [disabled]="ocupado() !== null"
+                      (click)="confirmarEliminar(linea)"
+                      [attr.aria-label]="'Quitar ' + linea.nombre + ' del carrito'"
+                      data-prueba="eliminar"
+                    >
+                      <i class="pi pi-trash" aria-hidden="true"></i>
+                      Quitar
+                    </button>
+                  </div>
+                </p-card>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      @if (encargos().length > 0) {
+        <section class="carrito__seccion" aria-labelledby="seccion-encargo" data-prueba="seccion-encargo">
+          <h2 class="carrito__seccion-titulo" id="seccion-encargo">
+            <i class="pi pi-truck" aria-hidden="true"></i>
+            Por encargo
+          </h2>
+          <p-message severity="info" icon="pi pi-info-circle" size="small" data-prueba="aviso-seccion-encargo">
+            {{ avisoPorEncargo }}
+          </p-message>
+          <ul class="carrito__lista" aria-label="Productos por encargo">
+            @for (encargo of encargos(); track encargo.id) {
+              <li data-prueba="linea-encargo">
+                <p-card class="carrito__tarjeta" [class.carrito__tarjeta--no-disponible]="!encargo.disponible">
+                  <div class="carrito__datos">
+                    <span class="carrito__marca">{{ encargo.marca }} · {{ encargo.codigos }}</span>
+                    <h3 class="carrito__nombre">{{ encargo.partes.length > 0 ? 'Set' : encargo.nombre }}</h3>
+                    @if (encargo.partes.length > 0) {
+                      <ul class="carrito__partes" data-prueba="partes-encargo">
+                        @for (parte of encargo.partes; track $index) {
+                          <li>{{ parte }}</li>
+                        }
+                      </ul>
+                    }
+                    <span class="carrito__precio">
+                      <span class="cs-cifra">{{ encargo.precio }} c/u</span>
+                      @if (encargo.precioNormal) {
+                        <s class="carrito__precio-normal cs-cifra" [attr.aria-label]="'Precio normal ' + encargo.precioNormal">{{
+                          encargo.precioNormal
+                        }}</s>
+                      }
+                    </span>
+                    @if (encargo.dosPorUno) {
+                      <p-tag severity="success" icon="pi pi-tag" [value]="notaDosPorUno" data-prueba="nota-dos-por-uno" />
+                    }
+                    @if (encargo.cambioDePrecio; as cambio) {
+                      <p-tag severity="info" icon="pi pi-info-circle" [value]="cambio" data-prueba="cambio-precio" />
+                    }
+                  </div>
+
+                  @if (encargo.noDisponible; as aviso) {
+                    <p-message severity="warn" icon="pi pi-clock" size="small" data-prueba="encargo-no-disponible">
+                      {{ aviso }} No suma al subtotal.
+                    </p-message>
+                  } @else {
+                    <div class="carrito__cantidad">
+                      <label [for]="'cantidad-' + encargo.id">Cantidad</label>
+                      <p-inputnumber
+                        [inputId]="'cantidad-' + encargo.id"
+                        [ngModel]="encargo.cantidad"
+                        (ngModelChange)="cambiarCantidadEncargo(encargo, $event)"
+                        [showButtons]="true"
+                        buttonLayout="horizontal"
+                        [min]="minimo"
+                        [max]="maximo"
+                        [step]="1"
+                        [allowEmpty]="false"
+                        incrementButtonIcon="pi pi-plus"
+                        decrementButtonIcon="pi pi-minus"
+                        [ariaLabel]="'Cantidad de ' + encargo.nombre"
+                        inputStyleClass="carrito__campo-cantidad"
+                      />
+                      <span class="carrito__total cs-cifra" data-prueba="total-encargo">{{ encargo.total }}</span>
+                    </div>
+                  }
+
+                  <div class="carrito__acciones">
+                    <button
+                      pButton
+                      type="button"
+                      severity="danger"
+                      [text]="true"
+                      size="small"
+                      [disabled]="ocupado() !== null"
+                      (click)="confirmarEliminarEncargo(encargo)"
+                      [attr.aria-label]="'Quitar ' + encargo.nombre + ' del carrito'"
+                      data-prueba="eliminar-encargo"
+                    >
+                      <i class="pi pi-trash" aria-hidden="true"></i>
+                      Quitar
+                    </button>
+                  </div>
+                </p-card>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <p-card class="carrito__resumen">
+        <div aria-live="polite">
+          @if (lineas().length > 0) {
+            <div class="carrito__subtotal">
+              <span>Entrega inmediata ({{ textoUnidades(resumen().unidades) }})</span>
+              <strong class="cs-cifra" data-prueba="subtotal">{{ subtotal() }}</strong>
+            </div>
+          }
+          @if (encargos().length > 0) {
+            <div class="carrito__subtotal">
+              <span>Por encargo ({{ textoUnidades(secciones().encargo.unidades) }})</span>
+              <strong class="cs-cifra" data-prueba="subtotal-encargo">{{ subtotalEncargos() }}</strong>
+            </div>
+          }
+          <!-- D-137: promoción por productos iguales, con su ejemplo como en la revista de la marca. -->
+          <div class="carrito__subtotal">
+            <span class="carrito__promo">
+              Desct. por promociones
+              <button
+                pButton
+                type="button"
+                id="carrito-ver-promo"
+                [text]="true"
+                [rounded]="true"
+                severity="secondary"
+                aria-label="¿Cómo funciona el descuento por promociones?"
+                (click)="verPromo.set(true)"
+              >
+                <i class="pi pi-info-circle" aria-hidden="true"></i>
+              </button>
+            </span>
+            <strong class="cs-cifra carrito__monto-promo" data-prueba="descuento-promociones">−{{ descuentoPromo() }}</strong>
+          </div>
+          <div class="carrito__subtotal carrito__subtotal--total">
+            <span>Total</span>
+            <strong class="cs-cifra" data-prueba="total-carrito">{{ total() }}</strong>
+          </div>
+        </div>
+        @if (resumen().hayNoDisponibles || secciones().encargo.hayNoDisponibles) {
+          <p class="cs-ayuda">Los productos no disponibles no suman al subtotal.</p>
+        }
+        <p class="cs-ayuda carrito__aviso">
+          <i class="pi pi-info-circle" aria-hidden="true"></i>
+          El precio y la disponibilidad finales se confirman al enviar el pedido.
+        </p>
+        @if (fidelidad.premioDisponible()) {
+          <!-- FID (D-99, D-101): el Cliente elige usar su premio o guardarlo para después. -->
+          <div class="carrito__premio" data-prueba="premio-carrito">
+            <p-message severity="success" icon="pi pi-gift" role="status">
+              ¡Tienes un premio de fidelidad! {{ textoPremio() }}.
+            </p-message>
+            <span id="carrito-premio">¿Usas tu premio en este pedido?</span>
+            <p-selectbutton
+              [options]="opcionesPremio"
+              optionLabel="etiqueta"
+              optionValue="valor"
+              [allowEmpty]="false"
+              [ngModel]="usarPremio()"
+              (ngModelChange)="usarPremio.set($event)"
+              ariaLabelledBy="carrito-premio"
+            />
+            @if (aplicaPremio()) {
+              <div class="carrito__subtotal">
+                <span>Premio de fidelidad (estimado)</span>
+                <strong class="cs-cifra" data-prueba="ahorro-premio">−{{ ahorro() }}</strong>
+              </div>
+              <div class="carrito__subtotal carrito__subtotal--total">
+                <span>Total con tu premio</span>
+                <strong class="cs-cifra" data-prueba="total-con-premio">{{ totalConPremio() }}</strong>
+              </div>
+              <p class="cs-ayuda">El descuento final se confirma cuando tu vendedor recibe el pedido.</p>
+            }
+          </div>
+        }
+        <!-- F6 / RF-PED-01: crear el pedido, también sin conexión (RN-06, CA-16). -->
+        <div class="carrito__nota">
+          <label for="carrito-nota">Nota para tu vendedor (opcional)</label>
+          <textarea
+            pTextarea
+            id="carrito-nota"
+            rows="2"
+            maxlength="300"
+            placeholder="Por ejemplo, lo recojo el viernes"
+            [ngModel]="nota()"
+            (ngModelChange)="nota.set($event)"
+            [fluid]="true"
+          ></textarea>
+        </div>
+        <button
+          pButton
+          type="button"
+          id="carrito-crear-pedido"
+          [rounded]="true"
+          [fluid]="true"
+          [disabled]="secciones().unidades === 0 || creando()"
+          [loading]="creando()"
+          (click)="confirmarCrearPedido()"
+        >
+          <i class="pi pi-send" aria-hidden="true"></i>
+          Crear pedido
+        </button>
+        <p class="cs-ayuda">Sin conexión, el pedido se guarda en tu celular y se envía solo cuando vuelva el internet.</p>
+      </p-card>
+    }
+  </main>
+</ion-content>
+
+<ion-footer>
+  <app-barra-pestanas />
+</ion-footer>
+
+<p-confirmdialog key="carrito" />
+
+<app-promocion-explicada
+  [(visible)]="verPromo"
+  [nombre]="ejemploPromo()?.nombre ?? null"
+  [precio]="ejemploPromo()?.precio ?? null"
+  [origen]="ejemploPromo()?.origen ?? 'STOCK'"
+/>

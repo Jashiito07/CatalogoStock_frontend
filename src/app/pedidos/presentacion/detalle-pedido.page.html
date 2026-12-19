@@ -1,0 +1,193 @@
+<ion-content>
+  <main class="cs-pagina pedidos">
+    <a class="pedidos__volver" routerLink="/pedidos"><i class="pi pi-arrow-left" aria-hidden="true"></i> Mis pedidos</a>
+
+    @if (vista(); as pedido) {
+      @if (recienCreado()) {
+        <!-- F9 (D-143): justo después de crear el pedido, la invitación a enviárselo a la vendedora. -->
+        <p-message severity="success" styleClass="pedidos__nuevo" data-prueba="pedido-nuevo">
+          ¡Pedido creado! Envíaselo a tu vendedora por WhatsApp para coordinar la entrega.
+        </p-message>
+      }
+      <header class="pedidos__encabezado">
+        <h1 class="cs-titulo" data-prueba="titulo-pedido">{{ pedido.titulo }}</h1>
+        <span class="cs-ayuda">{{ pedido.fecha }}</span>
+        <div class="pedidos__etiquetas">
+          <p-tag [severity]="pedido.severidad" [value]="pedido.estado" data-prueba="estado" />
+          @if (pedido.enRevision) {
+            <p-tag severity="warn" icon="pi pi-search" value="En revisión" />
+          }
+        </div>
+      </header>
+
+      @if (pedido.pendienteEnvio) {
+        <!-- RN-06 / CA-16 -->
+        <p-message severity="warn" icon="pi pi-cloud-upload" data-prueba="aviso-sin-enviar">
+          Aún no llega a tu vendedor: se enviará solo cuando haya conexión. Mientras tanto no garantiza el stock ni la
+          confirmación.
+        </p-message>
+      }
+      @if (pedido.rechazo; as rechazo) {
+        <p-message severity="error" icon="pi pi-times-circle" data-prueba="aviso-rechazo">
+          No se pudo enviar: {{ rechazo }} Puedes cancelarlo y volver a pedir.
+        </p-message>
+      }
+      @if (pedido.enRevision) {
+        <p-message severity="warn" icon="pi pi-search" data-prueba="aviso-revision">
+          Tu vendedor está revisando este pedido y te propondrá una alternativa o una fecha.
+        </p-message>
+      }
+      @if (pedido.notaRevision; as propuesta) {
+        <p-message severity="info" icon="pi pi-comment" data-prueba="propuesta">Propuesta de tu vendedor: {{ propuesta }}</p-message>
+      }
+      @if (pedido.cancelado; as cancelado) {
+        <p-message severity="secondary" icon="pi pi-ban">{{ cancelado }}</p-message>
+      }
+
+      @for (seccion of [{ titulo: 'Entrega inmediata', lineas: pedido.inmediata, subtotal: pedido.subtotalInmediata }, { titulo: 'Por encargo', lineas: pedido.encargo, subtotal: pedido.subtotalEncargo }]; track seccion.titulo) {
+        @if (seccion.lineas.length > 0) {
+          <section class="pedidos__seccion" [attr.aria-label]="seccion.titulo">
+            <h2 class="pedidos__seccion-titulo">{{ seccion.titulo }}</h2>
+            <p-card>
+              <ul class="pedidos__lineas">
+                @for (linea of seccion.lineas; track $index) {
+                  <li data-prueba="linea-pedido">
+                    <div class="pedidos__fila">
+                      <span class="pedidos__nombre">{{ linea.nombre }}</span>
+                      <strong class="cs-cifra">{{ linea.total }}</strong>
+                    </div>
+                    <span class="cs-ayuda">{{ linea.detalle }}</span>
+                    @if (linea.cambioPrecio; as cambio) {
+                      <p-tag severity="info" icon="pi pi-info-circle" [value]="cambio" />
+                    }
+                    @if (linea.aviso; as aviso) {
+                      <p-message severity="warn" size="small" icon="pi pi-exclamation-triangle">{{ aviso }}</p-message>
+                    }
+                    @if (linea.porDecidir && linea.id !== null) {
+                      <!-- D-147: antes de pagar, el Cliente elige qué hacer con lo que no hay. -->
+                      @if (esperando().has(linea.id)) {
+                        <span class="cs-ayuda" data-prueba="linea-esperando">
+                          <i class="pi pi-clock" aria-hidden="true"></i> Elegiste esperar a que llegue.
+                        </span>
+                      } @else {
+                        <div class="pedidos__decision" data-prueba="decidir-linea">
+                          <button pButton type="button" size="small" [rounded]="true" [outlined]="true" (click)="esperar(linea.id)">
+                            <i class="pi pi-clock" aria-hidden="true"></i> Esperar
+                          </button>
+                          <button
+                            pButton
+                            type="button"
+                            size="small"
+                            severity="danger"
+                            [rounded]="true"
+                            [outlined]="true"
+                            [loading]="quitando() === linea.id"
+                            (click)="confirmarQuitar(linea.id, linea.nombre)"
+                            data-prueba="quitar-linea"
+                          >
+                            <i class="pi pi-trash" aria-hidden="true"></i> Quitar del pedido
+                          </button>
+                        </div>
+                      }
+                    }
+                  </li>
+                }
+              </ul>
+              <div class="pedidos__fila pedidos__subtotal">
+                <span>Subtotal</span>
+                <strong class="cs-cifra">{{ seccion.subtotal }}</strong>
+              </div>
+            </p-card>
+          </section>
+        }
+      }
+
+      @if (pedidoOficial(); as oficial) {
+        @if (porDecidir().length > 0) {
+          <p-message severity="info" icon="pi pi-info-circle" data-prueba="decidir-antes-de-pagar">
+            Antes de pagar, elige qué hacer con los productos sin stock: esperar a que lleguen o quitarlos.
+          </p-message>
+        } @else if (oficial.envio === 'ENVIADO' && oficial.estado !== 'CANCELADO') {
+          <!-- F7: RF-PAG-01 a RF-PAG-05 -->
+          <section class="pedidos__seccion" aria-label="Pago">
+            <app-pago-pedido
+              [idPedido]="oficial.idServidor"
+              [estado]="oficial.estado"
+              [enRevision]="oficial.enRevision"
+              (cambiado)="alCambiarPago()"
+            />
+          </section>
+        }
+      }
+
+      <p-card class="pedidos__resumen">
+        @if (pedido.promociones; as promociones) {
+          <!-- D-137: promoción por productos iguales que aplicó el servidor. -->
+          <div class="pedidos__fila" data-prueba="promociones-pedido">
+            <span><i class="pi pi-tag" aria-hidden="true"></i> Desct. por promociones</span>
+            <strong class="cs-cifra">−{{ promociones }}</strong>
+          </div>
+        }
+        @if (pedido.premio; as premio) {
+          <!-- FID (D-99, D-100): el premio de fidelidad del pedido. -->
+          <div class="pedidos__fila" data-prueba="premio-pedido">
+            <span><i class="pi pi-gift" aria-hidden="true"></i> Premio de fidelidad</span>
+            @if (premio.descuento; as descuento) {
+              <strong class="cs-cifra">−{{ descuento }}</strong>
+            } @else {
+              <span class="cs-ayuda">Se aplica al enviarlo</span>
+            }
+          </div>
+        }
+        <div class="pedidos__fila pedidos__total">
+          <span>Total</span>
+          <strong class="cs-cifra" data-prueba="total-pedido">{{ pedido.total }}</strong>
+        </div>
+        @if (pedido.nota; as nota) {
+          <p class="cs-ayuda">Tu nota: {{ nota }}</p>
+        }
+        <!-- F9 (RF-WAP-03, CA-29): el mensaje es editable en WhatsApp y no cambia el estado (RN-05). -->
+        <button
+          pButton
+          type="button"
+          id="pedido-whatsapp"
+          severity="success"
+          [rounded]="true"
+          [fluid]="true"
+          [loading]="abriendoWhatsapp()"
+          (click)="enviarPorWhatsapp()"
+        >
+          <i class="pi pi-whatsapp" aria-hidden="true"></i>
+          Enviar mi pedido por WhatsApp
+        </button>
+        @if (pedido.cancelable) {
+          <button
+            pButton
+            type="button"
+            id="pedido-cancelar"
+            severity="danger"
+            [outlined]="true"
+            [rounded]="true"
+            [fluid]="true"
+            [loading]="cancelando()"
+            (click)="confirmarCancelar()"
+          >
+            <i class="pi pi-times" aria-hidden="true"></i>
+            Cancelar pedido
+          </button>
+        }
+      </p-card>
+    } @else {
+      <section class="pedidos__vacio" role="status">
+        <h2>No encontramos este pedido</h2>
+        <a pButton routerLink="/pedidos" [rounded]="true">Ver mis pedidos</a>
+      </section>
+    }
+  </main>
+</ion-content>
+
+<ion-footer>
+  <app-barra-pestanas />
+</ion-footer>
+
+<p-confirmdialog key="pedido" />

@@ -1,0 +1,72 @@
+<article class="rapida" data-prueba="vista-rapida" aria-labelledby="rapida-nombre">
+  <button
+    pButton
+    type="button"
+    class="rapida__cerrar"
+    [rounded]="true"
+    [text]="true"
+    severity="secondary"
+    aria-label="Cerrar"
+    (click)="cerrar.emit()"
+  >
+    <i class="pi pi-times" aria-hidden="true"></i>
+  </button>
+
+  <app-foto-recorte
+    class="rapida__foto"
+    [imagen]="imagenPagina()"
+    [recorte]="recorte()"
+    [descripcion]="'Foto de ' + boton().nombre"
+  />
+
+  <p class="rapida__catalogo">Catálogo {{ primero().marcaNombre }} · Pág. {{ primero().pagina }}</p>
+  <h2 class="rapida__nombre" id="rapida-nombre">{{ boton().nombre }}</h2>
+  @if (primero().descripcion; as descripcion) {
+    <!-- D-153: qué es y para qué sirve, tal como lo dice el catálogo. -->
+    <p class="rapida__descripcion" data-prueba="rapida-descripcion">{{ descripcion }}</p>
+  }
+
+  @if (precioNormal(); as normal) {
+    <p class="rapida__normal">
+      Precio normal: <s class="cs-cifra" data-prueba="rapida-precio-normal">{{ normal }}</s>
+    </p>
+  }
+  <p class="rapida__etiqueta-precio">{{ etiquetaPrecio() }}</p>
+  <p class="rapida__precio cs-cifra" data-prueba="rapida-precio">{{ precio() }}</p>
+
+  @if (opciones() > 1) {
+    <p class="rapida__nota" data-prueba="rapida-opciones">
+      <i class="pi pi-palette" aria-hidden="true"></i>
+      {{ opciones() }} opciones para elegir
+    </p>
+  } @else if (esSet()) {
+    <p class="rapida__nota">
+      <i class="pi pi-box" aria-hidden="true"></i>
+      SET: elige el otro producto en el detalle
+    </p>
+  }
+
+  <!-- D-133: el morado de la marca (blanco sobre secundario, 5.70:1). -->
+  <button
+    pButton
+    type="button"
+    id="rapida-lo-quiero"
+    class="rapida__lo-quiero"
+    [rounded]="true"
+    [loading]="ocupado()"
+    (click)="loQuiero.emit()"
+  >
+    Lo quiero en mi pedido
+  </button>
+  <button
+    pButton
+    type="button"
+    id="rapida-detalle"
+    class="rapida__detalle"
+    [rounded]="true"
+    [outlined]="true"
+    (click)="verDetalle.emit()"
+  >
+    Ver detalle
+  </button>
+</article>

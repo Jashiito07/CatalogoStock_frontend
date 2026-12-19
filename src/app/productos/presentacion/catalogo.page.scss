@@ -1,0 +1,82 @@
+.catalogo__encabezado {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-1);
+}
+
+/* D-81: «Actualizado hace X». */
+.catalogo__estado {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-espacio-1);
+  margin: 0;
+}
+
+/* RNF-11: el texto de los avisos usa el color de texto corporativo (4.5:1 sobre su fondo). */
+.catalogo p-message {
+  --p-message-warn-color: var(--cs-texto);
+  --p-message-error-color: var(--cs-texto);
+}
+
+.catalogo__filtros {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-3);
+}
+
+/* Círculos de marca: fila con desplazamiento horizontal. */
+.catalogo__circulos {
+  display: flex;
+  gap: var(--cs-espacio-3);
+  padding: var(--cs-espacio-2) var(--cs-espacio-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.catalogo__resumen {
+  margin: 0;
+}
+
+/* Rejilla de dos columnas de tarjetas. */
+.catalogo__rejilla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cs-espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.esqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-2);
+  padding: var(--cs-espacio-2);
+  background: var(--cs-sup);
+  border: 1px solid var(--cs-borde);
+  border-radius: var(--cs-radio-tarjeta);
+}
+
+.catalogo__centinela {
+  display: flex;
+  flex-direction: column;
+}
+
+.catalogo__vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 2rem 1rem;
+  text-align: center;
+
+  > i {
+    font-size: 2.5rem;
+    color: var(--cs-texto-secundario);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+}

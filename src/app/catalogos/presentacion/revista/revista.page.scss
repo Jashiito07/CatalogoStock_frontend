@@ -1,0 +1,240 @@
+/* D-119 y REV2: visor de la revista. Ocupa toda la pantalla: encabezado, marcas y páginas. */
+.revista {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  height: 100%;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  color: var(--cs-texto);
+  background: var(--cs-fondo);
+}
+
+.revista__encabezado {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--cs-espacio-2);
+  padding: var(--cs-espacio-2) var(--cs-espacio-3);
+  border-bottom: 1px solid var(--cs-borde);
+}
+
+.revista__volver {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--cs-tactil-minimo);
+  height: var(--cs-tactil-minimo);
+  color: var(--cs-pri-t);
+  border-radius: var(--cs-radio-pildora);
+}
+
+.revista__titulos {
+  flex: 1;
+  min-width: 0;
+}
+
+.revista__mi-pedido {
+  flex: none;
+  gap: var(--cs-espacio-2);
+}
+
+.revista__icono-pedido {
+  position: relative;
+  display: inline-flex;
+}
+
+.revista__insignia {
+  position: absolute;
+  top: -0.6rem;
+  right: -0.8rem;
+}
+
+/* En pantallas angostas solo se ve el ícono con su contador. */
+@media (max-width: 420px) {
+  .revista__texto-pedido {
+    display: none;
+  }
+}
+
+.revista__tienda {
+  margin: 0;
+}
+
+.revista__nombre {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--cs-fuente-titulo);
+  font-size: var(--cs-texto-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.revista__aviso {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cs-espacio-3);
+  padding: var(--cs-espacio-4);
+}
+
+/* RNF-11: el texto de los avisos usa el color de texto del tema. */
+.revista p-message {
+  --p-message-info-color: var(--cs-texto);
+  --p-message-warn-color: var(--cs-texto);
+  --p-message-error-color: var(--cs-texto);
+}
+
+/* REV2: las páginas van una debajo de otra; el dedo solo desplaza hacia abajo. */
+.revista__feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--cs-sup2);
+  scroll-padding-top: var(--cs-espacio-2);
+}
+
+.revista__hoja-pagina {
+  max-width: 48rem;
+  margin: 0 auto var(--cs-espacio-3);
+  background: var(--cs-superficie);
+  box-shadow: var(--cs-sombra);
+}
+
+/* Contador flotante y «volver arriba», sobre las páginas. */
+.revista__flotantes {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--cs-espacio-4) + env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.revista__contador,
+.revista__arriba {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-espacio-2);
+  min-height: var(--cs-tactil-minimo);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-sobre-pedir);
+  cursor: pointer;
+  pointer-events: auto;
+  background: var(--cs-pedir);
+  border: 1px solid var(--cs-borde-pedir);
+  border-radius: var(--cs-radio-pildora);
+  box-shadow: var(--cs-sombra-alta);
+
+  &:focus-visible {
+    outline: 3px solid var(--cs-sec);
+    outline-offset: 2px;
+  }
+}
+
+.revista__contador {
+  padding: 0 var(--cs-espacio-4);
+}
+
+.revista__arriba {
+  position: absolute;
+  right: var(--cs-espacio-4);
+  justify-content: center;
+  width: var(--cs-tactil-minimo);
+}
+
+:host ::ng-deep .revista__hoja--tarjeta {
+  height: auto;
+  max-height: min(90vh, 46rem);
+}
+
+:host ::ng-deep .revista__hoja {
+  height: min(85vh, 40rem);
+  border-radius: var(--cs-radio-hoja) var(--cs-radio-hoja) 0 0;
+}
+
+.revista__buscadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--cs-espacio-3);
+  margin-bottom: var(--cs-espacio-3);
+}
+
+.revista__buscador {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-1);
+
+  label {
+    font-size: var(--cs-texto-sm);
+    font-weight: 600;
+  }
+}
+
+.revista__campo {
+  display: flex;
+  gap: var(--cs-espacio-2);
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.revista__miniaturas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: var(--cs-espacio-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.revista__miniatura {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cs-espacio-1);
+  width: 100%;
+  padding: var(--cs-espacio-1);
+  color: var(--cs-texto);
+  font: inherit;
+  font-size: var(--cs-texto-sm);
+  cursor: pointer;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: var(--cs-radio-control);
+
+  img,
+  p-skeleton {
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: contain;
+    background: var(--cs-superficie);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-pri);
+    outline-offset: 2px;
+  }
+}
+
+/* La página actual se marca con el borde del color primario (no con el acento: RNF-11). */
+.revista__miniatura--actual {
+  font-weight: 700;
+  border-color: var(--cs-pri);
+}
+
+/* REV2: la tarjeta flotante y el aviso de agregado (el ancho va en la plantilla). */
+:host ::ng-deep .revista__flotante,
+:host ::ng-deep .revista__flotante .p-dialog-content {
+  padding: 0;
+  border-radius: var(--cs-radio-tarjeta);
+}

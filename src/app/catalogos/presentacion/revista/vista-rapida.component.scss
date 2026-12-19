@@ -1,0 +1,106 @@
+/* REV2: tarjeta blanca flotante, como la de la revista digital de la marca. */
+.rapida {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-1);
+  padding: var(--cs-espacio-3);
+  color: var(--cs-texto);
+}
+
+.rapida__cerrar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+}
+
+.rapida__foto {
+  /* D-160: cuadro parejo; el ancho manda y el alto sale de la proporción (sin estirar ni cortar). */
+  width: min(55%, 11rem);
+  margin: var(--cs-espacio-2) auto var(--cs-espacio-2);
+  border-radius: var(--cs-radio-tarjeta);
+}
+
+.rapida__catalogo,
+.rapida__normal,
+.rapida__etiqueta-precio,
+.rapida__precio,
+.rapida__nota {
+  margin: 0;
+}
+
+.rapida__catalogo {
+  font-size: var(--cs-texto-sm);
+  color: var(--cs-texto-secundario);
+}
+
+.rapida__nombre {
+  margin: 0 0 var(--cs-espacio-1);
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.rapida__normal {
+  color: var(--cs-texto-secundario);
+}
+
+.rapida__etiqueta-precio {
+  font-size: var(--cs-texto-sm);
+  font-weight: 700;
+}
+
+.rapida__precio {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.rapida__nota {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-espacio-2);
+  font-size: var(--cs-texto-sm);
+  color: var(--cs-sec-t);
+}
+
+.rapida__lo-quiero,
+.rapida__detalle {
+  width: 100%;
+  margin-top: var(--cs-espacio-2);
+  font-weight: 700;
+}
+
+/* El morado de la marca para «Lo quiero en mi pedido» (D-133). */
+.rapida__lo-quiero {
+  --p-button-primary-background: var(--cs-sec);
+  --p-button-primary-border-color: var(--cs-sec);
+  --p-button-primary-color: var(--cs-sobre-sec);
+  --p-button-primary-hover-color: var(--cs-sobre-sec);
+  --p-button-primary-active-color: var(--cs-sobre-sec);
+  --p-button-primary-hover-background: var(--cs-sec);
+  --p-button-primary-hover-border-color: var(--cs-sec);
+  --p-button-primary-active-background: var(--cs-sec);
+  --p-button-primary-active-border-color: var(--cs-sec);
+}
+
+.rapida__detalle {
+  --p-button-outlined-primary-color: var(--cs-sec-t);
+  --p-button-outlined-primary-border-color: var(--cs-sec);
+  --p-button-outlined-primary-hover-background: var(--cs-sup2);
+  --p-button-outlined-primary-active-background: var(--cs-sup2);
+}
+
+/* D-153: descripción breve del catálogo, en texto secundario y como máximo 3 líneas. */
+.rapida__descripcion {
+  display: -webkit-box;
+  margin: 0 0 var(--cs-espacio-2);
+  overflow: hidden;
+  font-size: var(--cs-texto-sm);
+  line-height: 1.4;
+  color: var(--cs-texto-secundario);
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+}

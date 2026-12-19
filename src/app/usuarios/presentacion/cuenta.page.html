@@ -1,0 +1,318 @@
+<ion-content>
+  <main class="cs-pagina cuenta">
+    <header class="cuenta__encabezado">
+      <p class="cs-kicker">Tu perfil</p>
+      <h1 class="cs-titulo">Cuenta</h1>
+    </header>
+
+    @if (!enLinea()) {
+      <!-- D-10 / RN-07: sin conexión se usan los datos guardados, que no son definitivos. -->
+      <p-message severity="warn" icon="pi pi-wifi" role="status">
+        Sin conexión: estás usando los datos guardados en este dispositivo (no definitivos).
+      </p-message>
+    }
+
+    @if (usuario(); as datos) {
+      <section class="cuenta__perfil" aria-label="Perfil">
+        <p-avatar class="cuenta__avatar" shape="circle" [label]="iniciales()" aria-hidden="true" />
+        <div class="cuenta__identidad">
+          <p class="cuenta__nombre">{{ datos.nombre }}</p>
+          <p class="cs-ayuda cuenta__correo">{{ datos.correo }}</p>
+        </div>
+      </section>
+    }
+
+    @if (diasParaVerificar(); as dias) {
+      <!-- D-73: la cuenta se elimina si el correo no se verifica a tiempo. -->
+      <p-message severity="warn" icon="pi pi-clock" role="status">
+        {{ textoPlazo() }} Si no verificas tu correo, tu cuenta se eliminará automáticamente.
+      </p-message>
+    } @else if (diasParaVerificar() === 0) {
+      <p-message severity="warn" icon="pi pi-clock" role="status">
+        Hoy vence el plazo para verificar tu correo. Si no lo verificas, tu cuenta se eliminará.
+      </p-message>
+    }
+
+    @if (sinVerificar()) {
+      <!-- RF-USU-05 / D-50: aviso mientras el correo no esté verificado. -->
+      <app-verificar-correo [correo]="usuario()?.correo ?? ''" [enLinea]="enLinea()" />
+    }
+
+    <!-- F6: acceso a los pedidos (RF-PED-04). -->
+    <a pButton routerLink="/pedidos" id="cuenta-mis-pedidos" [rounded]="true" [fluid]="true" severity="secondary" [outlined]="true">
+      <i class="pi pi-receipt" aria-hidden="true"></i>
+      Mis pedidos
+    </a>
+
+    <section class="cuenta__seccion" aria-labelledby="titulo-apariencia">
+      <h2 id="titulo-apariencia" class="cs-kicker">Apariencia</h2>
+      <div class="cs-tarjeta">
+        <span id="etiqueta-tema" class="cuenta__etiqueta">Tema</span>
+        <p-selectbutton
+          class="cuenta__tema"
+          [options]="opcionesTema"
+          optionLabel="etiqueta"
+          optionValue="valor"
+          [allowEmpty]="false"
+          ariaLabelledBy="etiqueta-tema"
+          [ngModel]="preferenciaTema()"
+          (ngModelChange)="elegirTema($event)"
+        >
+          <ng-template #item let-opcion>
+            <i [class]="opcion.icono" aria-hidden="true"></i>
+            <span>{{ opcion.etiqueta }}</span>
+          </ng-template>
+        </p-selectbutton>
+        <p class="cs-ayuda">
+          Automático: oscuro de 18:40 a 06:45 y claro el resto del día, según la hora de tu
+          teléfono.
+        </p>
+      </div>
+    </section>
+
+    @if (usuario(); as datos) {
+      <section class="cuenta__seccion" aria-labelledby="titulo-datos">
+        <div class="cuenta__titulo-seccion">
+          <h2 id="titulo-datos" class="cs-kicker">Datos</h2>
+          <!-- D-71: el Cliente edita su nombre y su celular. -->
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            size="small"
+            [text]="true"
+            [rounded]="true"
+            [disabled]="!enLinea()"
+            (click)="abrirEdicion()"
+          >
+            <i class="pi pi-pencil" aria-hidden="true"></i>
+            Editar
+          </button>
+        </div>
+        <dl class="cs-tarjeta cuenta__datos">
+          <div class="cuenta__dato">
+            <i class="pi pi-user" aria-hidden="true"></i>
+            <div>
+              <dt>Nombre</dt>
+              <dd>{{ datos.nombre }}</dd>
+            </div>
+          </div>
+          <div class="cuenta__dato">
+            <i class="pi pi-envelope" aria-hidden="true"></i>
+            <div>
+              <dt>Correo</dt>
+              <dd>{{ datos.correo }}</dd>
+            </div>
+            @if (sinVerificar()) {
+              <app-etiqueta-estado texto="Sin verificar" icono="pi pi-exclamation-triangle" tipo="warn" />
+            } @else {
+              <app-etiqueta-estado texto="Verificado" icono="pi pi-check-circle" tipo="ok" />
+            }
+          </div>
+          @if (datos.telefono) {
+            <div class="cuenta__dato">
+              <i class="pi pi-phone" aria-hidden="true"></i>
+              <div>
+                <dt>Teléfono</dt>
+                <dd>{{ datos.telefono }}</dd>
+              </div>
+            </div>
+          }
+        </dl>
+      </section>
+    }
+
+    <!-- RF-USU-06 / RF-USU-07 (requisitos de Google Play): políticas y eliminar la cuenta. -->
+    <section class="cuenta__seccion" aria-labelledby="titulo-privacidad">
+      <h2 id="titulo-privacidad" class="cs-kicker">Privacidad y cuenta</h2>
+      <div class="cs-tarjeta cuenta__privacidad">
+        <app-enlaces-politicas [eliminar]="true" />
+        <button
+          pButton
+          type="button"
+          severity="danger"
+          [outlined]="true"
+          [rounded]="true"
+          [fluid]="true"
+          [disabled]="!enLinea()"
+          data-prueba="eliminar-cuenta"
+          (click)="abrirEliminacion()"
+        >
+          <i class="pi pi-trash" aria-hidden="true"></i>
+          Eliminar mi cuenta
+        </button>
+        @if (!enLinea()) {
+          <p class="cs-ayuda">Necesitas conexión a internet para eliminar tu cuenta.</p>
+        }
+      </div>
+    </section>
+
+    <div class="cs-acciones">
+      <!-- RF-USU-05: cambio de clave con la sesión iniciada. -->
+      <a pButton routerLink="/cambiar-clave" [rounded]="true" [outlined]="true" [fluid]="true">
+        <i class="pi pi-key" aria-hidden="true"></i>
+        Cambiar mi clave
+      </a>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [rounded]="true"
+        [outlined]="true"
+        [fluid]="true"
+        [loading]="cerrando()"
+        [disabled]="cerrando()"
+        (click)="confirmarCierre()"
+      >
+        <i class="pi pi-sign-out" aria-hidden="true"></i>
+        Cerrar sesión
+      </button>
+    </div>
+  </main>
+</ion-content>
+
+<ion-footer>
+  <app-barra-pestanas />
+</ion-footer>
+
+<p-confirmdialog />
+
+<!-- RF-USU-06 / PA-21: eliminar la cuenta, confirmando con la clave. -->
+<p-dialog
+  header="Eliminar mi cuenta"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="!eliminando()"
+  [closable]="!eliminando()"
+  [style]="{ width: 'min(28rem, 92vw)' }"
+  [visible]="eliminacionVisible()"
+  (visibleChange)="eliminacionVisible.set($event)"
+>
+  <form class="cs-formulario" (ngSubmit)="confirmarEliminacion()" novalidate>
+    <p-message severity="warn" icon="pi pi-exclamation-triangle">
+      Esta acción no se puede deshacer.
+    </p-message>
+    <ul class="cuenta__lista-eliminacion">
+      <li><strong>Se elimina:</strong> tu nombre, correo y celular (quedan anónimos), tu clave y tus sesiones.</li>
+      <li><strong>Se conserva sin tus datos:</strong> los pedidos y pagos que ya hiciste, para la contabilidad del vendedor.</li>
+      <li>Podrás volver a registrarte con el mismo correo cuando quieras.</li>
+    </ul>
+    <div class="cs-campo">
+      <label for="eliminar-clave">Escribe tu clave para confirmar <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+      <input
+        pInputPassword
+        id="eliminar-clave"
+        name="clave"
+        autocomplete="current-password"
+        [mask]="true"
+        [fluid]="true"
+        [ngModel]="claveEliminacion()"
+        (ngModelChange)="claveEliminacion.set($event)"
+        [invalid]="!!errorClaveEliminacion()"
+        data-prueba="clave-eliminar"
+      />
+      @if (errorClaveEliminacion(); as mensaje) {
+        <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+      }
+    </div>
+    @if (errorEliminacion(); as mensaje) {
+      <p-message severity="error" role="alert">{{ mensaje }}</p-message>
+    }
+    <div class="cs-acciones">
+      <button
+        pButton
+        type="submit"
+        severity="danger"
+        [rounded]="true"
+        [fluid]="true"
+        [loading]="eliminando()"
+        [disabled]="eliminando()"
+        data-prueba="confirmar-eliminar"
+      >
+        <i class="pi pi-trash" aria-hidden="true"></i>
+        Eliminar definitivamente
+      </button>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="true"
+        [rounded]="true"
+        [fluid]="true"
+        [disabled]="eliminando()"
+        (click)="eliminacionVisible.set(false)"
+      >
+        Cancelar
+      </button>
+    </div>
+  </form>
+</p-dialog>
+
+<!-- D-71: editar nombre y celular. El correo es el usuario de ingreso y no se cambia. -->
+<p-dialog
+  header="Editar mis datos"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="!guardando()"
+  [closable]="!guardando()"
+  [style]="{ width: 'min(28rem, 92vw)' }"
+  [visible]="edicionVisible()"
+  (visibleChange)="edicionVisible.set($event)"
+>
+  <form class="cs-formulario" [formGroup]="formularioDatos" (ngSubmit)="guardarDatos()" novalidate>
+    <p class="cs-ayuda">Los campos con <span class="cs-obligatorio" aria-hidden="true">*</span> son obligatorios.</p>
+    <div class="cs-campo">
+      <label for="datos-nombre">Nombre <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+      <input
+        pInputText
+        id="datos-nombre"
+        autocomplete="name"
+        formControlName="nombre"
+        [fluid]="true"
+        [invalid]="!!errorDato('nombre')"
+      />
+      @if (errorDato('nombre'); as mensaje) {
+        <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+      }
+    </div>
+    <div class="cs-campo">
+      <label for="datos-telefono">Celular <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+      <input
+        pInputText
+        id="datos-telefono"
+        type="tel"
+        inputmode="tel"
+        autocomplete="tel-national"
+        placeholder="0991234567"
+        formControlName="telefono"
+        [fluid]="true"
+        [invalid]="!!errorDato('telefono')"
+      />
+      @if (errorDato('telefono'); as mensaje) {
+        <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+      }
+    </div>
+    <p class="cs-ayuda">Tu correo es tu usuario para ingresar y no se puede cambiar.</p>
+    @if (errorEdicion(); as mensaje) {
+      <p-message severity="error" role="alert">{{ mensaje }}</p-message>
+    }
+    <div class="cs-acciones">
+      <button pButton type="submit" [rounded]="true" [fluid]="true" [loading]="guardando()" [disabled]="guardando()">
+        <i class="pi pi-check" aria-hidden="true"></i>
+        Guardar cambios
+      </button>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="true"
+        [rounded]="true"
+        [fluid]="true"
+        [disabled]="guardando()"
+        (click)="edicionVisible.set(false)"
+      >
+        Cancelar
+      </button>
+    </div>
+  </form>
+</p-dialog>

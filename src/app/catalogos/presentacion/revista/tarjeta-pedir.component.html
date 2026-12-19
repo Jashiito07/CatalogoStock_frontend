@@ -1,0 +1,168 @@
+<article class="tarjeta" data-prueba="tarjeta-pedir">
+  <!-- REV2: arriba la foto del producto (recortada de la página) y sus precios. -->
+  <div class="tarjeta__cabecera">
+    <app-foto-recorte
+      class="tarjeta__foto"
+      [imagen]="imagenPagina()"
+      [recorte]="recorte()"
+      [descripcion]="'Foto de ' + boton().nombre"
+    />
+    <div class="tarjeta__datos">
+      <span class="tarjeta__marca">{{ elegido().marcaNombre }} · Pág. {{ elegido().pagina }}</span>
+      <div class="tarjeta__precios">
+        <span class="tarjeta__precio cs-cifra" data-prueba="precio-tarjeta">{{ precio() }}</span>
+        @if (precioNormal(); as normal) {
+          <s
+            class="tarjeta__precio-normal cs-cifra"
+            data-prueba="precio-normal"
+            [attr.aria-label]="'Precio normal ' + normal"
+            >{{ normal }}</s
+          >
+        }
+      </div>
+      <div class="tarjeta__etiquetas">
+        @if (partes().length > 0 || esSet()) {
+          <span class="tarjeta__etiqueta">Set</span>
+        }
+        @if (elegido().dosPorUno) {
+          <span class="tarjeta__etiqueta tarjeta__etiqueta--oferta">2x1</span>
+        }
+      </div>
+      @if (seleccion(); as s) {
+        <span class="tarjeta__codigo">Código {{ s.codigo }}</span>
+      }
+    </div>
+  </div>
+
+  @if (seleccion()?.descripcion; as descripcion) {
+    <!-- D-153: qué es y para qué sirve, tal como lo dice el catálogo (con el tono o color elegido). -->
+    <p class="tarjeta__descripcion" data-prueba="descripcion-tarjeta">{{ descripcion }}</p>
+  }
+
+  @if (partes().length > 0) {
+    <ul class="tarjeta__partes" data-prueba="partes-set">
+      @for (parte of partes(); track $index) {
+        <li>{{ parte }}</li>
+      }
+    </ul>
+  }
+
+  @if (muestras().length > 1) {
+    <p class="tarjeta__elige" id="tarjeta-elige">
+      <!-- D-156: ninguna opción viene marcada; el Cliente elige antes de pedir. -->
+      Elige tu variante favorita:
+      @if (seleccion()) {
+        <strong data-prueba="opcion-elegida">{{ etiquetaElegida() }}</strong>
+      } @else {
+        <strong class="tarjeta__falta" data-prueba="falta-elegir">toca una opción</strong>
+      }
+    </p>
+    <div
+      class="tarjeta__muestras"
+      [class.tarjeta__muestras--colores]="todasConColor()"
+      role="radiogroup"
+      aria-labelledby="tarjeta-elige"
+    >
+      @for (m of muestras(); track m.codigo) {
+        <button
+          type="button"
+          role="radio"
+          class="tarjeta__muestra"
+          [class.tarjeta__muestra--color]="todasConColor()"
+          [class.tarjeta__muestra--sin-color]="todasConColor() && m.color === null"
+          [class.tarjeta__muestra--elegida]="m.codigo === codigoElegido()"
+          [attr.aria-checked]="m.codigo === codigoElegido()"
+          [attr.aria-label]="m.etiqueta + ', código ' + m.codigo"
+          [attr.data-codigo]="m.codigo"
+          [style.--muestra]="m.color"
+          (click)="codigoElegido.set(m.codigo)"
+        >
+          @if (!todasConColor()) {
+            {{ m.etiqueta }}
+          } @else if (m.color === null) {
+            <span class="tarjeta__iniciales" aria-hidden="true">{{ iniciales(m.etiqueta) }}</span>
+          }
+        </button>
+      }
+    </div>
+  } @else if (boton().opciones[0]; as unica) {
+    @if (unica.nombre !== boton().nombre) {
+      <p class="tarjeta__opcion">{{ unica.nombre }}</p>
+    }
+  }
+
+  @if (elegido().dosPorUno) {
+    <p-message severity="success" icon="pi pi-tag" size="small" data-prueba="nota-dos-por-uno">
+      {{ notaDosPorUno }}
+    </p-message>
+  }
+
+  @if (esSet()) {
+    <h3 class="tarjeta__subtitulo">Pídemelos juntos</h3>
+    <p-message severity="info" icon="pi pi-box" size="small" data-prueba="aviso-set">
+      El precio {{ precio() }} es por los dos productos del SET. Elige el otro producto.
+    </p-message>
+    @if (opcionesOtraParte().length > 0) {
+      <div class="tarjeta__campo">
+        <label for="tarjeta-otra-parte">Otro producto del SET</label>
+        <p-select
+          inputId="tarjeta-otra-parte"
+          [options]="opcionesOtraParte()"
+          optionLabel="etiqueta"
+          optionValue="codigo"
+          placeholder="Elige el otro producto"
+          appendTo="body"
+          [ngModel]="codigoOtraParte()"
+          (ngModelChange)="codigoOtraParte.set($event)"
+          [fluid]="true"
+        />
+      </div>
+    } @else {
+      <p-message severity="warn" icon="pi pi-exclamation-triangle" size="small" data-prueba="set-incompleto">
+        No encontramos el otro producto de este SET en el catálogo. Pregunta a tu vendedor.
+      </p-message>
+    }
+  }
+
+  <p-message severity="info" icon="pi pi-truck" size="small" data-prueba="aviso-encargo">
+    {{ avisoPorEncargo }}
+  </p-message>
+
+  @if (faltaElegir()) {
+    <p-message severity="warn" icon="pi pi-hand-pointer" size="small" data-prueba="aviso-elegir">
+      Elige una opción de arriba para poder pedirlo.
+    </p-message>
+  }
+
+  <div class="tarjeta__acciones">
+    <p-inputnumber
+      inputId="tarjeta-cantidad"
+      [ngModel]="cantidad()"
+      (ngModelChange)="cambiarCantidad($event)"
+      [showButtons]="true"
+      buttonLayout="horizontal"
+      [min]="minimo"
+      [max]="maximo"
+      [step]="1"
+      [allowEmpty]="false"
+      incrementButtonIcon="pi pi-plus"
+      decrementButtonIcon="pi pi-minus"
+      ariaLabel="Cantidad"
+      inputStyleClass="tarjeta__campo-cantidad"
+    />
+    <!-- D-133: en el morado de la marca (blanco sobre secundario, 5.70:1). -->
+    <button
+      pButton
+      type="button"
+      id="tarjeta-agregar"
+      class="tarjeta__agregar"
+      [rounded]="true"
+      [disabled]="!puedeAgregar()"
+      [loading]="ocupado()"
+      (click)="agregar()"
+    >
+      <i class="pi pi-cart-plus" aria-hidden="true"></i>
+      Lo quiero en mi pedido
+    </button>
+  </div>
+</article>

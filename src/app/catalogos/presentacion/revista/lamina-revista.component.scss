@@ -1,0 +1,211 @@
+/* REV2: la página ocupa el ancho del visor; los botones van en % encima de ella. */
+:host {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.lamina__imagen {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--cs-superficie);
+  user-select: none;
+}
+
+/* Mientras llega la imagen: el alto aproximado de una página de revista. */
+.lamina__vacia {
+  display: grid;
+  place-items: center;
+  gap: var(--cs-espacio-2);
+  width: 100%;
+  aspect-ratio: 1400 / 1812;
+  color: var(--cs-texto-secundario);
+  background: var(--cs-sup2);
+}
+
+.lamina__vacia--fallo {
+  align-content: center;
+  text-align: center;
+}
+
+.lamina__reintentar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-espacio-2);
+  min-height: var(--cs-tactil-minimo);
+  padding: 0 var(--cs-espacio-4);
+  font: inherit;
+  color: var(--cs-pri-t);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--cs-borde);
+  border-radius: var(--cs-radio-pildora);
+}
+
+/*
+ * D-153: «Pedir» más pequeño. Círculo oscuro con la manito; la palabra «Pedir» aparece y se recoge
+ * con suavidad (blanco sobre oscuro, 10:1 o más, RNF-11). Al ver la página aparece con un
+ * desvanecido corto, uno tras otro (--retraso).
+ */
+.lamina__pedir {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.9rem;
+  padding: 0.15rem;
+  font: inherit;
+  font-size: var(--cs-texto-xs);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--cs-sobre-pedir);
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--cs-pedir);
+  border: 0;
+  border-radius: var(--cs-radio-pildora);
+  box-shadow: var(--cs-sombra);
+  transform: translate(-50%, -50%);
+  transition: transform var(--cs-duracion-corta) var(--cs-curva);
+
+  /* Zona táctil más grande que el dibujo (RNF-11, objetivo táctil de unos 44 px). */
+  &::before {
+    position: absolute;
+    inset: -0.45rem;
+    content: '';
+  }
+
+  &:active {
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--cs-sec);
+    outline-offset: 2px;
+  }
+}
+
+.lamina__pedir--abierto {
+  animation: lamina-entrar 600ms var(--cs-curva) var(--retraso, 0ms) backwards;
+}
+
+@keyframes lamina-entrar {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+/* La manito, en su círculo un poco más claro (como en la revista de la marca). */
+.lamina__manito {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  background: var(--cs-borde-pedir);
+  border-radius: 50%;
+
+  svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+/*
+ * D-153: la palabra «Pedir».
+ * - En la PC (con mouse): solo la manito; «Pedir» se abre al pasar el cursor o al llegar con Tab.
+ * - En el celular (sin cursor): se abre y se recoge sola, suave, en ciclos de 3 s. Cada botón empieza
+ *   con su --retraso para que no se muevan todos a la vez.
+ */
+.lamina__texto-pedir {
+  max-width: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-width 260ms var(--cs-curva),
+    padding 260ms var(--cs-curva),
+    opacity 200ms var(--cs-curva);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lamina__pedir:hover .lamina__texto-pedir,
+  .lamina__pedir:focus-visible .lamina__texto-pedir {
+    max-width: 3.5rem;
+    padding: 0 0.55rem 0 0.35rem;
+    opacity: 1;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .lamina__pedir--abierto .lamina__texto-pedir {
+    animation: lamina-respirar 3s ease-in-out calc(var(--retraso, 0ms) + 300ms) infinite;
+  }
+}
+
+@keyframes lamina-respirar {
+  0%,
+  100% {
+    max-width: 0;
+    padding: 0;
+    opacity: 0;
+  }
+
+  22%,
+  60% {
+    max-width: 3.5rem;
+    padding: 0 0.55rem 0 0.35rem;
+    opacity: 1;
+  }
+
+  80% {
+    max-width: 0;
+    padding: 0;
+    opacity: 0;
+  }
+}
+
+/* Con «reducir movimiento» del sistema: «Pedir» abierto y quieto (sin animaciones). */
+@media (prefers-reduced-motion: reduce) {
+  .lamina__pedir--abierto {
+    animation: none;
+  }
+
+  .lamina__texto-pedir,
+  .lamina__pedir--abierto .lamina__texto-pedir {
+    max-width: 3.5rem;
+    padding: 0 0.55rem 0 0.35rem;
+    opacity: 1;
+    transition: none;
+    animation: none;
+  }
+}
+
+/* D-140 y D-153: WhatsApp pequeño (solo el ícono), abajo; alterna de lado en cada página. */
+.lamina__compartir {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 2;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+}
+
+.lamina__compartir--izquierda {
+  right: auto;
+  left: 0.5rem;
+}

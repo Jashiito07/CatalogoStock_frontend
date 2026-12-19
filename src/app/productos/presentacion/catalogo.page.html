@@ -1,0 +1,194 @@
+<ion-content>
+  <!-- D-81: deslizar hacia abajo descarga el catálogo de nuevo. -->
+  <ion-refresher slot="fixed" (ionRefresh)="refrescar($any($event))">
+    <ion-refresher-content pullingText="Desliza para actualizar" refreshingText="Actualizando catálogo…" />
+  </ion-refresher>
+
+  <main class="cs-pagina catalogo">
+    <header class="catalogo__encabezado">
+      <p class="cs-kicker">{{ cabecera() ? 'Marca' : 'Todas las marcas' }}</p>
+      <h1 class="cs-titulo">Explorar</h1>
+      @if (local.actualizando()) {
+        <p class="catalogo__estado cs-ayuda" role="status" id="catalogo-actualizando">
+          <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Actualizando catálogo…
+        </p>
+      } @else if (local.textoActualizado(); as texto) {
+        <p class="catalogo__estado cs-ayuda" id="catalogo-actualizado">
+          <i class="pi pi-check-circle" aria-hidden="true"></i> {{ texto }}
+        </p>
+      }
+    </header>
+
+    <section class="catalogo__filtros" aria-label="Buscar y filtrar">
+      <p-iconfield>
+        <p-inputicon class="pi pi-search" />
+        <input
+          pInputText
+          id="catalogo-busqueda"
+          type="search"
+          inputmode="search"
+          enterkeyhint="search"
+          autocomplete="off"
+          placeholder="Buscar productos…"
+          aria-label="Buscar productos por nombre"
+          [fluid]="true"
+          [attr.maxlength]="largoMaximoBusqueda"
+          [ngModel]="textoBusqueda()"
+          (ngModelChange)="escribirBusqueda($event)"
+        />
+      </p-iconfield>
+
+      @if (vistaMarcas().length > 0) {
+        <div class="catalogo__circulos" role="group" aria-label="Filtrar por marca">
+          @for (marca of vistaMarcas(); track marca.id) {
+            <app-circulo-marca
+              [marca]="marca"
+              [activo]="marcaId() === marca.id"
+              (seleccionar)="elegirMarca(marca.id)"
+            />
+          }
+        </div>
+      }
+    </section>
+
+    @if (cabecera(); as marca) {
+      <!-- RF-CAT-05 / D-43: banner de la marca con su color y su acento. -->
+      <app-banda-marca [marca]="marca" [detalle]="estado() === 'listo' ? resumen() : ''" />
+    }
+
+    @switch (estado()) {
+      @case ('cargando') {
+        <div class="catalogo__rejilla" role="status" aria-label="Cargando productos">
+          @for (n of esqueletos; track n) {
+            <div class="esqueleto">
+              <p-skeleton width="100%" height="9rem" borderRadius="1rem" />
+              <p-skeleton width="80%" height="1rem" />
+              <p-skeleton width="45%" height="1.25rem" />
+            </div>
+          }
+        </div>
+      }
+      @case ('sinConexion') {
+        <!-- RNF-06: la primera descarga necesita conexión; después el catálogo se ve sin ella. -->
+        <p-message severity="warn" icon="pi pi-wifi" role="status">
+          {{ mensajeSinConexion }}
+        </p-message>
+        <button pButton type="button" id="catalogo-reintentar" [rounded]="true" (click)="reintentar()">
+          <i class="pi pi-refresh" aria-hidden="true"></i>
+          Reintentar
+        </button>
+      }
+      @case ('error') {
+        <p-message severity="error" icon="pi pi-exclamation-triangle" role="alert">
+          No pudimos cargar el catálogo. Revisa tu conexión e inténtalo de nuevo.
+        </p-message>
+        <button pButton type="button" id="catalogo-reintentar" [rounded]="true" (click)="reintentar()">
+          <i class="pi pi-refresh" aria-hidden="true"></i>
+          Reintentar
+        </button>
+      }
+      @case ('listo') {
+        @if (!enLinea() && productos().length > 0) {
+          <!-- RN-07 / CA-12: sin conexión, el último dato descargado, identificado como no definitivo. -->
+          <p-message severity="warn" icon="pi pi-wifi" role="status" id="catalogo-sin-conexion">
+            Sin conexión: precios y disponibilidad de la última actualización; pueden cambiar.
+            El vendedor los confirma al recibir tu pedido.
+          </p-message>
+        }
+
+        @if (local.guardaFotos && enLinea() && local.fotosGrandesPendientes() > 0) {
+          <!-- D-80: bajar todas las fotos grandes para verlas sin conexión (pensado para Wi-Fi). -->
+          <button
+            pButton
+            type="button"
+            id="catalogo-descargar-fotos"
+            severity="secondary"
+            [rounded]="true"
+            [outlined]="true"
+            [disabled]="local.descargandoFotos()"
+            (click)="pedirFotosGrandes()"
+          >
+            <i class="pi pi-download" aria-hidden="true"></i>
+            @if (local.avanceFotos(); as avance) {
+              Descargando fotos {{ avance.hechas }} de {{ avance.total }}…
+            } @else {
+              Descargar todas las fotos ({{ local.fotosGrandesPendientes() }})
+            }
+          </button>
+        }
+
+        @if (productos().length === 0) {
+          <section class="catalogo__vacio" role="status">
+            @if (conFiltros()) {
+              <i class="pi pi-search" aria-hidden="true"></i>
+              <h2>No hay productos que coincidan</h2>
+              <p class="cs-ayuda">Prueba con otra búsqueda u otra marca.</p>
+              <button pButton type="button" id="catalogo-limpiar" [rounded]="true" (click)="limpiarFiltros()">
+                <i class="pi pi-filter-slash" aria-hidden="true"></i>
+                Limpiar filtros
+              </button>
+            } @else {
+              <i class="pi pi-box" aria-hidden="true"></i>
+              <h2>Aún no hay productos</h2>
+              <p class="cs-ayuda">Cuando el vendedor publique productos, los verás aquí.</p>
+            }
+          </section>
+        } @else {
+          @if (!cabecera()) {
+            <p class="catalogo__resumen cs-ayuda" role="status">{{ resumen() }}</p>
+          }
+          <ul class="catalogo__rejilla" aria-label="Productos">
+            @for (producto of vistaProductos(); track producto.id) {
+              <li><app-tarjeta-producto [producto]="producto" (abrir)="abrirDetalle(producto)" /></li>
+            }
+          </ul>
+
+          @if (cargandoMas()) {
+            <div class="catalogo__rejilla" role="status" aria-label="Cargando más productos">
+              <div class="esqueleto">
+                <p-skeleton width="100%" height="9rem" borderRadius="1rem" />
+                <p-skeleton width="80%" height="1rem" />
+              </div>
+            </div>
+          } @else if (errorAlCargarMas()) {
+            <p-message severity="error" icon="pi pi-exclamation-triangle" role="alert">
+              No pudimos cargar más productos.
+            </p-message>
+            <button pButton type="button" id="catalogo-reintentar-mas" [rounded]="true" (click)="cargarMas()">
+              <i class="pi pi-refresh" aria-hidden="true"></i>
+              Reintentar
+            </button>
+          } @else if (hayMas()) {
+            <div #centinela class="catalogo__centinela">
+              <button
+                pButton
+                type="button"
+                id="catalogo-ver-mas"
+                severity="secondary"
+                [rounded]="true"
+                [outlined]="true"
+                (click)="cargarMas()"
+              >
+                Ver más productos
+              </button>
+            </div>
+          }
+        }
+      }
+    }
+  </main>
+
+  <app-hoja-producto
+    [producto]="seleccionado()"
+    [(visible)]="hojaAbierta"
+    [guardado]="acciones.estaGuardado(seleccionado()?.id)"
+    [ocupado]="acciones.ocupado()"
+    (agregar)="acciones.agregar($event)"
+    (guardar)="acciones.guardar($event)"
+  />
+  <p-confirmdialog key="fotos" />
+</ion-content>
+
+<ion-footer>
+  <app-barra-pestanas />
+</ion-footer>

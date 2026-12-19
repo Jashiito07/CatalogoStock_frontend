@@ -1,0 +1,127 @@
+/*
+ * Estilos globales de la app del Cliente.
+ * - Tokens (--cs-*): `src/app/compartido/presentacion/tema/colores.css`.
+ * - Clases compartidas (tarjeta, chip, etiqueta, hoja…): `.../tema/utilidades.css`.
+ * Aquí solo va la base de la app y la estructura común de las pantallas.
+ */
+
+body {
+  margin: 0;
+  font-family: var(--cs-fuente);
+  font-size: var(--cs-texto-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Los componentes de PrimeNG heredan la fuente del sistema. */
+.p-component {
+  font-family: inherit;
+}
+
+/* RNF-10: controles táctiles de al menos 48 dp. */
+.p-button,
+.p-inputtext,
+.p-select,
+.p-listbox-option,
+.p-menu-item-link {
+  min-height: var(--cs-control-minimo);
+}
+
+.p-button.p-button-icon-only {
+  min-width: var(--cs-control-minimo);
+}
+
+/* Botones de PrimeNG usados como enlace (`<a pButton routerLink>`). */
+a.p-button {
+  text-decoration: none;
+}
+
+/* Botones: escala al pulsar (animación ligera; se apaga con «reducir movimiento»). */
+.p-button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* RNF-10: casillas con un área táctil de 48 px (la casilla y su etiqueta). */
+.cs-casilla {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-espacio-3);
+  min-height: var(--cs-control-minimo);
+}
+
+/* Estructura común de las pantallas: ancho cómodo y área segura. */
+.cs-pagina {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: calc(var(--cs-espacio-5) + env(safe-area-inset-top)) var(--cs-espacio-4)
+    calc(var(--cs-espacio-5) + env(safe-area-inset-bottom));
+}
+
+/* Encabezado con el logo oficial (D-38) sobre el título de la pantalla. */
+.cs-encabezado-marca {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--cs-espacio-2);
+}
+
+/* Formularios: una columna, etiqueta arriba y error debajo. */
+.cs-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-4);
+}
+
+.cs-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.cs-campo > label {
+  font-weight: 600;
+}
+
+/* D-72 / RNF-12: marca de campo obligatorio. El Primario cumple el contraste (RNF-11). */
+.cs-obligatorio {
+  margin-inline-start: 0.125rem;
+  color: var(--cs-primario);
+  font-weight: 700;
+}
+
+.cs-ayuda {
+  margin: 0;
+  font-size: var(--cs-texto-sm);
+}
+
+.cs-acciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-3);
+}
+
+/* Detalle del producto: la foto se ve completa, sin recortes ni deformación (object-fit: contain).
+   Al tocarla, PrimeNG Image la abre a pantalla completa; ahí también se limita al tamaño de la
+   pantalla para que nunca se salga ni se estire. */
+.cs-hoja-producto .hoja__imagen > p-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cs-hoja-producto .hoja__foto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+.p-image-original {
+  max-width: 96vw;
+  max-height: 80vh;
+  object-fit: contain;
+}
