@@ -49,6 +49,8 @@ export interface CodigoRemoto {
   readonly recorte?: ZonaCodigo | null;
   /** D-138: otras páginas donde aparece; ausente en un servidor anterior. */
   readonly ubicaciones?: readonly unknown[];
+  /** D-167: el Vendedor fijó el botón; ausente en un servidor anterior. */
+  readonly botonFijo?: unknown;
 }
 
 /** Un código del índice guardado en el celular, con su catálogo y su marca. */
@@ -76,6 +78,8 @@ export interface CodigoEncargo {
   readonly recorte?: ZonaCodigo | null;
   /** D-138: otras páginas donde aparece (también llevan botón «Pedir»). */
   readonly ubicaciones?: readonly UbicacionCodigo[];
+  /** D-167: el Vendedor dejó el botón «Pedir» donde quiere: no se acomoda solo. */
+  readonly botonFijo?: boolean;
 }
 
 const FORMATO_COLOR = /^#[0-9a-f]{6}$/i;
@@ -233,6 +237,7 @@ export function aCodigoEncargo(
     color: colorValido(remoto.color),
     recorte: esZonaCodigo(remoto.recorte) ? remoto.recorte : null,
     ubicaciones: ubicacionesValidas(remoto.ubicaciones),
+    botonFijo: remoto.botonFijo === true,
   };
 }
 
@@ -255,5 +260,6 @@ export function ubicacionesValidas(valor: unknown): UbicacionCodigo[] {
 export function codigoEnPagina(codigo: CodigoEncargo, pagina: number): CodigoEncargo | null {
   if (codigo.pagina === pagina) return codigo;
   const otra = codigo.ubicaciones?.find((u) => u.pagina === pagina);
-  return otra ? { ...codigo, pagina, zona: otra.zona, recorte: otra.recorte } : null;
+  // D-167: el botón fijo es el de su página principal; en las otras se acomoda solo.
+  return otra ? { ...codigo, pagina, zona: otra.zona, recorte: otra.recorte, botonFijo: false } : null;
 }

@@ -206,6 +206,21 @@ describe('Botones «Pedir» de la revista (D-119, parte D)', () => {
         }
       }
     });
+
+    it('D-167: el botón que el Vendedor fijó se queda donde lo dejó; el otro lo esquiva', () => {
+      const botones = botonesDePagina(
+        [
+          codigo('1', 'Aretes Brilia', zona(46, 80), { pagina: 45 }),
+          codigo('2', 'Collar Brilia', zona(47, 81), { pagina: 45, precio: Dinero.desdeTexto('38.00'), botonFijo: true }),
+        ],
+        45,
+      );
+      const [aretes, collar] = colocarBotones(botones);
+      expect(collar.boton.nombre).toBe('Collar Brilia');
+      expect({ x: collar.x, y: collar.y }).toEqual(puntoDelBoton(collar.boton));
+      expect({ x: aretes.x, y: aretes.y }).not.toEqual(puntoDelBoton(aretes.boton));
+      expect(Math.abs(aretes.x - collar.x) >= ANCHO_PILDORA || Math.abs(aretes.y - collar.y) >= ALTO_PILDORA).toBe(true);
+    });
   });
 
   describe('D-138: botón en todas las páginas donde aparece el código', () => {
