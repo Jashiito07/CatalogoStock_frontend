@@ -129,7 +129,7 @@ export type LineaParaPedir =
       readonly nombre: string;
       readonly cantidad: number;
       readonly precio: Dinero;
-      /** D-109: oferta 2x1 de la revista (D-137: su promoción es del 5 %). */
+      /** D-109: oferta 2x1 de la revista (D-173: su promoción es del 2 %). */
       readonly dosPorUno?: boolean;
     };
 

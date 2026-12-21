@@ -20,10 +20,10 @@ describe('Pedido en la app (F6, D-95, D-117)', () => {
     expect([pedido.subtotalInmediata.aTexto(), pedido.subtotalEncargo.aTexto(), pedido.total.aTexto()]).toEqual([
       '25.00',
       '39.00',
-      '61.50',
+      '62.75',
     ]);
-    // D-137: la promoción estimada del carrito (20 % de la 2.ª Crema) hasta que responda el servidor.
-    expect(pedido.descuentoPromociones.aTexto()).toBe('2.50');
+    // D-137: la promoción estimada del carrito (10 % de la 2.ª Crema) hasta que responda el servidor.
+    expect(pedido.descuentoPromociones.aTexto()).toBe('1.25');
     expect(solicitud).toMatchObject({ idCambio: ID, nota: 'Lo recojo', creadoEnDispositivo: '2026-12-08T15:00:00.000Z' });
     expect(() => nuevoPedido(ID, [], null, new Date())).toThrow('no tiene productos disponibles');
   });
@@ -45,7 +45,7 @@ describe('Pedido en la app (F6, D-95, D-117)', () => {
     expect(oficial.total.aTexto()).toBe('64.00');
   });
 
-  it('D-137: el pedido local estima la promoción como el carrito (revista 10 %, 2x1 o SET 5 %)', () => {
+  it('D-137: el pedido local estima la promoción como el carrito (revista 5 %, 2x1 o SET 2 %)', () => {
     const precio = Dinero.desdeTexto('20.00');
     const { pedido: local } = nuevoPedido(
       ID,
@@ -57,9 +57,9 @@ describe('Pedido en la app (F6, D-95, D-117)', () => {
       null,
       new Date(),
     );
-    // 10 % de 20 + 5 % de 20 + 5 % de 20 (3 unidades: un solo par).
-    expect(local.descuentoPromociones.aTexto()).toBe('4.00');
-    expect(local.total.aTexto()).toBe('136.00');
+    // 5 % de 20 + 2 % de 20 + 2 % de 20 (solo la 2.ª unidad).
+    expect(local.descuentoPromociones.aTexto()).toBe('1.80');
+    expect(local.total.aTexto()).toBe('138.20');
   });
 
   it('PA-04: Entregado y Cancelado no se cancelan', () => {
