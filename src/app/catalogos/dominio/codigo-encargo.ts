@@ -28,6 +28,14 @@ export interface UbicacionCodigo {
   readonly pagina: number;
   readonly zona: ZonaCodigo | null;
   readonly recorte: ZonaCodigo | null;
+  /** D-169: el Vendedor dejó el botón de esta página donde quiere; ausente si no. */
+  readonly botonFijo?: true;
+}
+
+/** D-169: la foto de un código que se toma de otra página (la bolsa de regalo, de su página principal). */
+export interface FotoEnOtraPagina {
+  readonly pagina: number;
+  readonly recorte: ZonaCodigo;
 }
 
 /** Un código del índice tal como lo devuelve `GET /catalogos/{id}/codigos` al Cliente. */
@@ -51,6 +59,8 @@ export interface CodigoRemoto {
   readonly ubicaciones?: readonly unknown[];
   /** D-167: el Vendedor fijó el botón; ausente en un servidor anterior. */
   readonly botonFijo?: unknown;
+  /** D-172: la foto del tono en su página; ausente en un servidor anterior. */
+  readonly muestra?: unknown;
 }
 
 /** Un código del índice guardado en el celular, con su catálogo y su marca. */
@@ -80,6 +90,10 @@ export interface CodigoEncargo {
   readonly ubicaciones?: readonly UbicacionCodigo[];
   /** D-167: el Vendedor dejó el botón «Pedir» donde quiere: no se acomoda solo. */
   readonly botonFijo?: boolean;
+  /** D-169: en otra página donde se repite, la foto de la ficha sale de esta página y recorte. */
+  readonly fotoEn?: FotoEnOtraPagina;
+  /** D-172: la foto del tono (uña, labio, base) en `pagina`, en %; `null` = se muestra su color. */
+  readonly muestra?: ZonaCodigo | null;
 }
 
 const FORMATO_COLOR = /^#[0-9a-f]{6}$/i;
@@ -100,8 +114,8 @@ export function colorValido(valor: unknown): string | null {
 
 /** D-94: lo pedido por código siempre se puede agregar, con este aviso. */
 export const AVISO_POR_ENCARGO = 'Por encargo: tu vendedor confirma la disponibilidad con la marca.';
-/** D-109. */
-export const NOTA_DOS_POR_UNO = 'Producto en oferta 2x1 (cualquier combinación es posible).';
+/** D-171. */
+export const NOTA_DOS_POR_UNO = 'Oferta 2x1: pagas uno y te llevas dos.';
 
 const FORMATO_CODIGO = /^[A-Z0-9]{1,20}$/;
 
@@ -114,22 +128,68 @@ export function normalizarCodigoEncargo(texto: string): string | null {
   return FORMATO_CODIGO.test(limpio) ? limpio : null;
 }
 
-/** D-103: «Set: Ccori Parfum 50 ml + Loción Perfumada 200 ml» → sus partes; otro nombre → `[]`. */
+/** D-165: el tono o color que el servidor deja al inicio de la descripción («Tono: Malvalate. Cont. 2 g.»). */
+const TONO_EN_DESCRIPCION = /^(?:Tono|Color):\s*([^.]+?)\s*\./;
+
+/** D-165: el tono de la descripción de un código; `null` si no lo dice. */
+export function tonoDe(codigo: CodigoEncargo): string | null {
+  return TONO_EN_DESCRIPCION.exec(codigo.descripcion?.trim() ?? '')?.[1] ?? null;
+}
+
+/**
+ * D-171: el nombre que va en el pedido, siempre con su tono: «Esmalte de Uñas – Rojo Carmesí» aunque el
+ * catálogo lo diga solo en la descripción. Igual que en el servidor.
+ */
+export function nombreConTono(codigo: CodigoEncargo): string {
+  const tono = tonoDe(codigo);
+  return tono === null || codigo.nombre.toLowerCase().includes(tono.toLowerCase()) ? codigo.nombre : `${codigo.nombre} – ${tono}`;
+}
+
+/** D-171: así empieza el nombre de una línea 2x1 («2x1: Mango + Berry»), igual que en el servidor. */
+const PREFIJO_DOS_POR_UNO = '2x1: ';
+
+/** La línea es el 1.º y el 2.º de una oferta 2x1. */
+export function esParDosPorUno(nombre: string): boolean {
+  return nombre.startsWith(PREFIJO_DOS_POR_UNO);
+}
+
+/** D-103, D-171: «Set: Ccori Parfum + Loción» o «2x1: Mango + Berry» → sus partes; otro nombre → `[]`. */
 export function partesDelSet(nombre: string): readonly string[] {
-  return nombre.startsWith('Set: ')
+  const prefijo = ['Set: ', PREFIJO_DOS_POR_UNO].find((p) => nombre.startsWith(p));
+  return prefijo
     ? nombre
-        .slice('Set: '.length)
+        .slice(prefijo.length)
         .split(' + ')
         .map((p) => p.trim())
         .filter((p) => p !== '')
     : [];
 }
 
-/** D-111: las otras opciones del SET de un código (la otra parte del mismo grupo). */
+/**
+ * D-171: el 1.º y el 2.º de una oferta 2x1 (se puede repetir el mismo): los dos de la misma página del
+ * catálogo y al mismo precio, que se cobra una sola vez. El servidor aplica la misma regla.
+ */
+export function formanDosPorUno(a: CodigoEncargo, b: CodigoEncargo): boolean {
+  return (
+    a.catalogoId === b.catalogoId &&
+    a.dosPorUno &&
+    b.dosPorUno &&
+    a.combinacion === null &&
+    b.combinacion === null &&
+    a.pagina === b.pagina &&
+    a.precio.igualA(b.precio)
+  );
+}
+
+/**
+ * D-111, D-171: con qué se completa un código: la otra parte de su SET o, en una oferta 2x1, todos
+ * los productos de la oferta (también él mismo). Vacío si se pide solo.
+ */
 export function otraParteDe(
   codigo: CodigoEncargo,
   delCatalogo: readonly CodigoEncargo[],
 ): CodigoEncargo[] {
+  if (codigo.dosPorUno && codigo.combinacion === null) return delCatalogo.filter((c) => formanDosPorUno(codigo, c));
   const combinacion = codigo.combinacion;
   if (combinacion === null) return [];
   return delCatalogo.filter(
@@ -151,10 +211,15 @@ export function formanUnSet(a: CodigoEncargo, b: CodigoEncargo): boolean {
   );
 }
 
+/** Nombre de la línea del 1.º y el 2.º de una oferta 2x1. */
+export function nombreDelDosPorUno(a: CodigoEncargo, b: CodigoEncargo): string {
+  return `${PREFIJO_DOS_POR_UNO}${nombreConTono(a)} + ${nombreConTono(b)}`;
+}
+
 /** Nombre de la línea de un SET de combinación, con la parte 1 primero. */
 export function nombreDelSet(a: CodigoEncargo, b: CodigoEncargo): string {
   const [primero, segundo] = a.combinacion?.parte === 1 ? [a, b] : [b, a];
-  return `Set: ${primero.nombre} + ${segundo.nombre}`;
+  return `Set: ${nombreConTono(primero)} + ${nombreConTono(segundo)}`;
 }
 
 function esTexto(valor: unknown): valor is string {
@@ -238,6 +303,7 @@ export function aCodigoEncargo(
     recorte: esZonaCodigo(remoto.recorte) ? remoto.recorte : null,
     ubicaciones: ubicacionesValidas(remoto.ubicaciones),
     botonFijo: remoto.botonFijo === true,
+    muestra: esZonaCodigo(remoto.muestra) ? remoto.muestra : null,
   };
 }
 
@@ -249,7 +315,14 @@ export function ubicacionesValidas(valor: unknown): UbicacionCodigo[] {
     const r = u as Record<string, unknown>;
     const pagina = r['pagina'];
     if (typeof pagina !== 'number' || !Number.isSafeInteger(pagina) || pagina < 1) return [];
-    return [{ pagina, zona: esZonaCodigo(r['zona']) ? r['zona'] : null, recorte: esZonaCodigo(r['recorte']) ? r['recorte'] : null }];
+    return [
+      {
+        pagina,
+        zona: esZonaCodigo(r['zona']) ? r['zona'] : null,
+        recorte: esZonaCodigo(r['recorte']) ? r['recorte'] : null,
+        ...(r['botonFijo'] === true ? { botonFijo: true as const } : {}),
+      },
+    ];
   });
 }
 
@@ -260,6 +333,27 @@ export function ubicacionesValidas(valor: unknown): UbicacionCodigo[] {
 export function codigoEnPagina(codigo: CodigoEncargo, pagina: number): CodigoEncargo | null {
   if (codigo.pagina === pagina) return codigo;
   const otra = codigo.ubicaciones?.find((u) => u.pagina === pagina);
-  // D-167: el botón fijo es el de su página principal; en las otras se acomoda solo.
-  return otra ? { ...codigo, pagina, zona: otra.zona, recorte: otra.recorte, botonFijo: false } : null;
+  if (!otra) return null;
+  // D-169: en cada página el botón tiene su lugar y queda fijo si el Vendedor lo movió allí.
+  const enEsta: CodigoEncargo = {
+    ...codigo,
+    pagina,
+    zona: otra.zona,
+    recorte: otra.recorte,
+    botonFijo: otra.botonFijo === true,
+    // D-172: la foto del tono está en su página principal, no en esta.
+    muestra: null,
+  };
+  // D-169: la bolsa de regalo se ve mejor en su página principal (C13 p. 3): de allí sale su foto.
+  return FOTO_DE_SU_PAGINA.test(codigo.nombre) && codigo.recorte
+    ? { ...enEsta, fotoEn: { pagina: codigo.pagina, recorte: codigo.recorte } }
+    : enEsta;
+}
+
+/** D-169: productos cuya foto se toma siempre de su página principal (por ahora, las bolsas de regalo). */
+const FOTO_DE_SU_PAGINA = /^bolsas?\s+de\s+regalo\b/i;
+
+/** D-169: la página de la que sale la foto de este código (la suya o la de `fotoEn`). */
+export function paginaDeLaFoto(codigo: CodigoEncargo): number {
+  return codigo.fotoEn?.pagina ?? codigo.pagina;
 }

@@ -1,0 +1,77 @@
+/* D-172: opciones de un producto: círculos con la foto del tono o píldoras con el nombre. */
+.muestras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-espacio-2);
+}
+
+.muestras--circulos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
+}
+
+.muestra {
+  min-height: var(--cs-tactil-minimo);
+  padding: 0 var(--cs-espacio-3);
+  font: inherit;
+  font-size: var(--cs-texto-sm);
+  color: var(--cs-texto);
+  cursor: pointer;
+  background: var(--cs-superficie);
+  border: 1px solid var(--cs-borde);
+  border-radius: var(--cs-radio-pildora);
+
+  &:focus-visible {
+    outline: 3px solid var(--cs-sec);
+    outline-offset: 2px;
+  }
+}
+
+.muestra--elegida {
+  font-weight: 700;
+  border-color: var(--cs-sec);
+  box-shadow: 0 0 0 2px var(--cs-sec);
+}
+
+.muestra--tono {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-1);
+  align-items: center;
+  padding: var(--cs-espacio-1) 0;
+  background: none;
+  border: 0;
+  border-radius: var(--cs-radio-control);
+  box-shadow: none;
+}
+
+.muestra__circulo {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  overflow: hidden;
+  font-size: var(--cs-texto-xs);
+  font-weight: 700;
+  background: var(--muestra, var(--cs-sup2));
+  border: 3px solid var(--cs-superficie);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--cs-borde);
+}
+
+.muestra--elegida .muestra__circulo {
+  box-shadow: 0 0 0 3px var(--cs-sec);
+}
+
+.muestra__foto {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.muestra__nombre {
+  font-size: var(--cs-texto-xs);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

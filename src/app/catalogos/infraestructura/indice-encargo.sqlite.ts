@@ -10,7 +10,7 @@ import {
   ZonaCodigo,
 } from '../dominio/codigo-encargo';
 
-/** Fila de la tabla local `codigos_encargo` (migraciones 006, 008, 010, 011 y 012). */
+/** Fila de la tabla local `codigos_encargo` (migraciones 006, 008, 010, 011, 012, 013 y 014). */
 interface FilaCodigoEncargo {
   readonly catalogo_id: string;
   readonly catalogo_nombre: string;
@@ -39,19 +39,21 @@ interface FilaCodigoEncargo {
   readonly descripcion: string | null;
   /** D-167: 1 si el Vendedor fijó el botón. */
   readonly boton_fijo: number | null;
+  /** D-172: JSON con la foto del tono en su página. */
+  readonly muestra: string | null;
 }
 
 const COLUMNAS =
   'catalogo_id, catalogo_nombre, marca_id, marca_nombre, codigo, nombre, precio, precio_normal, ' +
   'pagina, dos_por_uno, grupo_combinacion, parte_combinacion, zona_x, zona_y, zona_ancho, zona_alto, ' +
-  'color, recorte_x, recorte_y, recorte_ancho, recorte_alto, ubicaciones, descripcion, boton_fijo';
-const MARCADORES_FILA = '(' + Array.from({ length: 24 }, () => '?').join(', ') + ')';
+  'color, recorte_x, recorte_y, recorte_ancho, recorte_alto, ubicaciones, descripcion, boton_fijo, muestra';
+const MARCADORES_FILA = '(' + Array.from({ length: 25 }, () => '?').join(', ') + ')';
 
 /** Clave de `metadatos` con la fecha de la última descarga del índice. */
 export const CLAVE_ACTUALIZADO = 'indice_encargo_actualizado_en';
 
-/** Filas por sentencia al insertar (SQLite admite hasta 999 parámetros: 24 × 41 = 984; D-167). */
-const FILAS_POR_SENTENCIA = 41;
+/** Filas por sentencia al insertar (SQLite admite hasta 999 parámetros: 25 × 39 = 975; D-172). */
+const FILAS_POR_SENTENCIA = 39;
 
 function rectangulo(
   x: number | null,
@@ -86,7 +88,18 @@ function aCodigo(fila: FilaCodigoEncargo): CodigoEncargo {
     ubicaciones: leerUbicaciones(fila.ubicaciones),
     descripcion: descripcionValida(fila.descripcion),
     botonFijo: Number(fila.boton_fijo) === 1,
+    muestra: leerMuestra(fila.muestra),
   };
+}
+
+function leerMuestra(texto: string | null): ZonaCodigo | null {
+  if (texto === null || texto === '') return null;
+  try {
+    const zona: unknown = JSON.parse(texto);
+    return esZonaCodigo(zona) ? zona : null;
+  } catch {
+    return null;
+  }
 }
 
 function leerUbicaciones(texto: string | null): CodigoEncargo['ubicaciones'] {
@@ -124,6 +137,7 @@ function valores(c: CodigoEncargo): (string | number | null)[] {
     c.ubicaciones && c.ubicaciones.length > 0 ? JSON.stringify(c.ubicaciones) : null,
     c.descripcion ?? null,
     c.botonFijo === true ? 1 : 0,
+    c.muestra ? JSON.stringify(c.muestra) : null,
   ];
 }
 

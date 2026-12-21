@@ -240,4 +240,11 @@ export const MIGRACIONES_LOCALES: readonly MigracionLocal[] = [
     nombre: '013-boton-fijo-codigos',
     sentencias: [`ALTER TABLE codigos_encargo ADD COLUMN boton_fijo INTEGER NOT NULL DEFAULT 0`],
   },
+  {
+    // D-172: la foto del tono (uña, labio, base) en su página, JSON `{ x, y, ancho, alto }` en %; NULL
+    // si no hay. Se llena al volver a descargar el índice.
+    version: 14,
+    nombre: '014-muestra-codigos',
+    sentencias: [`ALTER TABLE codigos_encargo ADD COLUMN muestra TEXT`],
+  },
 ];

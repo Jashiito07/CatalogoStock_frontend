@@ -1,4 +1,4 @@
-import { CodigoEncargo, codigoEnPagina, ZonaCodigo } from './codigo-encargo';
+import { CodigoEncargo, codigoEnPagina, paginaDeLaFoto, tonoDe, ZonaCodigo } from './codigo-encargo';
 
 /**
  * Botones «Pedir» de la revista (D-119, parte D). El servidor sabe dónde está impreso cada código
@@ -108,9 +108,6 @@ export function botonesDePagina(codigos: readonly CodigoEncargo[], pagina: numbe
     .sort((a, b) => a.zona.y - b.zona.y || a.zona.x - b.zona.x);
 }
 
-/** D-165: el tono o color que el servidor deja al inicio de la descripción («Tono: Malvalate. Cont. 2 g.»). */
-const TONO_EN_DESCRIPCION = /^(?:Tono|Color):\s*([^.]+?)\s*\./;
-
 /** D-165: sin los asteriscos de nota de la revista («Tierra de Rosas***»). */
 function sinNotas(texto: string): string {
   return texto.replace(/\*+$/, '').trim();
@@ -128,8 +125,7 @@ export function etiquetaEn(boton: BotonPedir, codigo: CodigoEncargo): string {
   if (nombre.toLocaleLowerCase('es').startsWith(boton.nombre.toLocaleLowerCase('es'))) {
     const resto = nombre.slice(boton.nombre.length).replace(/^[\s:·–—-]+/, '').trim();
     if (resto.length > 0) return sinNotas(resto);
-    const tono = TONO_EN_DESCRIPCION.exec(codigo.descripcion?.trim() ?? '');
-    return tono ? tono[1] : `Código ${codigo.codigo}`;
+    return tonoDe(codigo) ?? `Código ${codigo.codigo}`;
   }
   return nombre;
 }
@@ -225,13 +221,23 @@ export const PROPORCION_PAGINA = 1400 / 1812;
  * servidor (o que corrigió el Vendedor); si no hay, un recuadro alrededor de donde está impreso.
  */
 export function recorteDe(boton: BotonPedir, elegido?: CodigoEncargo): ZonaCodigo {
-  const propio = elegido?.recorte ?? boton.opciones.find((c) => c.recorte)?.recorte;
+  const propio =
+    elegido?.fotoEn?.recorte ??
+    elegido?.recorte ??
+    boton.opciones.find((c) => c.fotoEn)?.fotoEn?.recorte ??
+    boton.opciones.find((c) => c.recorte)?.recorte;
   if (propio) return propio;
   const ancho = Math.min(100, Math.max(30, boton.zona.ancho + 10));
   const alto = Math.min(100, Math.max(24, boton.zona.alto + 16));
   const x = Math.min(100 - ancho, Math.max(0, boton.zona.x + boton.zona.ancho / 2 - ancho / 2));
   const y = Math.min(100 - alto, Math.max(0, boton.zona.y + boton.zona.alto / 2 - alto * 0.7));
   return { x, y, ancho, alto };
+}
+
+/** D-169: de qué página sale la foto del botón (la bolsa de regalo, de su página principal). */
+export function paginaDeFoto(boton: BotonPedir, elegido?: CodigoEncargo): number {
+  const conFoto = elegido ?? boton.opciones.find((c) => c.fotoEn);
+  return conFoto ? paginaDeLaFoto(conFoto) : boton.pagina;
 }
 
 /**

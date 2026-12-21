@@ -155,7 +155,7 @@ export class AgregarPorCodigoComponent implements OnInit {
           codigo: resultado.codigo,
           marca: this.marcas().find((m) => m.id === marcaId)?.nombre ?? 'esta marca',
         });
-      } else if (resultado.codigo.combinacion !== null) {
+      } else if (resultado.codigo.combinacion !== null || resultado.codigo.dosPorUno) {
         this.busqueda.set({ tipo: 'set', vista: aVista(resultado.codigo), opciones: resultado.otraParte });
       } else {
         this.busqueda.set({ tipo: 'encontrado', vista: aVista(resultado.codigo) });
@@ -169,12 +169,14 @@ export class AgregarPorCodigoComponent implements OnInit {
     await this.agregarAlCarrito(codigo, null);
   }
 
-  /** D-111: busca el código de la otra parte y agrega los dos juntos. */
+  /** D-111, D-171: busca el código de la otra parte (o el 2.º de la oferta) y agrega los dos juntos. */
   protected async agregarSet(primero: CodigoEncargo): Promise<void> {
     if (this.ocupado()) return;
     const texto = this.codigoOtraParte();
     if (texto.trim() === '') {
-      this.errorOtraParte.set('Escribe el código del otro producto del SET.');
+      this.errorOtraParte.set(
+        primero.dosPorUno ? 'Escribe el código del segundo producto.' : 'Escribe el código del otro producto del SET.',
+      );
       return;
     }
     try {
@@ -183,7 +185,9 @@ export class AgregarPorCodigoComponent implements OnInit {
         this.errorOtraParte.set(
           resultado.tipo === 'invalido'
             ? 'Escribe solo letras y números, como aparece en el catálogo.'
-            : `El código ${resultado.codigo} no es del otro producto de este SET.`,
+            : primero.dosPorUno
+              ? `El código ${resultado.codigo} no es de esta oferta 2x1.`
+              : `El código ${resultado.codigo} no es del otro producto de este SET.`,
         );
         return;
       }

@@ -50,41 +50,19 @@
   @if (muestras().length > 1) {
     <p class="tarjeta__elige" id="tarjeta-elige">
       <!-- D-156: ninguna opción viene marcada; el Cliente elige antes de pedir. -->
-      Elige tu variante favorita:
+      {{ esDosPorUno() ? 'Elige el 1.º:' : 'Elige tu variante favorita:' }}
       @if (seleccion()) {
         <strong data-prueba="opcion-elegida">{{ etiquetaElegida() }}</strong>
       } @else {
         <strong class="tarjeta__falta" data-prueba="falta-elegir">toca una opción</strong>
       }
     </p>
-    <div
-      class="tarjeta__muestras"
-      [class.tarjeta__muestras--colores]="todasConColor()"
-      role="radiogroup"
-      aria-labelledby="tarjeta-elige"
-    >
-      @for (m of muestras(); track m.codigo) {
-        <button
-          type="button"
-          role="radio"
-          class="tarjeta__muestra"
-          [class.tarjeta__muestra--color]="todasConColor()"
-          [class.tarjeta__muestra--sin-color]="todasConColor() && m.color === null"
-          [class.tarjeta__muestra--elegida]="m.codigo === codigoElegido()"
-          [attr.aria-checked]="m.codigo === codigoElegido()"
-          [attr.aria-label]="m.etiqueta + ', código ' + m.codigo"
-          [attr.data-codigo]="m.codigo"
-          [style.--muestra]="m.color"
-          (click)="codigoElegido.set(m.codigo)"
-        >
-          @if (!todasConColor()) {
-            {{ m.etiqueta }}
-          } @else if (m.color === null) {
-            <span class="tarjeta__iniciales" aria-hidden="true">{{ iniciales(m.etiqueta) }}</span>
-          }
-        </button>
-      }
-    </div>
+    <app-muestras-tono
+      [muestras]="muestras()"
+      [imagen]="imagenPagina()"
+      etiquetadoPor="tarjeta-elige"
+      [(elegido)]="codigoElegido"
+    />
   } @else if (boton().opciones[0]; as unica) {
     @if (unica.nombre !== boton().nombre) {
       <p class="tarjeta__opcion">{{ unica.nombre }}</p>
@@ -95,6 +73,30 @@
     <p-message severity="success" icon="pi pi-tag" size="small" data-prueba="nota-dos-por-uno">
       {{ notaDosPorUno }}
     </p-message>
+  }
+
+  @if (esDosPorUno()) {
+    <!-- D-171: el 2.º va dentro de la misma ficha y no se cobra aparte. -->
+    @if (muestrasSegundo().length > 1) {
+      <p class="tarjeta__elige" id="tarjeta-elige-segundo">
+        Elige el 2.º, sin pagar más:
+        @if (otraParte(); as segundo) {
+          <strong data-prueba="segundo-elegido">{{ etiquetaDe(segundo) }}</strong>
+        } @else {
+          <strong class="tarjeta__falta" data-prueba="falta-segundo">toca una opción</strong>
+        }
+      </p>
+      <app-muestras-tono
+        data-prueba="segundo-dos-por-uno"
+        [muestras]="muestrasSegundo()"
+        [imagen]="imagenPagina()"
+        etiquetadoPor="tarjeta-elige-segundo"
+        [(elegido)]="codigoOtraParte"
+      />
+    }
+    <p class="tarjeta__total-oferta" data-prueba="total-dos-por-uno">
+      Te llevas <strong>{{ cantidad() * 2 }}</strong> productos y pagas <strong class="cs-cifra">{{ totalOferta() }}</strong>.
+    </p>
   }
 
   @if (esSet()) {
@@ -132,6 +134,10 @@
     <p-message severity="warn" icon="pi pi-hand-pointer" size="small" data-prueba="aviso-elegir">
       Elige una opción de arriba para poder pedirlo.
     </p-message>
+  } @else if (esDosPorUno() && otraParte() === null) {
+    <p-message severity="warn" icon="pi pi-hand-pointer" size="small" data-prueba="aviso-segundo">
+      Falta elegir el 2.º producto de la oferta.
+    </p-message>
   }
 
   <div class="tarjeta__acciones">
@@ -147,7 +153,7 @@
       [allowEmpty]="false"
       incrementButtonIcon="pi pi-plus"
       decrementButtonIcon="pi pi-minus"
-      ariaLabel="Cantidad"
+      [ariaLabel]="esDosPorUno() ? 'Cantidad de ofertas 2x1' : 'Cantidad'"
       inputStyleClass="tarjeta__campo-cantidad"
     />
     <!-- D-133: en el morado de la marca (blanco sobre secundario, 5.70:1). -->

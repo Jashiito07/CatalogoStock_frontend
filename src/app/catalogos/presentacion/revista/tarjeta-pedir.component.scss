@@ -151,66 +151,10 @@
   font-size: var(--cs-texto-base);
 }
 
-/* Cuadrícula de opciones: círculos de color (tonos) o píldoras con el nombre (tallas, versiones). */
-.tarjeta__muestras {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--cs-espacio-2);
-}
-
-.tarjeta__muestras--colores {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
-}
-
-.tarjeta__muestra {
-  min-height: var(--cs-tactil-minimo);
-  padding: 0 var(--cs-espacio-3);
-  font: inherit;
+/* D-171: cuántos productos se lleva y cuánto paga en la oferta 2x1. */
+.tarjeta__total-oferta {
+  margin: 0;
   font-size: var(--cs-texto-sm);
-  color: var(--cs-texto);
-  cursor: pointer;
-  background: var(--cs-superficie);
-  border: 1px solid var(--cs-borde);
-  border-radius: var(--cs-radio-pildora);
-
-  &:focus-visible {
-    outline: 3px solid var(--cs-sec);
-    outline-offset: 2px;
-  }
-}
-
-.tarjeta__muestra--color {
-  justify-self: center;
-  width: var(--cs-tactil-minimo);
-  height: var(--cs-tactil-minimo);
-  padding: 0;
-  background: var(--muestra);
-  border: 3px solid var(--cs-superficie);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--cs-borde);
-}
-
-.tarjeta__iniciales {
-  font-size: var(--cs-texto-xs);
-  font-weight: 700;
-  color: var(--cs-texto);
-}
-
-/* Un tono sin color conocido: círculo neutro con sus iniciales. */
-.tarjeta__muestra--sin-color {
-  background: var(--cs-sup2);
-}
-
-.tarjeta__muestra--elegida {
-  font-weight: 700;
-  border-color: var(--cs-sec);
-  box-shadow: 0 0 0 2px var(--cs-sec);
-}
-
-.tarjeta__muestra--color.tarjeta__muestra--elegida {
-  border-color: var(--cs-superficie);
-  box-shadow: 0 0 0 3px var(--cs-sec);
 }
 
 /* D-133: «Lo quiero en mi pedido» en el morado de la marca. */

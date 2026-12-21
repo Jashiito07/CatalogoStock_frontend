@@ -1,0 +1,28 @@
+<div class="muestras" [class.muestras--circulos]="conCirculos()" role="radiogroup" [attr.aria-labelledby]="etiquetadoPor()">
+  @for (m of muestras(); track m.codigo) {
+    <button
+      type="button"
+      role="radio"
+      class="muestra"
+      [class.muestra--tono]="conCirculos()"
+      [class.muestra--elegida]="m.codigo === elegido()"
+      [attr.aria-checked]="m.codigo === elegido()"
+      [attr.aria-label]="m.etiqueta + ', código ' + m.codigo"
+      [attr.data-codigo]="m.codigo"
+      (click)="elegido.set(m.codigo)"
+    >
+      @if (conCirculos()) {
+        <span class="muestra__circulo" [style.--muestra]="m.color" aria-hidden="true">
+          @if (m.foto !== null && imagen() !== null) {
+            <app-foto-recorte class="muestra__foto" [imagen]="imagen()" [recorte]="m.foto" descripcion="" />
+          } @else if (m.color === null) {
+            {{ iniciales(m.etiqueta) }}
+          }
+        </span>
+        <span class="muestra__nombre">{{ m.etiqueta }}</span>
+      } @else {
+        {{ m.etiqueta }}
+      }
+    </button>
+  }
+</div>
