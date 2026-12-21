@@ -1,14 +1,14 @@
 import { Dinero } from '../../compartido/dominio/dinero';
 
 /**
- * D-137: promoción por productos iguales. Solo entre unidades del mismo producto (la misma línea del
- * carrito), en una de cada par (2.ª, 4.ª, 6.ª…): stock 20 %, revista 10 %, revista en oferta 2x1 o
- * SET de combinación 5 %. Aquí solo se estima para mostrarla: el servidor la calcula al recibir el
+ * D-137, D-173: promoción por productos iguales. Solo entre unidades del mismo producto (la misma línea del
+ * carrito) y solo en la 2.ª, aunque lleve más: stock 10 %, revista 5 %, revista en oferta 2x1 o
+ * SET de combinación 2 %. Aquí solo se estima para mostrarla: el servidor la calcula al recibir el
  * pedido (RN-07). TypeScript puro (RNF-14).
  */
-export const PROMOCION_STOCK = 20;
-export const PROMOCION_REVISTA = 10;
-export const PROMOCION_REVISTA_OFERTA = 5;
+export const PROMOCION_STOCK = 10;
+export const PROMOCION_REVISTA = 5;
+export const PROMOCION_REVISTA_OFERTA = 2;
 
 /** De dónde viene la línea: stock, revista, o revista que ya es oferta 2x1 o SET. */
 export type OrigenPromocion = 'STOCK' | 'REVISTA' | 'REVISTA_OFERTA';
@@ -29,11 +29,10 @@ export interface LineaParaPromocion {
   readonly origen: OrigenPromocion;
 }
 
-/** Lo que descuenta la promoción en una línea: el porcentaje en una de cada par de unidades. */
+/** Lo que descuenta la promoción en una línea: el porcentaje de una unidad, si lleva dos o más. */
 export function descuentoPromocion(linea: LineaParaPromocion): Dinero {
-  const pares = Math.floor(linea.cantidad / 2);
-  if (pares === 0) return Dinero.cero();
-  return linea.precio.multiplicar(pares).porcentaje(porcentajePromocion(linea.origen));
+  if (linea.cantidad < 2) return Dinero.cero();
+  return linea.precio.porcentaje(porcentajePromocion(linea.origen));
 }
 
 /** Suma de las promociones del carrito. */

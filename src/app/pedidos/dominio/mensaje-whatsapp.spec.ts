@@ -19,8 +19,8 @@ describe('Mensaje del pedido por WhatsApp (F9: RF-WAP-01 a RF-WAP-03, CA-29, RN-
     expect(texto).toContain('aún sin número');
     expect(texto).toContain('• 2 × Crema — $25.00');
     expect(texto).toContain('• 1 × Set Rímel + Delineador (CÓD. 4683 + 5104) · por encargo — $19.50');
-    expect(texto).toContain('Desct. por promociones: −$2.50');
-    expect(texto).toContain('Total estimado: $42.00');
+    expect(texto).toContain('Desct. por promociones: −$1.25');
+    expect(texto).toContain('Total estimado: $43.25');
     expect(texto).toContain('Nota: Lo recojo el viernes');
   });
 
