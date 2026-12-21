@@ -76,8 +76,8 @@ export class CarritoPage {
   protected readonly secciones = this.carrito.secciones;
   protected readonly subtotalEncargos = computed(() => enDolares(this.secciones().encargo.subtotal));
   /**
-   * D-137: promoción por productos iguales (estimada; la confirma el servidor). Stock 20 %, revista
-   * 10 % y revista 2x1 o SET 5 %, en una de cada par de unidades de la misma línea.
+   * D-137: promoción por productos iguales (estimada; la confirma el servidor). D-173: stock
+   * 10 %, revista 5 % y revista 2x1 o SET 2 %, solo en la 2.ª unidad de la misma línea.
    */
   private readonly lineasPromocion = computed<LineaParaPromocion[]>(() => [
     ...this.carrito

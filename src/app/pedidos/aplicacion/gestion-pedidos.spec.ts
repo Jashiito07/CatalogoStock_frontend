@@ -42,8 +42,8 @@ describe('GestionPedidos (F6: RN-06, CA-16, CA-17, CA-18, RNF-07, D-115)', () =>
     const pedido = await gestion.crearDesdeCarrito(USUARIO, '  Lo recojo el viernes ');
 
     expect(pedido).toMatchObject({ estado: 'PENDIENTE_SINCRONIZACION', envio: 'PENDIENTE', numero: null, nota: 'Lo recojo el viernes' });
-    // D-137: 44.50 menos la promoción estimada (20 % de la 2.ª Crema).
-    expect(pedido.total.aTexto()).toBe('42.00');
+    // D-137: 44.50 menos la promoción estimada (10 % de la 2.ª Crema).
+    expect(pedido.total.aTexto()).toBe('43.25');
     expect(carrito.quitarPedidas).toHaveBeenCalledWith(USUARIO, LINEAS);
     expect(await gestion.sincronizar(USUARIO)).toEqual({ enviados: 0, rechazados: 0, pendientes: 1 });
     expect(api.crear).not.toHaveBeenCalled();
