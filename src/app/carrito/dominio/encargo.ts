@@ -1,11 +1,12 @@
-import { CodigoEncargo, formanUnSet, nombreDelSet } from '../../catalogos/dominio/codigo-encargo';
+import { CodigoEncargo, formanDosPorUno, formanUnSet, nombreConTono, nombreDelDosPorUno, nombreDelSet } from '../../catalogos/dominio/codigo-encargo';
 import { Dinero } from '../../compartido/dominio/dinero';
 import { limitarCantidad, Linea, ItemCarrito, ResumenCarrito, resumir } from './carrito';
 
 /**
  * Encargos del carrito (F5b: D-91, D-93 a D-95, D-103, D-109, D-111). Lo pedido por código del
  * PDF de la marca va en la sección «Por encargo». Un encargo es un código o, en un SET de
- * combinación, los dos códigos juntos en una sola línea al precio del SET. Dominio puro.
+ * combinación o una oferta 2x1 (D-171), los dos códigos juntos en una sola línea y a un solo
+ * precio. Dominio puro.
  */
 
 export interface ItemEncargo {
@@ -14,7 +15,7 @@ export interface ItemEncargo {
   readonly catalogoId: string;
   readonly marcaId: string;
   readonly marcaNombre: string;
-  /** Uno, o dos en un SET de combinación (parte 1 primero). */
+  /** Uno, o dos en un SET de combinación (parte 1 primero) o en una oferta 2x1. */
   readonly codigos: readonly string[];
   readonly nombre: string;
   /** Precio del momento en que se agregó (D-86 compara con este). */
@@ -41,7 +42,7 @@ export function claveDeEncargo(catalogoId: string, codigos: readonly string[]): 
   return `${catalogoId}:${codigos.join('+')}`;
 }
 
-/** Crea el encargo de un código suelto o de un SET de combinación (dos códigos que forman un SET). */
+/** Crea el encargo de un código suelto, de un SET de combinación o del 1.º y el 2.º de una oferta 2x1. */
 export function crearEncargo(
   codigo: CodigoEncargo,
   otra: CodigoEncargo | null,
@@ -50,7 +51,13 @@ export function crearEncargo(
   if (codigo.combinacion !== null && (otra === null || !formanUnSet(codigo, otra))) {
     throw new Error('Este producto viene en un SET: falta el código de la otra parte.');
   }
-  const partes = otra === null ? [codigo] : codigo.combinacion?.parte === 1 ? [codigo, otra] : [otra, codigo];
+  const esDosPorUno = codigo.dosPorUno && codigo.combinacion === null;
+  if (esDosPorUno && (otra === null || !formanDosPorUno(codigo, otra))) {
+    throw new Error('Esta oferta es 2x1: falta elegir el segundo producto.');
+  }
+  // D-171: «Mango + Berry» y «Berry + Mango» son lo mismo: siempre en el orden de los códigos.
+  const primeroElegido = esDosPorUno ? otra === null || codigo.codigo <= otra.codigo : codigo.combinacion?.parte === 1;
+  const partes = otra === null ? [codigo] : primeroElegido ? [codigo, otra] : [otra, codigo];
   const codigos = partes.map((c) => c.codigo);
   return {
     clave: claveDeEncargo(codigo.catalogoId, codigos),
@@ -58,7 +65,12 @@ export function crearEncargo(
     marcaId: codigo.marcaId,
     marcaNombre: codigo.marcaNombre,
     codigos,
-    nombre: otra === null ? codigo.nombre : nombreDelSet(codigo, otra),
+    nombre:
+      otra === null
+        ? nombreConTono(codigo)
+        : esDosPorUno
+          ? nombreDelDosPorUno(partes[0], partes[1])
+          : nombreDelSet(codigo, otra),
     precio: codigo.precio,
     precioNormal: codigo.precioNormal,
     dosPorUno: codigo.dosPorUno,
@@ -78,7 +90,7 @@ function vigenteDe(item: ItemEncargo, indice: ReadonlyMap<string, CodigoEncargo>
   const [primero, segundo] = actuales;
   if (primero === undefined || actuales.some((c) => c === undefined)) return null;
   if (item.codigos.length === 1) return primero.combinacion === null ? primero : null;
-  return segundo !== undefined && formanUnSet(primero, segundo) ? primero : null;
+  return segundo !== undefined && (formanUnSet(primero, segundo) || formanDosPorUno(primero, segundo)) ? primero : null;
 }
 
 /** Cruza los encargos guardados con el índice actual del celular. */

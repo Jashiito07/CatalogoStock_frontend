@@ -22,11 +22,14 @@ import {
   AVISO_POR_ENCARGO,
   CodigoEncargo,
   NOTA_DOS_POR_UNO,
+  nombreConTono,
+  nombreDelDosPorUno,
   otraParteDe,
   partesDelSet,
 } from '../../dominio/codigo-encargo';
-import { BotonPedir, etiquetaEn, recorteDe } from '../../dominio/pedir-revista';
+import { BotonPedir, etiquetaEn, partesDelNombre, recorteDe } from '../../dominio/pedir-revista';
 import { FotoRecorteComponent } from './foto-recorte.component';
+import { MuestrasTonoComponent, MuestraTono } from './muestras-tono.component';
 
 /** Una opción de una lista desplegable de la tarjeta. */
 interface OpcionLista {
@@ -37,13 +40,13 @@ interface OpcionLista {
 /**
  * Tarjeta del producto al tocar «Pedir» en la revista (D-119, parte D): nombre, precio de oferta y
  * precio normal tachado, la opción (tono, color o talla), la otra parte si es un SET de
- * combinación (D-111), la cantidad y «Agregar a mi pedido». Entra en la sección «Por encargo» del
+ * combinación (D-111), el 2.º si es una oferta 2x1 (D-171), la cantidad y «Agregar a mi pedido». Entra en la sección «Por encargo» del
  * carrito (D-94, D-95), también sin conexión; el servidor verifica código y precio al crear el
  * pedido (RN-07).
  */
 @Component({
   selector: 'app-tarjeta-pedir',
-  imports: [FormsModule, ButtonDirective, FotoRecorteComponent, InputNumber, Message, Select],
+  imports: [FormsModule, ButtonDirective, FotoRecorteComponent, InputNumber, Message, MuestrasTonoComponent, Select],
   templateUrl: './tarjeta-pedir.component.html',
   styleUrl: './tarjeta-pedir.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,49 +84,72 @@ export class TarjetaPedirComponent {
   /** Lo que se muestra: la opción elegida o, mientras no elige, la primera (marca, página, precio). */
   protected readonly elegido = computed<CodigoEncargo>(() => this.seleccion() ?? this.boton().opciones[0]);
   protected readonly faltaElegir = computed(() => this.seleccion() === null);
-  /** REV2: las opciones como muestras: con su color si se conoce; si no, con su nombre. */
-  protected readonly muestras = computed(() =>
-    this.boton().opciones.map((c) => ({
-      codigo: c.codigo,
-      etiqueta: etiquetaEn(this.boton(), c),
-      color: c.color ?? null,
-    })),
-  );
-  /**
-   * Si las opciones tienen color (tonos), la cuadrícula es de círculos; la que no lo tiene va con sus
-   * iniciales. Sin colores (tallas, versiones), van píldoras con el nombre.
-   */
-  protected readonly todasConColor = computed(() => {
-    const muestras = this.muestras();
-    return muestras.filter((m) => m.color !== null).length * 2 >= muestras.length;
-  });
+  /** D-172: las opciones con la foto de su tono; sin ella, con su color o con su nombre. */
+  protected readonly muestras = computed(() => this.boton().opciones.map((c) => this.aMuestra(c)));
 
-  protected iniciales(etiqueta: string): string {
-    return etiqueta
-      .replace(/[^\p{L}\p{N}\s]/gu, '')
-      .split(/\s+/)
-      .filter((p) => p.length > 0)
-      .slice(0, 2)
-      .map((p) => p[0].toLocaleUpperCase('es'))
-      .join('');
+  private aMuestra(codigo: CodigoEncargo): MuestraTono {
+    return {
+      codigo: codigo.codigo,
+      etiqueta: this.etiquetaDe(codigo),
+      color: codigo.color ?? null,
+      // La foto está en la página del código: en otra página donde se repite, va su color.
+      foto: codigo.pagina === this.boton().pagina ? (codigo.muestra ?? null) : null,
+    };
   }
+
+  /** «Berry Diva» si es una opción de este producto; el nombre completo si no tiene opciones o es otro de la oferta. */
+  protected etiquetaDe(codigo: CodigoEncargo): string {
+    const boton = this.boton();
+    const esOpcion = boton.opciones.length > 1 && partesDelNombre(codigo.nombre).producto === boton.nombre;
+    return esOpcion ? etiquetaEn(boton, codigo) : codigo.nombre;
+  }
+
   protected readonly etiquetaElegida = computed(() => etiquetaEn(this.boton(), this.elegido()));
   protected readonly recorte = computed(() => recorteDe(this.boton(), this.seleccion() ?? undefined));
 
-  /** D-111: las opciones de la otra parte del SET (vacío si no es un SET de combinación). */
-  protected readonly otrasPartes = computed(() => otraParteDe(this.elegido(), this.codigosCatalogo()));
+  /**
+   * El código tal como está en su página principal: en otra página donde se repite (D-138) cambia su
+   * `pagina`, y la oferta 2x1 se reconoce por la página (D-171).
+   */
+  private readonly original = computed<CodigoEncargo>(() => {
+    const { catalogoId, codigo } = this.elegido();
+    return (
+      this.codigosCatalogo().find((c) => c.catalogoId === catalogoId && c.codigo === codigo) ?? this.elegido()
+    );
+  });
+  protected readonly esDosPorUno = computed(() => this.elegido().dosPorUno && this.elegido().combinacion === null);
+
+  /** D-111, D-171: la otra parte del SET o los productos de la oferta 2x1 (vacío si se pide solo). */
+  protected readonly otrasPartes = computed<readonly CodigoEncargo[]>(() => {
+    const otras = otraParteDe(this.original(), this.codigosCatalogo());
+    return this.esDosPorUno() && otras.length === 0 ? [this.original()] : otras;
+  });
+  /** D-171: para elegir el 2.º: primero las opciones de este producto y luego los demás de la oferta. */
+  protected readonly muestrasSegundo = computed(() => {
+    if (!this.esDosPorUno()) return [];
+    const orden = this.boton().opciones.map((c) => c.codigo);
+    const puesto = (c: CodigoEncargo) => (orden.includes(c.codigo) ? orden.indexOf(c.codigo) : orden.length);
+    return [...this.otrasPartes()].sort((a, b) => puesto(a) - puesto(b)).map((c) => this.aMuestra(c));
+  });
   protected readonly opcionesOtraParte = computed<OpcionLista[]>(() =>
     this.otrasPartes().map((c) => ({ etiqueta: `${c.nombre} · Código ${c.codigo} · Pág. ${c.pagina}`, codigo: c.codigo })),
   );
   /** La otra parte elegida; si solo hay una opción, ya viene elegida (D-111, D-156). */
-  protected readonly codigoOtraParte = linkedSignal(() => {
-    const otras = this.otrasPartes();
-    return otras.length === 1 ? otras[0].codigo : null;
+  protected readonly codigoOtraParte = linkedSignal<readonly CodigoEncargo[], string | null>({
+    source: this.otrasPartes,
+    computation: (otras, anterior) => {
+      if (otras.length === 1) return otras[0].codigo;
+      // Al cambiar el 1.º de la oferta, el 2.º ya elegido se queda.
+      return otras.find((c) => c.codigo === anterior?.value)?.codigo ?? null;
+    },
   });
   protected readonly otraParte = computed(
     () => this.otrasPartes().find((c) => c.codigo === this.codigoOtraParte()) ?? null,
   );
   protected readonly esSet = computed(() => this.elegido().combinacion !== null);
+
+  /** D-171: el precio de la oferta por la cantidad: los dos productos se cobran una vez. */
+  protected readonly totalOferta = computed(() => enDolares(this.elegido().precio.multiplicar(this.cantidad())));
 
   protected readonly precio = computed(() => enDolares(this.elegido().precio));
   protected readonly precioNormal = computed(() => {
@@ -139,7 +165,7 @@ export class TarjetaPedirComponent {
   });
   protected readonly ocupado = signal(false);
   protected readonly puedeAgregar = computed(
-    () => !this.ocupado() && !this.faltaElegir() && (!this.esSet() || this.otraParte() !== null),
+    () => !this.ocupado() && !this.faltaElegir() && ((!this.esSet() && !this.esDosPorUno()) || this.otraParte() !== null),
   );
 
   protected cambiarCantidad(valor: number | string | null): void {
@@ -151,8 +177,8 @@ export class TarjetaPedirComponent {
     this.ocupado.set(true);
     try {
       const resultado = await this.carrito.agregarEncargo(
-        this.elegido(),
-        this.esSet() ? this.otraParte() : null,
+        this.original(),
+        this.esSet() || this.esDosPorUno() ? this.otraParte() : null,
         this.cantidad(),
       );
       if (resultado === 'maximo') {
@@ -165,7 +191,9 @@ export class TarjetaPedirComponent {
         return;
       }
       // RNF-12: la página muestra «¡Agregado con éxito!»; el contador de «Mi pedido» se actualiza solo.
-      this.agregado.emit({ codigo: this.elegido(), cantidad: this.cantidad() });
+      const segundo = this.esDosPorUno() ? this.otraParte() : null;
+      const nombre = segundo === null ? nombreConTono(this.elegido()) : nombreDelDosPorUno(this.elegido(), segundo);
+      this.agregado.emit({ codigo: { ...this.elegido(), nombre }, cantidad: this.cantidad() });
     } catch {
       this.mensajes.add({
         severity: 'error',

@@ -2,6 +2,7 @@ import { Conectividad } from '../../../compartido/aplicacion/puertos/conectivida
 import {
   aCodigoEncargo,
   CodigoEncargo,
+  formanDosPorUno,
   formanUnSet,
   normalizarCodigoEncargo,
   otraParteDe,
@@ -81,18 +82,23 @@ export class IndiceEncargo {
     if (codigo === null) return { tipo: 'invalido' };
     const [encontrado] = await this.local.buscar(marcaId, codigo);
     if (encontrado === undefined) return { tipo: 'no-encontrado', codigo };
+    // D-171: en una oferta 2x1, el segundo sale de los productos de la misma oferta.
     const otraParte =
       encontrado.combinacion === null
-        ? []
+        ? encontrado.dosPorUno
+          ? otraParteDe(encontrado, await this.local.delCatalogo(encontrado.catalogoId))
+          : []
         : otraParteDe(encontrado, await this.local.delGrupo(encontrado.catalogoId, encontrado.combinacion.grupo));
     return { tipo: 'encontrado', codigo: encontrado, otraParte };
   }
 
-  /** D-111: el segundo código debe ser de la otra parte del mismo SET. */
+  /** D-111, D-171: el segundo código debe ser de la otra parte del SET o de la misma oferta 2x1. */
   async buscarOtraParte(primero: CodigoEncargo, texto: string): Promise<BusquedaOtraParte> {
     const codigo = normalizarCodigoEncargo(texto);
     if (codigo === null) return { tipo: 'invalido' };
-    const segundo = (await this.local.buscar(primero.marcaId, codigo)).find((c) => formanUnSet(primero, c));
+    const segundo = (await this.local.buscar(primero.marcaId, codigo)).find(
+      (c) => formanUnSet(primero, c) || formanDosPorUno(primero, c),
+    );
     return segundo === undefined ? { tipo: 'no-es-del-set', codigo } : { tipo: 'encontrado', codigo: segundo };
   }
 

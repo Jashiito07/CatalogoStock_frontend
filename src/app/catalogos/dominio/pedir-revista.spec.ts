@@ -10,9 +10,13 @@ import {
   colocarBotones,
   etiquetaEn,
   etiquetaOpcion,
+  paginaDeFoto,
   partesDelNombre,
   puntoDelBoton,
+  recorteDe,
 } from './pedir-revista';
+
+const esFijo = (boton: { opciones: readonly CodigoEncargo[] }) => boton.opciones.some((c) => c.botonFijo === true);
 
 function codigo(
   cod: string,
@@ -237,6 +241,40 @@ describe('Botones «Pedir» de la revista (D-119, parte D)', () => {
       expect(enLa7?.opciones[0]?.recorte).toEqual({ x: 30, y: 25, ancho: 60, alto: 50 });
       expect(enLa7?.opciones[0]?.codigo).toBe('2042');
       expect(botonesDePagina([cielo], 8)).toEqual([]);
+    });
+
+    it('D-169: el botón de la otra página queda fijo solo si el Vendedor lo movió allí', () => {
+      const fijoEnLa3 = { ...cielo, botonFijo: true };
+      expect(esFijo(botonesDePagina([fijoEnLa3], 7)[0]!)).toBe(false);
+      const fijoEnLa7 = {
+        ...cielo,
+        ubicaciones: [{ pagina: 7, zona: zona(80, 20), recorte: null, botonFijo: true as const }],
+      };
+      expect(esFijo(botonesDePagina([fijoEnLa7], 7)[0]!)).toBe(true);
+      expect(esFijo(botonesDePagina([fijoEnLa7], 3)[0]!)).toBe(false);
+    });
+
+    it('D-169: la bolsa de regalo usa en todas las páginas la foto de su página principal', () => {
+      const fotoLa3 = { x: 70, y: 30, ancho: 28, alto: 20 };
+      const fotoLa9 = { x: 37, y: 34, ancho: 62, alto: 46 };
+      const bolsa = codigo('60121', 'Bolsa de Regalo', zona(65, 52), {
+        pagina: 3,
+        recorte: fotoLa3,
+        ubicaciones: [{ pagina: 9, zona: zona(43, 83), recorte: fotoLa9 }],
+      });
+      const [enLa9] = botonesDePagina([bolsa], 9);
+      // El botón sigue en su sitio de la página 9; la foto de la ficha sale de la página 3.
+      expect(puntoDelBoton(enLa9!)).toEqual({ x: 37 + 62 / 2, y: 34 + 46 * 0.42 });
+      expect(paginaDeFoto(enLa9!)).toBe(3);
+      expect(recorteDe(enLa9!)).toEqual(fotoLa3);
+      expect(recorteDe(enLa9!, enLa9!.opciones[0])).toEqual(fotoLa3);
+      const [enLa3] = botonesDePagina([bolsa], 3);
+      expect(paginaDeFoto(enLa3!)).toBe(3);
+      expect(recorteDe(enLa3!)).toEqual(fotoLa3);
+      // Los demás productos repetidos siguen con la foto de la página donde se ven.
+      const [cieloEnLa7] = botonesDePagina([cielo], 7);
+      expect(paginaDeFoto(cieloEnLa7!)).toBe(7);
+      expect(recorteDe(cieloEnLa7!)).toEqual({ x: 30, y: 25, ancho: 60, alto: 50 });
     });
   });
 

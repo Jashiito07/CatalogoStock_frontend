@@ -104,7 +104,27 @@ describe('AgregarPorCodigoComponent (F5b: D-91, D-94, D-103, D-109, D-111)', () 
 
     await buscar('4082');
     expect(elemento.querySelector('[data-prueba="nota-dos-por-uno"]')?.textContent).toContain(
-      'Producto en oferta 2x1 (cualquier combinación es posible).',
+      'Oferta 2x1: pagas uno y te llevas dos.',
+    );
+  });
+
+  it('D-171: en una oferta 2x1 pide el código del segundo (puede ser el mismo) y agrega los dos juntos', async () => {
+    await abrir();
+    await buscar('4082');
+    expect(elemento.querySelector('[data-prueba="aviso-set"]')?.textContent).toContain('Pagas $18.00 una sola vez');
+    expect(elemento.querySelector('#por-codigo-agregar')).toBeNull();
+
+    await escribir('#por-codigo-otra-parte', '2037');
+    elemento.querySelector<HTMLButtonElement>('#por-codigo-agregar-set')?.click();
+    await refrescar();
+    expect(elemento.querySelector('[data-prueba="error-otra-parte"]')?.textContent).toContain('no es de esta oferta 2x1');
+
+    await escribir('#por-codigo-otra-parte', '4082');
+    elemento.querySelector<HTMLButtonElement>('#por-codigo-agregar-set')?.click();
+    await refrescar();
+    expect(carrito.agregarEncargo).toHaveBeenCalledWith(
+      expect.objectContaining({ codigo: '4082' }),
+      expect.objectContaining({ codigo: '4082' }),
     );
   });
 

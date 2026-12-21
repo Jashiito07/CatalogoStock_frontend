@@ -1,4 +1,4 @@
-import { partesDelSet } from '../../catalogos/dominio/codigo-encargo';
+import { esParDosPorUno, partesDelSet } from '../../catalogos/dominio/codigo-encargo';
 import { Dinero } from '../../compartido/dominio/dinero';
 import { CopiaProducto, Linea, textoNoDisponible } from '../dominio/carrito';
 import { LineaEncargo } from '../dominio/encargo';
@@ -45,6 +45,8 @@ export interface VistaEncargo {
   /** Clave del encargo (`<catálogo>:<código>`). */
   readonly id: string;
   readonly nombre: string;
+  /** Lo que va como título: el nombre, «Set» u «Oferta 2x1» (sus productos van en `partes`). */
+  readonly titulo: string;
   /** D-103 / D-111: lo que incluye un set; vacío si es un producto suelto. */
   readonly partes: readonly string[];
   readonly marca: string;
@@ -66,6 +68,7 @@ export function aVistaEncargo(linea: LineaEncargo): VistaEncargo {
   return {
     id: item.clave,
     nombre: item.nombre,
+    titulo: esParDosPorUno(item.nombre) ? 'Oferta 2x1' : partesDelSet(item.nombre).length > 0 ? 'Set' : item.nombre,
     partes: partesDelSet(item.nombre),
     marca: item.marcaNombre,
     codigos: item.codigos.length === 1 ? `Código ${item.codigos[0]}` : `Códigos ${item.codigos.join(' + ')}`,

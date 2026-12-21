@@ -32,10 +32,10 @@ describe('IndiceEncargoSqlite (migraciones 006, 008 y 010)', () => {
 
     const [sentencias] = transacciones;
     expect(sentencias?.[0]?.sql).toBe('DELETE FROM codigos_encargo');
-    // 46 filas: un lote de 41 y otro de 5 (24 parámetros por fila: zona, color, recorte, ubicaciones,
-    // descripción y botón fijo, D-167).
-    expect(sentencias?.[1]?.parametros).toHaveLength(41 * 24);
-    expect(sentencias?.[2]?.parametros).toHaveLength(5 * 24);
+    // 46 filas: un lote de 39 y otro de 7 (25 parámetros por fila: zona, color, recorte, ubicaciones,
+    // descripción, botón fijo y muestra, D-172).
+    expect(sentencias?.[1]?.parametros).toHaveLength(39 * 25);
+    expect(sentencias?.[2]?.parametros).toHaveLength(7 * 25);
     expect(sentencias?.[3]?.parametros).toEqual([CLAVE_ACTUALIZADO, '2026-12-06T12:00:00.000Z']);
   });
 
@@ -78,7 +78,7 @@ describe('IndiceEncargoSqlite (migraciones 006, 008 y 010)', () => {
     await new IndiceEncargoSqlite(base).reemplazar([{ ...conZona!, zona }], '2026-12-12T00:00:00.000Z');
 
     // Zona y, al final, color y recorte (REV2) vacíos.
-    expect(transacciones[0]?.[1]?.parametros?.slice(-12, -2)).toEqual([10, 93.92, 7.69, 2.54, null, null, null, null, null, null]);
+    expect(transacciones[0]?.[1]?.parametros?.slice(-13, -3)).toEqual([10, 93.92, 7.69, 2.54, null, null, null, null, null, null]);
   });
 
   it('D-119: lee la zona de la fila; si falta o está fuera de la página, queda en null', async () => {
@@ -143,7 +143,7 @@ describe('IndiceEncargoSqlite (migraciones 006, 008 y 010)', () => {
 
     const { base: otra, transacciones } = crearBase();
     await new IndiceEncargoSqlite(otra).reemplazar([codigos[0]!], '2026-12-13T00:00:00.000Z');
-    expect(transacciones[0]?.[1]?.parametros?.slice(-8, -2)).toEqual(['#dab38b', 30, 60, 40, 30, null]);
+    expect(transacciones[0]?.[1]?.parametros?.slice(-9, -3)).toEqual(['#dab38b', 30, 60, 40, 30, null]);
   });
 
   it('D-138: guarda y lee las otras páginas donde aparece; JSON dañado o mal formado queda en []', async () => {
@@ -162,7 +162,7 @@ describe('IndiceEncargoSqlite (migraciones 006, 008 y 010)', () => {
 
     const { base: otra, transacciones } = crearBase();
     await new IndiceEncargoSqlite(otra).reemplazar([codigos[0]!], '2026-12-14T00:00:00.000Z');
-    expect(transacciones[0]?.[1]?.parametros?.at(-3)).toBe(JSON.stringify(ubicaciones));
+    expect(transacciones[0]?.[1]?.parametros?.at(-4)).toBe(JSON.stringify(ubicaciones));
   });
 
   it('D-153: guarda y lee la descripción breve; vacía queda en null', async () => {
@@ -180,7 +180,7 @@ describe('IndiceEncargoSqlite (migraciones 006, 008 y 010)', () => {
 
     const { base: otra, transacciones } = crearBase();
     await new IndiceEncargoSqlite(otra).reemplazar([codigos[0]!], '2026-12-17T00:00:00.000Z');
-    expect(transacciones[0]?.[1]?.parametros?.at(-2)).toBe('Perfume (Parfum). Cont. 50 ml. Aroma ambarado floral.');
+    expect(transacciones[0]?.[1]?.parametros?.at(-3)).toBe('Perfume (Parfum). Cont. 50 ml. Aroma ambarado floral.');
   });
 
   it('D-167: guarda y lee si el botón está fijo (1) o no (0)', async () => {
@@ -189,6 +189,20 @@ describe('IndiceEncargoSqlite (migraciones 006, 008 y 010)', () => {
     await new IndiceEncargoSqlite(base).reemplazar([{ ...primero!, botonFijo: true }, { ...primero!, codigo: '9', botonFijo: false }], '2026-12-19T12:00:00.000Z');
     const parametros = transacciones[0]?.[1]?.parametros ?? [];
     expect(parametros.at(23)).toBe(1);
-    expect(parametros.at(-1)).toBe(0);
+    expect(parametros.at(-2)).toBe(0);
+  });
+
+  it('D-172: guarda y lee la foto del tono; dañada o sin foto queda en null', async () => {
+    const muestra = { x: 81, y: 90.5, ancho: 7.5, alto: 5.4 };
+    const { base, transacciones } = crearBase();
+    const [primero] = codigosYanbalLocales();
+    await new IndiceEncargoSqlite(base).reemplazar([{ ...primero!, muestra }], '2026-12-21T12:00:00.000Z');
+    const guardada = transacciones[0]?.[1]?.parametros?.at(-1);
+    expect(guardada).toBe(JSON.stringify(muestra));
+
+    const fila = { codigo: '785', nombre: 'Esmalte', precio: '6.00', precio_normal: null, pagina: 51, grupo_combinacion: null };
+    const { base: otra } = crearBase([{ ...fila, muestra: guardada }, { ...fila, muestra: '{"x":1}' }, { ...fila, muestra: '{' }]);
+    const codigos = await new IndiceEncargoSqlite(otra).delCatalogo('cat');
+    expect(codigos.map((c) => c.muestra)).toEqual([muestra, null, null]);
   });
 });

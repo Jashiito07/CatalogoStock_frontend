@@ -107,6 +107,7 @@
                 <app-productos-pagina
                   [numero]="p.numero"
                   [imagen]="imagen"
+                  [imagenDe]="imagenGrande"
                   [botones]="colocados"
                   (pedir)="abrirTarjeta($event)"
                 />
@@ -150,7 +151,7 @@
           @if (rapida(); as boton) {
             <app-vista-rapida
               [boton]="boton"
-              [imagenPagina]="estado.imagen(boton.pagina, 'grande')"
+              [imagenPagina]="estado.imagen(paginaDeFoto(boton), 'grande')"
               [ocupado]="agregandoRapido()"
               (loQuiero)="loQuiero(boton)"
               (verDetalle)="verDetalle(boton)"
@@ -170,7 +171,7 @@
             <app-tarjeta-pedir
               [boton]="boton"
               [codigosCatalogo]="estado.codigos()"
-              [imagenPagina]="estado.imagen(boton.pagina, 'grande')"
+              [imagenPagina]="estado.imagen(paginaDeFoto(boton), 'grande')"
               (agregado)="alAgregar(boton, $event.codigo, $event.cantidad)"
             />
           }
@@ -192,7 +193,7 @@
           @if (exito(); as agregado) {
             <app-agregado-exito
               [agregado]="agregado"
-              [imagenPagina]="estado.imagen(agregado.codigo.pagina, 'grande')"
+              [imagenPagina]="estado.imagen(paginaDeLaFoto(agregado.codigo), 'grande')"
               (seguir)="exito.set(null)"
               (revisar)="revisarPedido()"
             />

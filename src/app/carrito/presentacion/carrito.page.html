@@ -134,7 +134,7 @@
                 <p-card class="carrito__tarjeta" [class.carrito__tarjeta--no-disponible]="!encargo.disponible">
                   <div class="carrito__datos">
                     <span class="carrito__marca">{{ encargo.marca }} · {{ encargo.codigos }}</span>
-                    <h3 class="carrito__nombre">{{ encargo.partes.length > 0 ? 'Set' : encargo.nombre }}</h3>
+                    <h3 class="carrito__nombre">{{ encargo.titulo }}</h3>
                     @if (encargo.partes.length > 0) {
                       <ul class="carrito__partes" data-prueba="partes-encargo">
                         @for (parte of encargo.partes; track $index) {
@@ -143,7 +143,7 @@
                       </ul>
                     }
                     <span class="carrito__precio">
-                      <span class="cs-cifra">{{ encargo.precio }} c/u</span>
+                      <span class="cs-cifra">{{ encargo.precio }} {{ encargo.dosPorUno && encargo.partes.length > 0 ? 'por los dos' : 'c/u' }}</span>
                       @if (encargo.precioNormal) {
                         <s class="carrito__precio-normal cs-cifra" [attr.aria-label]="'Precio normal ' + encargo.precioNormal">{{
                           encargo.precioNormal

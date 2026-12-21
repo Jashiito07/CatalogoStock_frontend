@@ -27,8 +27,8 @@ import { Skeleton } from 'primeng/skeleton';
 import { map } from 'rxjs';
 
 import { CarritoEnPantalla } from '../../../carrito/presentacion/carrito-en-pantalla';
-import { CodigoEncargo } from '../../dominio/codigo-encargo';
-import { BotonColocado, BotonPedir, recorteDe } from '../../dominio/pedir-revista';
+import { CodigoEncargo, paginaDeLaFoto } from '../../dominio/codigo-encargo';
+import { BotonColocado, BotonPedir, paginaDeFoto, recorteDe } from '../../dominio/pedir-revista';
 import { archivoParaCompartir, textoParaCompartir } from '../../dominio/compartir-pagina';
 import { CompartirPagina } from '../../aplicacion/puertos/compartir-pagina.puerto';
 import { CompartirPaginaCapacitor } from '../../infraestructura/compartir-pagina.capacitor';
@@ -153,8 +153,22 @@ export class RevistaPage implements OnInit {
 
   /** La página está cerca de la pantalla: se descarga (o se vuelve a descargar si se liberó). */
   protected alAcercar(numero: number, proporcion: number): void {
-    if (proporcion > 0) void this.estado.pedir(numero, 'grande');
+    if (proporcion <= 0) return;
+    void this.estado.pedir(numero, 'grande');
+    // D-169: la página de donde sale la foto de un producto repetido (la bolsa de regalo).
+    for (const boton of this.estado.botones(numero)) this.pedirFoto(boton);
   }
+
+  /** D-169: la foto de la ficha puede salir de otra página: se descarga si no está. */
+  private pedirFoto(boton: BotonPedir): void {
+    const pagina = paginaDeFoto(boton);
+    if (pagina !== boton.pagina) void this.estado.pedir(pagina, 'grande');
+  }
+
+  protected readonly paginaDeFoto = paginaDeFoto;
+  protected readonly paginaDeLaFoto = paginaDeLaFoto;
+  /** D-169: la imagen grande de cualquier página (para las fotos que salen de otra). */
+  protected readonly imagenGrande = (pagina: number): string | null => this.estado.imagen(pagina, 'grande');
 
   /** Cambia el contador a la página que más se ve. */
   protected alVer(numero: number, proporcion: number): void {
@@ -242,6 +256,7 @@ export class RevistaPage implements OnInit {
 
   /** REV2: «Pedir» o un producto de la página abren la tarjeta flotante. */
   protected abrirTarjeta(boton: BotonPedir): void {
+    this.pedirFoto(boton);
     this.rapida.set(boton);
   }
 
@@ -253,11 +268,11 @@ export class RevistaPage implements OnInit {
 
   /**
    * «Lo quiero en mi pedido» en la tarjeta flotante: un producto de una sola opción se agrega de una
-   * vez (una unidad); si hay que elegir algo (tonos, tallas o un SET), abre la ficha completa.
+   * vez (una unidad); si hay que elegir algo (tonos, tallas, un SET o el 2.º de una oferta 2x1), abre la ficha completa.
    */
   protected async loQuiero(boton: BotonPedir): Promise<void> {
     const [unica, ...otras] = boton.opciones;
-    if (unica === undefined || otras.length > 0 || unica.combinacion !== null) {
+    if (unica === undefined || otras.length > 0 || unica.combinacion !== null || unica.dosPorUno) {
       this.verDetalle(boton);
       return;
     }
