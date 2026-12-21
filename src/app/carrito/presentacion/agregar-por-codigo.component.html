@@ -83,12 +83,19 @@
               <article class="por-codigo__resultado" data-prueba="resultado-set">
                 <ng-container *ngTemplateOutlet="ficha; context: { $implicit: resultado.vista }" />
                 <p-message severity="info" icon="pi pi-box" size="small" data-prueba="aviso-set">
-                  Este producto viene en un SET: el precio {{ resultado.vista.precio }} es por los dos productos
-                  juntos. Escribe el código del otro producto del SET.
+                  @if (resultado.vista.codigo.dosPorUno) {
+                    Pagas {{ resultado.vista.precio }} una sola vez y te llevas dos. Escribe el código del segundo
+                    (puede ser el mismo).
+                  } @else {
+                    Este producto viene en un SET: el precio {{ resultado.vista.precio }} es por los dos productos
+                    juntos. Escribe el código del otro producto del SET.
+                  }
                 </p-message>
                 @if (resultado.opciones.length > 0) {
                   <div class="por-codigo__opciones">
-                    <span class="por-codigo__opciones-titulo">Opciones para completar el SET:</span>
+                    <span class="por-codigo__opciones-titulo">{{
+                      resultado.vista.codigo.dosPorUno ? 'Puedes elegir como segundo:' : 'Opciones para completar el SET:'
+                    }}</span>
                     <ul data-prueba="opciones-set">
                       @for (opcion of resultado.opciones; track opcion.codigo) {
                         <li>{{ opcion.nombre }} · <strong>Código {{ opcion.codigo }}</strong></li>
@@ -98,7 +105,9 @@
                 }
                 <form class="por-codigo__formulario" (ngSubmit)="agregarSet(resultado.vista.codigo)">
                   <div class="por-codigo__campo">
-                    <label for="por-codigo-otra-parte">Código del otro producto</label>
+                    <label for="por-codigo-otra-parte">{{
+                      resultado.vista.codigo.dosPorUno ? 'Código del segundo' : 'Código del otro producto'
+                    }}</label>
                     <input
                       pInputText
                       id="por-codigo-otra-parte"
@@ -119,7 +128,7 @@
                   }
                   <button pButton type="submit" id="por-codigo-agregar-set" [rounded]="true" [disabled]="ocupado()">
                     <i class="pi pi-shopping-cart" aria-hidden="true"></i>
-                    Agregar el SET por encargo
+                    {{ resultado.vista.codigo.dosPorUno ? 'Agregar los dos por encargo' : 'Agregar el SET por encargo' }}
                   </button>
                 </form>
               </article>

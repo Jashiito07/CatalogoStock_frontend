@@ -269,7 +269,7 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     await encargos.agregar(USUARIO, codigo('2037'));
     await encargos.agregar(USUARIO, codigo('2037'));
     await encargos.agregar(USUARIO, codigo('79968'));
-    await encargos.agregar(USUARIO, codigo('4082'));
+    await encargos.agregar(USUARIO, codigo('4082'), codigo('4082'));
     await encargos.agregar(USUARIO, codigo('4683'), codigo('5104'));
     const { elemento } = await abrir(CarritoPage);
 
@@ -286,7 +286,10 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     expect(
       Array.from(lineas[1]?.querySelectorAll('[data-prueba="partes-encargo"] li') ?? []).map((l) => l.textContent),
     ).toEqual(['Ccori Parfum 50 ml', 'Loción Perfumada 200 ml']);
-    // D-109: nota del 2 X 1.
+    // D-171: la oferta 2x1 es una línea con sus dos productos, y se cobra una vez.
+    expect(lineas[2]?.textContent).toContain('Oferta 2x1');
+    expect(lineas[2]?.textContent).toContain('$18.00 por los dos');
+    expect(lineas[2]?.querySelector('[data-prueba="total-encargo"]')?.textContent).toContain('$18.00');
     expect(lineas[2]?.querySelector('[data-prueba="nota-dos-por-uno"]')?.textContent).toContain('2x1');
     // D-111: el SET de combinación es una sola línea con los dos códigos.
     expect(lineas[3]?.textContent).toContain('Códigos 4683 + 5104');
@@ -323,7 +326,7 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
 
   it('F5b: un encargo cuyo código ya no está en el índice vigente no suma; quitarlo pide confirmación', async () => {
     await encargos.agregar(USUARIO, codigo('2037'));
-    await encargos.agregar(USUARIO, codigo('4082'));
+    await encargos.agregar(USUARIO, codigo('4082'), codigo('4082'));
     indiceLocal.codigos = indiceLocal.codigos.filter((c) => c.codigo !== '2037');
     const { fixture, elemento } = await abrir(CarritoPage);
 
@@ -340,7 +343,7 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     aceptar?.click();
     await refrescar(fixture);
 
-    expect((await repositorio.listarEncargos(USUARIO)).map((i) => i.codigos)).toEqual([['4082']]);
+    expect((await repositorio.listarEncargos(USUARIO)).map((i) => i.codigos)).toEqual([['4082', '4082']]);
   });
 
   it('RF-PED-01 / CA-16: crear el pedido sin conexión lo guarda pendiente, vacía el carrito y avisa', async () => {

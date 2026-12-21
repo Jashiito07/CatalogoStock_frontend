@@ -408,8 +408,8 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
       expect(ficha?.querySelector('[data-prueba="precio-normal"]')?.textContent).toContain('$39.00');
       // REV2: «Elige tu variante favorita»; sin colores, píldoras con el nombre.
       expect(ficha?.textContent).toContain('Elige tu variante favorita');
-      expect(ficha?.querySelectorAll('.tarjeta__muestra')).toHaveLength(2);
-      expect(ficha?.querySelector('.tarjeta__muestra--color')).toBeNull();
+      expect(ficha?.querySelectorAll('.muestra')).toHaveLength(2);
+      expect(ficha?.querySelector('.muestra--tono')).toBeNull();
       expect(ficha?.textContent).toContain('Por encargo');
       // D-156: ninguna opción viene marcada y no se puede pedir hasta elegir una.
       expect(ficha?.querySelector('[data-prueba="opcion-elegida"]')).toBeNull();
@@ -420,7 +420,7 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
       ficha?.querySelector<HTMLButtonElement>('#tarjeta-agregar')?.click();
       await refrescar(harness);
       expect(carrito.agregarEncargo).not.toHaveBeenCalled();
-      ficha?.querySelectorAll<HTMLButtonElement>('.tarjeta__muestra')[0]?.click();
+      ficha?.querySelectorAll<HTMLButtonElement>('.muestra')[0]?.click();
       await refrescar(harness);
       expect(ficha?.querySelector('[data-prueba="opcion-elegida"]')?.textContent).toBe('Tono 1');
       expect(ficha?.querySelector('[data-prueba="aviso-elegir"]')).toBeNull();
@@ -483,9 +483,9 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
       const { harness, elemento } = await abrir();
       await abrirFicha(harness, botonesDe(elemento, 1)[0]);
 
-      const circulos = Array.from(tarjeta()?.querySelectorAll<HTMLButtonElement>('.tarjeta__muestra--color') ?? []);
+      const circulos = Array.from(tarjeta()?.querySelectorAll<HTMLButtonElement>('.muestra--tono') ?? []);
       expect(circulos).toHaveLength(2);
-      expect(circulos[0]?.style.getPropertyValue('--muestra')).toBe('#dab38b');
+      expect(circulos[0]?.querySelector<HTMLElement>('.muestra__circulo')?.style.getPropertyValue('--muestra')).toBe('#dab38b');
       expect(circulos[0]?.getAttribute('aria-checked')).toBe('false');
       circulos[1]?.click();
       await refrescar(harness);
@@ -493,6 +493,53 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
       tarjeta()?.querySelector<HTMLButtonElement>('#tarjeta-agregar')?.click();
       await refrescar(harness);
       expect((carrito.agregarEncargo.mock.calls[0]?.[0] as { codigo: string }).codigo).toBe('6233');
+    });
+
+    it('D-172: el tono con foto muestra la uña o el labio de la página, con su nombre debajo', async () => {
+      const muestra = { x: 40, y: 50, ancho: 7.5, alto: 5.8 };
+      api.listarCodigos.mockResolvedValue(
+        CODIGOS_REVISTA.map((c) => (['6232', '6233'].includes(c.codigo) ? { ...c, color: '#dab38b', muestra } : c)),
+      );
+      const { harness, elemento } = await abrir();
+      await abrirFicha(harness, botonesDe(elemento, 1)[0]);
+      const circulos = Array.from(tarjeta()?.querySelectorAll<HTMLElement>('.muestra--tono') ?? []);
+      expect(circulos).toHaveLength(2);
+      expect(circulos[0]?.querySelector<HTMLElement>('.muestra__foto')?.style.backgroundImage).toContain('url(');
+      expect(circulos[0]?.querySelector('.muestra__nombre')?.textContent).toBe('Tono 1');
+    });
+
+    it('D-171: en una oferta 2x1 se eligen los dos en la ficha y se agregan juntos, sin cobrar el segundo', async () => {
+      api.listarCodigos.mockResolvedValue(
+        CODIGOS_REVISTA.map((c) => (['6232', '6233'].includes(c.codigo) ? { ...c, dosPorUno: true } : c)),
+      );
+      const { harness, elemento } = await abrir();
+      await abrirFicha(harness, botonesDe(elemento, 1)[0]);
+      const ficha = tarjeta();
+      const opciones = () => Array.from(ficha?.querySelectorAll<HTMLButtonElement>('.muestra') ?? []);
+      const agregar = () => ficha?.querySelector<HTMLButtonElement>('#tarjeta-agregar');
+      // Dos grupos: el 1.º y el 2.º, con los mismos tonos.
+      expect(opciones()).toHaveLength(4);
+      opciones()[0]?.click();
+      await refrescar(harness);
+      expect(ficha?.querySelector('[data-prueba="aviso-segundo"]')).not.toBeNull();
+      expect(agregar()?.disabled).toBe(true);
+      opciones()[3]?.click();
+      await refrescar(harness);
+      // Cambiar el 1.º no borra el 2.º.
+      opciones()[1]?.click();
+      await refrescar(harness);
+      opciones()[0]?.click();
+      await refrescar(harness);
+      expect(ficha?.querySelector('[data-prueba="segundo-elegido"]')?.textContent).toBe('Tono 2');
+      expect(ficha?.querySelector('[data-prueba="total-dos-por-uno"]')?.textContent).toMatch(/2\s*productos y pagas\s*\$19\.50/);
+      agregar()?.click();
+      await refrescar(harness);
+
+      const [primero, segundo, cantidad] = carrito.agregarEncargo.mock.calls[0] ?? [];
+      expect((primero as { codigo: string }).codigo).toBe('6232');
+      expect((segundo as { codigo: string }).codigo).toBe('6233');
+      expect(cantidad).toBe(1);
+      expect(exito()?.textContent).toContain('2x1: Base en Polvo – Tono 1 + Base en Polvo – Tono 2');
     });
 
     it('REV2: debajo de cada página van sus productos; tocar uno abre su tarjeta', async () => {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { enDolares } from '../../../carrito/presentacion/vista-carrito';
-import { BotonColocado, BotonPedir, recorteDe } from '../../dominio/pedir-revista';
+import { BotonColocado, BotonPedir, paginaDeFoto, recorteDe } from '../../dominio/pedir-revista';
 import { FotoRecorteComponent } from './foto-recorte.component';
 
 /**
@@ -18,10 +18,18 @@ import { FotoRecorteComponent } from './foto-recorte.component';
 export class ProductosPaginaComponent {
   readonly numero = input.required<number>();
   readonly imagen = input<string | null>(null);
+  /** D-169: la imagen de otra página, para la foto que sale de allí (la bolsa de regalo). */
+  readonly imagenDe = input<(pagina: number) => string | null>(() => null);
   readonly botones = input<readonly BotonColocado[]>([]);
   readonly pedir = output<BotonPedir>();
 
   protected readonly recorteDe = recorteDe;
+
+  /** La imagen de donde sale la foto del botón: esta página o, si es otra, la de esa página. */
+  protected fotoDe(boton: BotonPedir): string | null {
+    const pagina = paginaDeFoto(boton);
+    return pagina === this.numero() ? this.imagen() : this.imagenDe()(pagina);
+  }
 
   protected precioDe(boton: BotonPedir): string {
     return enDolares(boton.opciones[0].precio);
