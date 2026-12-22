@@ -25,7 +25,7 @@
 .rapida__catalogo,
 .rapida__normal,
 .rapida__etiqueta-precio,
-.rapida__precio,
+.rapida__precio-fila,
 .rapida__nota {
   margin: 0;
 }
@@ -50,6 +50,13 @@
 .rapida__etiqueta-precio {
   font-size: var(--cs-texto-sm);
   font-weight: 700;
+}
+
+.rapida__precio-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-espacio-2);
 }
 
 .rapida__precio {

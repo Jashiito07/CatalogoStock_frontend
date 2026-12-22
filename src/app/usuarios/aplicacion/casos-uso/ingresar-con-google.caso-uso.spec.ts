@@ -64,6 +64,14 @@ describe('IngresarConGoogle (D-83, D-85; contrato google-y-verificacion)', () =>
     expect(almacen.guardada).toEqual(SESION_CORREO_VERIFICADO);
   });
 
+  it('D-183: 409 CUENTA_CON_CLAVE_PROPIA devuelve el correo para pedir la clave', async () => {
+    const { api, caso } = preparar();
+    api.ingresarConGoogle.mockRejectedValue(
+      new ErrorApi(409, 'CUENTA_CON_CLAVE_PROPIA', 'x', { correo: 'ana.google@gmail.com' }),
+    );
+    await expect(caso.ejecutar()).resolves.toEqual({ tipo: 'clavePropia', correo: 'ana.google@gmail.com' });
+  });
+
   it('cuenta nueva: 422 REGISTRO_INCOMPLETO pide completar con el nombre y el correo de Google', async () => {
     const { api, almacen, caso } = preparar();
     api.ingresarConGoogle.mockRejectedValue(

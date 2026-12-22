@@ -45,7 +45,13 @@ export const RESPUESTA_AYUDA = respuesta([
   'Prueba con «¿Cuánto cuesta el labial mate?», «¿Qué hay de Yanbal en stock?», «Perfumes hasta $50» o el código de un catálogo.',
   'También te guío para hacer un pedido, pagar, pedir por encargo, cancelar o cambiar tu clave.',
 ]);
-export const RESPUESTA_SALUDO = respuesta(['¡Hola! ¿Qué producto buscas? Dime su nombre, la marca o el código.']);
+/** D-182: saluda con el primer nombre del Cliente. */
+export function respuestaSaludo(nombre: string | null): Respuesta {
+  const primero = nombre?.trim().split(/\s+/)[0] ?? '';
+  return respuesta([
+    `¡Hola${primero === '' ? '' : `, ${primero}`}! ¿Qué producto buscas? Dime su nombre, la marca o el código.`,
+  ]);
+}
 /** Recomendar está fuera del alcance: se invita a buscar por un dato concreto. */
 export const RESPUESTA_RECOMENDACION = respuesta([
   'No doy opiniones ni recomendaciones: solo te muestro los datos del catálogo.',
@@ -114,7 +120,8 @@ export function agrupar(fichas: readonly Ficha[]): TarjetaChat[] {
 
 function textoPrecio(ficha: Ficha, titulo: string): string {
   if (ficha.precio === null) return `No tengo un precio vigente de «${titulo}», porque ahora no está disponible.`;
-  const normal = ficha.precioNormal === null ? '' : ` (precio normal ${precioEnTexto(ficha.precioNormal)})`;
+  const descuento = ficha.precioNormal?.porcentajeDeDescuento(ficha.precio) ?? null;
+  const normal = ficha.precioNormal === null ? '' : ` (precio normal ${precioEnTexto(ficha.precioNormal)}${descuento === null ? '' : `, ${descuento} % de descuento`})`;
   const fuente = ficha.origen === 'ENCARGO' ? `, según el catálogo ${ficha.catalogoNombre}` : '';
   return [`«${titulo}» cuesta ${precioEnTexto(ficha.precio)}${normal}${fuente}.`, ficha.nota ?? '', PRECIO_REFERENCIAL]
     .filter((p) => p !== '')

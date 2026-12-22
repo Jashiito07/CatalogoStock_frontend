@@ -62,6 +62,18 @@ describe('Dinero', () => {
     });
   });
 
+  it('D-182: el descuento sale como lo imprime la revista (múltiplos de 5 %) o el entero más cercano', () => {
+    const descuento = (normal: string, precio: string) =>
+      Dinero.desdeTexto(normal).porcentajeDeDescuento(Dinero.desdeTexto(precio));
+    expect(descuento('19.00', '9.50')).toBe(50);
+    expect(descuento('58.00', '46.00')).toBe(20);
+    expect(descuento('49.00', '29.00')).toBe(40);
+    expect(descuento('21.00', '11.50')).toBe(45);
+    expect(descuento('39.99', '36.99')).toBe(8);
+    expect(descuento('10.00', '10.00')).toBeNull();
+    expect(descuento('10.00', '12.00')).toBeNull();
+  });
+
   it('FID (D-100): porcentaje redondea al centavo como el servidor y la resta no baja de cero', () => {
     expect(Dinero.desdeTexto('19.99').porcentaje(35).aTexto()).toBe('7.00');
     expect(Dinero.desdeTexto('12.50').porcentaje(35).aTexto()).toBe('4.38');

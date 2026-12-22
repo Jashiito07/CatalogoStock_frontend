@@ -89,6 +89,15 @@ const SINONIMOS: readonly (readonly [RegExp, string])[] = [
   [/\bmascaras? (de|para) (las )?pestanas\b/g, 'rimel'],
 ];
 
+/** Todo el mensaje es una despedida («chao», «adiós, gracias», «salir»); «salir de mi cuenta» no lo es. */
+const DESPEDIDA =
+  /^((ok|okey|listo|bueno|ya|gracias|muchas|mil) )*(cha+[ou]+|adio+s+|bye|salir|salir del chat(bot)?|quiero salir|hasta (luego|pronto|manana)|nos vemos)( (chao|adios|bye|gracias|muchas|por todo))*$/;
+
+/** D-186: el Cliente se despide y el chat se cierra. */
+export function esDespedida(texto: string): boolean {
+  return DESPEDIDA.test(normalizarTexto(texto));
+}
+
 /** Pide ver primero lo de menor precio. */
 const BARATO = /^(barat|economic)[oa]s?$/;
 

@@ -1,3 +1,4 @@
+import { textoRegalo } from '../../carrito/presentacion/vista-carrito';
 import { Dinero } from '../../compartido/dominio/dinero';
 import { esCancelable, EstadoPedido, ETIQUETAS_ESTADO, LineaPedido, lineasPorDecidir, PedidoApp } from '../dominio/pedido';
 
@@ -24,6 +25,8 @@ export interface VistaLineaPedido {
   readonly porDecidir: boolean;
   readonly nombre: string;
   readonly detalle: string;
+  /** D-182: «Incluye gratis: …»; `null` si no trae nada. */
+  readonly regalo: string | null;
   readonly total: string;
   readonly aviso: string | null;
   readonly cambioPrecio: string | null;
@@ -45,6 +48,8 @@ export interface VistaPedido {
   readonly inmediata: readonly VistaLineaPedido[];
   readonly encargo: readonly VistaLineaPedido[];
   readonly nota: string | null;
+  /** D-184: «María López · +593… · Manta»; `null` si lo recibe quien lo hizo. */
+  readonly recibe: string | null;
   readonly enRevision: boolean;
   readonly notaRevision: string | null;
   /** RN-06 / CA-16: aún no llega al servidor. */
@@ -74,6 +79,7 @@ function linea(pedido: PedidoApp, l: LineaPedido): VistaLineaPedido {
     porDecidir,
     nombre: l.nombre,
     detalle: `${l.cantidad} × ${l.precioUnitario === null ? 'precio por confirmar' : enDolares(l.precioUnitario)}${codigos}`,
+    regalo: textoRegalo(l.regalo ?? null, l.cantidad),
     total: enDolares(l.total),
     aviso:
       l.senal === 'SIN_STOCK'
@@ -103,6 +109,9 @@ export function aVistaPedido(pedido: PedidoApp): VistaPedido {
     inmediata: pedido.lineas.filter((l) => l.tipo === 'INMEDIATA').map((l) => linea(pedido, l)),
     encargo: pedido.lineas.filter((l) => l.tipo === 'ENCARGO').map((l) => linea(pedido, l)),
     nota: pedido.nota,
+    recibe: pedido.destinatario
+      ? [pedido.destinatario.nombre, pedido.destinatario.telefono, pedido.destinatario.ciudad].join(' · ')
+      : null,
     enRevision: pedido.enRevision,
     notaRevision: pedido.notaRevision,
     pendienteEnvio: pedido.envio === 'PENDIENTE',

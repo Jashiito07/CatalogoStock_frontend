@@ -15,6 +15,7 @@ export function mensajeDelPedido(pedido: PedidoApp, tienda: string | null): stri
     const origen = linea.tipo === 'ENCARGO' ? ' · por encargo' : '';
     const precio = linea.precioUnitario === null ? 'sin precio' : dolares(linea.total);
     lineas.push(`• ${linea.cantidad} × ${linea.nombre}${codigos}${origen} — ${precio}`);
+    if (linea.regalo) lineas.push(`   🎁 Incluye gratis: ${linea.cantidad > 1 ? `${linea.cantidad} × ` : ''}${linea.regalo}`);
   }
   lineas.push('');
   if (!pedido.descuentoPromociones.esCero()) lineas.push(`Desct. por promociones: −${dolares(pedido.descuentoPromociones)}`);
@@ -26,6 +27,10 @@ export function mensajeDelPedido(pedido: PedidoApp, tienda: string | null): stri
     );
   }
   lineas.push(`Total estimado: ${dolares(pedido.total)}`);
+  if (pedido.destinatario) {
+    const { nombre, telefono, ciudad } = pedido.destinatario;
+    lineas.push(`Es para otra persona: ${nombre}, ${telefono}, ${ciudad} (Ecuador)`);
+  }
   if (pedido.nota) lineas.push(`Nota: ${pedido.nota}`);
   lineas.push('', '¿Me confirmas disponibilidad y la entrega? Gracias.');
   return lineas.join('\n');

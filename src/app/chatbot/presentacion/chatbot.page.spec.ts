@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { BehaviorSubject } from 'rxjs';
 
@@ -65,6 +65,32 @@ describe('ChatbotPage (F10)', () => {
     fixture.detectChanges();
     return { fixture, raiz, gestor, estado, parametros, abrirEnlace, actualizar, refrescar, preguntar };
   }
+
+  it('D-182: saluda con el nombre y «Limpiar» se puede deshacer', async () => {
+    const { fixture, raiz, preguntar } = await montar();
+    expect(raiz.querySelector('#chat-limpiar')).toBeNull();
+    await preguntar('Hola');
+    const nombre = SESION_CORREO_VERIFICADO.usuario.nombre.split(' ')[0];
+    expect(raiz.querySelector('.chat__respuesta')?.textContent).toContain(`¡Hola, ${nombre}!`);
+
+    raiz.querySelector<HTMLButtonElement>('#chat-limpiar')!.click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('.chat__turno')).toBeNull();
+    raiz.querySelector<HTMLButtonElement>('#chat-deshacer')!.click();
+    fixture.detectChanges();
+    expect(raiz.querySelectorAll('.chat__turno')).toHaveLength(1);
+    expect(raiz.querySelector('#chat-deshacer')).toBeNull();
+  });
+
+  it('D-186: «chao» se despide y lleva a Inicio, sin buscar un producto', async () => {
+    const { raiz, preguntar } = await montar();
+    const ir = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const avisar = vi.spyOn(TestBed.inject(MessageService), 'add');
+    await preguntar('Chao');
+    expect(ir).toHaveBeenCalledWith('/inicio');
+    expect(avisar.mock.calls[0]?.[0].summary).toContain('¡Hasta pronto, ');
+    expect(raiz.querySelector('.chat__turno')).toBeNull();
+  });
 
   it('responde en la conversación y limpia el campo', async () => {
     const { raiz, preguntar } = await montar();

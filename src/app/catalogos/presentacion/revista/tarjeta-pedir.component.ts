@@ -17,7 +17,7 @@ import { Select } from 'primeng/select';
 
 import { CANTIDAD_MAXIMA, CANTIDAD_MINIMA, limitarCantidad } from '../../../carrito/dominio/carrito';
 import { CarritoEnPantalla } from '../../../carrito/presentacion/carrito-en-pantalla';
-import { enDolares } from '../../../carrito/presentacion/vista-carrito';
+import { enDolares, textoDescuento } from '../../../carrito/presentacion/vista-carrito';
 import {
   AVISO_POR_ENCARGO,
   CodigoEncargo,
@@ -27,7 +27,7 @@ import {
   otraParteDe,
   partesDelSet,
 } from '../../dominio/codigo-encargo';
-import { BotonPedir, etiquetaEn, partesDelNombre, recorteDe } from '../../dominio/pedir-revista';
+import { BotonPedir, etiquetaEn, fotoPropiaDe, partesDelNombre, recorteDe } from '../../dominio/pedir-revista';
 import { FotoRecorteComponent } from './foto-recorte.component';
 import { MuestrasTonoComponent, MuestraTono } from './muestras-tono.component';
 
@@ -108,6 +108,7 @@ export class TarjetaPedirComponent {
 
   protected readonly etiquetaElegida = computed(() => etiquetaEn(this.boton(), this.elegido()));
   protected readonly recorte = computed(() => recorteDe(this.boton(), this.seleccion() ?? undefined));
+  protected readonly propia = computed(() => fotoPropiaDe(this.boton(), this.seleccion() ?? undefined));
 
   /**
    * El código tal como está en su página principal: en otra página donde se repite (D-138) cambia su
@@ -158,6 +159,7 @@ export class TarjetaPedirComponent {
     const normal = this.elegido().precioNormal;
     return normal === null ? null : enDolares(normal);
   });
+  protected readonly descuento = computed(() => textoDescuento(this.elegido().precioNormal, this.elegido().precio));
   /** D-103: lo que incluye un set con un solo código. */
   protected readonly partes = computed(() => partesDelSet(this.elegido().nombre));
 

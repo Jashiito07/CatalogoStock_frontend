@@ -9,6 +9,7 @@ import { IngresarConGoogle } from '../aplicacion/casos-uso/ingresar-con-google.c
 import { ErrorGoogleCancelado, ErrorGoogleNoDisponible } from '../dominio/errores';
 import { mensajeDeError } from '../dominio/mensajes-error';
 import { primerNombre } from '../dominio/sesion';
+import { MOTIVO_CLAVE_PROPIA } from './motivos-ingreso';
 import { RegistroGoogleEnCurso } from './registro-google-en-curso';
 
 /**
@@ -93,6 +94,11 @@ export class BotonGoogleComponent {
       if (resultado.tipo === 'completar') {
         this.enCurso.pendiente.set(resultado.pendiente);
         await this.router.navigateByUrl('/completar-registro');
+        return;
+      }
+      if (resultado.tipo === 'clavePropia') {
+        this.enCurso.correoConClave.set(resultado.correo);
+        await this.router.navigate(['/ingreso'], { queryParams: { motivo: MOTIVO_CLAVE_PROPIA } });
         return;
       }
       this.mensajes.add({

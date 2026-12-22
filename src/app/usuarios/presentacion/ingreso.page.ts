@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  effect,
   ElementRef,
   inject,
   signal,
@@ -33,6 +34,8 @@ import {
   normalizarCorreo,
 } from '../dominio/validaciones-usuario';
 import { MOTIVO_SESION_EXPIRADA } from '../infraestructura/interceptor-autenticacion';
+import { MOTIVO_CLAVE_PROPIA, TEXTO_CLAVE_PROPIA } from './motivos-ingreso';
+import { RegistroGoogleEnCurso } from './registro-google-en-curso';
 import { marcarErrorServidor, mensajeDeControl, reglaDominio } from './validadores-formulario';
 
 /** Motivo con el que el registro envía aquí si la cuenta se creó pero no se pudo ingresar. */
@@ -113,6 +116,21 @@ export class IngresoPage {
     { initialValue: null },
   );
 
+  private readonly google = inject(RegistroGoogleEnCurso);
+
+  constructor() {
+    // D-183: la cuenta de Google tiene clave propia: se escribe su correo y falta la clave.
+    effect(() => {
+      const correo = this.google.correoConClave();
+      if (correo === null) return;
+      this.google.correoConClave.set(null);
+      this.errorGeneral.set(null);
+      this.sinCuenta.set(false);
+      this.formulario.reset({ correo, clave: '' });
+      this.enviado.set(false);
+    });
+  }
+
   protected errorDe(campo: CampoIngreso): string | null {
     const control = this.formulario.controls[campo];
     return control.touched || this.enviado() ? mensajeDeControl(control) : null;
@@ -191,6 +209,9 @@ export class IngresoPage {
     }
     if (motivo === MOTIVO_CLAVE_RESTABLECIDA) {
       return { severidad: 'success', texto: TEXTO_CLAVE_RESTABLECIDA };
+    }
+    if (motivo === MOTIVO_CLAVE_PROPIA) {
+      return { severidad: 'warn', texto: TEXTO_CLAVE_PROPIA };
     }
     return null;
   }

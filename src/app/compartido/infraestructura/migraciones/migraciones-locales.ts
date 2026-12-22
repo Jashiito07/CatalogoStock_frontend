@@ -247,4 +247,11 @@ export const MIGRACIONES_LOCALES: readonly MigracionLocal[] = [
     nombre: '014-muestra-codigos',
     sentencias: [`ALTER TABLE codigos_encargo ADD COLUMN muestra TEXT`],
   },
+  {
+    // D-187: ruta de la foto que subió el Vendedor para el cuadro de «Pedir»; NULL = recorte de la
+    // página. Se llena al volver a descargar el índice.
+    version: 15,
+    nombre: '015-foto-codigos',
+    sentencias: [`ALTER TABLE codigos_encargo ADD COLUMN foto TEXT`],
+  },
 ];

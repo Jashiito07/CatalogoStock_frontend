@@ -72,6 +72,7 @@ export const CODIGOS_ERROR = {
   correoNoDisponible: 'CORREO_NO_DISPONIBLE',
   // google-y-verificacion.md (D-83, D-84).
   registroIncompleto: 'REGISTRO_INCOMPLETO',
+  cuentaConClavePropia: 'CUENTA_CON_CLAVE_PROPIA',
   tokenGoogleInvalido: 'TOKEN_GOOGLE_INVALIDO',
   correoGoogleNoVerificado: 'CORREO_GOOGLE_NO_VERIFICADO',
   googleNoConfigurado: 'GOOGLE_NO_CONFIGURADO',

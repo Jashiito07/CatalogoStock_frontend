@@ -31,17 +31,22 @@ import { precioEnTexto } from '../../productos/dominio/producto';
 import { EstadoCatalogoLocal } from '../../productos/presentacion/estado-catalogo-local';
 import { aVistaProducto } from '../../productos/presentacion/vista-producto';
 import { CATALOGO_LOCAL, FOTOS_LOCALES } from '../../productos/productos.providers';
+import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
+import { primerNombre } from '../../usuarios/dominio/sesion';
 import { API_TIENDA } from '../../usuarios/usuarios.providers';
 import { OrigenFicha } from '../dominio/ficha';
-import { LARGO_MAXIMO_PREGUNTA } from '../dominio/pregunta';
+import { esDespedida, LARGO_MAXIMO_PREGUNTA } from '../dominio/pregunta';
 import { AccionChat } from '../dominio/respuesta';
-import { ConversacionChatbot } from './conversacion-chatbot';
+import { ConversacionChatbot, Turno } from './conversacion-chatbot';
 
 const ESTADOS: Readonly<Record<OrigenFicha, VistaEstado>> = {
   STOCK: { texto: 'En stock', icono: 'pi pi-check-circle', tipo: 'ok' },
   ENCARGO: { texto: 'Por encargo', icono: 'pi pi-clock', tipo: 'info' },
   NO_DISPONIBLE: { texto: 'No disponible', icono: 'pi pi-ban', tipo: 'warn' },
 };
+
+/** D-182: lo que dura «Deshacer» después de limpiar. */
+const ESPERA_DESHACER_MS = 8000;
 
 /** Pantallas a las que lleva una respuesta. */
 const ENLACES: Readonly<
@@ -92,6 +97,7 @@ export class ChatbotPage {
   private readonly conectividad = inject(CONECTIVIDAD);
   private readonly tienda = inject(API_TIENDA);
   private readonly abrirEnlace = inject(ABRIR_ENLACE);
+  private readonly gestor = inject(GestorSesion);
   private readonly mensajes = inject(MessageService);
   private readonly router = inject(Router);
   private readonly ubicacion = inject(Location);
@@ -104,15 +110,40 @@ export class ChatbotPage {
   protected readonly texto = signal('');
   protected readonly seleccionado = signal<VistaProducto | null>(null);
   protected readonly hojaAbierta = signal(false);
+  /** Lo que se acaba de limpiar, mientras se puede deshacer. */
+  protected readonly borrados = signal<readonly Turno[] | null>(null);
+  private reloj: ReturnType<typeof setTimeout> | undefined;
   private readonly lista = viewChild<ElementRef<HTMLElement>>('lista');
 
   /** Se pide al entrar: así WhatsApp se abre en el mismo toque (Safari bloquea lo que se abre después). */
   private contacto: { readonly numero: string | null; readonly tienda: string | null } | null = null;
 
   constructor() {
+    const alSalir = inject(DestroyRef);
+    alSalir.onDestroy(() => clearTimeout(this.reloj));
     inject(ActivatedRoute)
-      .queryParamMap.pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .queryParamMap.pipe(takeUntilDestroyed(alSalir))
       .subscribe((parametros) => void this.elegir(parametros.get('producto')));
+  }
+
+  ionViewWillLeave(): void {
+    this.olvidarBorrados();
+  }
+
+  protected limpiar(): void {
+    this.olvidarBorrados();
+    this.borrados.set(this.conversacion.limpiar());
+    this.reloj = setTimeout(() => this.borrados.set(null), ESPERA_DESHACER_MS);
+  }
+
+  protected deshacer(): void {
+    this.conversacion.restaurar(this.borrados() ?? []);
+    this.olvidarBorrados();
+  }
+
+  private olvidarBorrados(): void {
+    clearTimeout(this.reloj);
+    this.borrados.set(null);
   }
 
   ionViewWillEnter(): void {
@@ -144,10 +175,23 @@ export class ChatbotPage {
   protected async enviar(texto = this.texto()): Promise<void> {
     if (texto.trim() === '' || this.conversacion.ocupado()) return;
     this.texto.set('');
+    if (esDespedida(texto)) return this.despedirse();
     const respondida = this.conversacion.preguntar(texto);
     this.mostrarUltima();
     await respondida;
     this.mostrarUltima();
+  }
+
+  /** D-186: «chao», «adiós» o «salir» cierran el chat y llevan a Inicio; la conversación se conserva. */
+  private async despedirse(): Promise<void> {
+    const usuario = this.gestor.actual()?.usuario;
+    this.mensajes.add({
+      severity: 'success',
+      summary: usuario ? `¡Hasta pronto, ${primerNombre(usuario)}!` : '¡Hasta pronto!',
+      detail: 'Cuando quieras, vuelve a «Pregúntame».',
+      life: 4000,
+    });
+    await this.router.navigateByUrl('/inicio');
   }
 
   private mostrarUltima(): void {

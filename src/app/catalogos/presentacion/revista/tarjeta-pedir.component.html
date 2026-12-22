@@ -5,6 +5,7 @@
       class="tarjeta__foto"
       [imagen]="imagenPagina()"
       [recorte]="recorte()"
+      [propia]="propia()"
       [descripcion]="'Foto de ' + boton().nombre"
     />
     <div class="tarjeta__datos">
@@ -18,6 +19,9 @@
             [attr.aria-label]="'Precio normal ' + normal"
             >{{ normal }}</s
           >
+        }
+        @if (descuento(); as texto) {
+          <span class="cs-descuento" data-prueba="descuento">{{ texto }}</span>
         }
       </div>
       <div class="tarjeta__etiquetas">

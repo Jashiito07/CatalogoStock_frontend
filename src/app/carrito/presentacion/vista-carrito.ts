@@ -23,6 +23,17 @@ export function enDolares(monto: Dinero): string {
   return `$${monto.aTexto()}`;
 }
 
+/** D-182: «50 % dscto.» junto al precio; `null` si no hay precio normal más alto. */
+export function textoDescuento(normal: Dinero | null, precio: Dinero): string | null {
+  const porcentaje = normal?.porcentajeDeDescuento(precio) ?? null;
+  return porcentaje === null ? null : `${porcentaje} % dscto.`;
+}
+
+/** D-182: «Incluye gratis: Jabón en Barra» (uno por unidad: «2 × …»). */
+export function textoRegalo(regalo: string | null, cantidad: number): string | null {
+  return regalo === null ? null : `Incluye gratis: ${cantidad > 1 ? `${cantidad} × ` : ''}${regalo}`;
+}
+
 export function aVistaLinea(linea: Linea<CopiaProducto>): VistaLinea {
   const cantidad = 'cantidad' in linea.item ? Number(linea.item.cantidad) : 1;
   return {
@@ -57,7 +68,11 @@ export interface VistaEncargo {
   readonly precio: string;
   /** D-93: precio normal tachado; `null` si no hay oferta. */
   readonly precioNormal: string | null;
+  /** D-182. */
+  readonly descuento: string | null;
   readonly total: string;
+  /** D-182: «Incluye gratis: Jabón en Barra, 90 g»; `null` si no trae nada gratis. */
+  readonly regalo: string | null;
   readonly dosPorUno: boolean;
   readonly cambioDePrecio: string | null;
   readonly noDisponible: string | null;
@@ -76,7 +91,9 @@ export function aVistaEncargo(linea: LineaEncargo): VistaEncargo {
     cantidad: item.cantidad,
     precio: enDolares(linea.precioActual),
     precioNormal: linea.precioNormalActual === null ? null : enDolares(linea.precioNormalActual),
+    descuento: textoDescuento(linea.precioNormalActual, linea.precioActual),
     total: enDolares(linea.total),
+    regalo: textoRegalo(linea.regalo ?? null, item.cantidad),
     dosPorUno: item.dosPorUno,
     cambioDePrecio:
       linea.precioAnterior === null ? null : `El precio cambió (antes ${enDolares(linea.precioAnterior)})`,

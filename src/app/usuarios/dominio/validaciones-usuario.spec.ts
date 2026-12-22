@@ -62,7 +62,13 @@ describe('Validaciones de usuario (contrato de usuarios, RNF-03)', () => {
       expect(normalizarTelefono('+593 99 123 4567')).toBe('+593991234567');
     });
 
-    it.each(['052123456', '09912345', '09912345678', '+14155552671', '+593521234567', 'abc'])(
+    it('D-184: acepta números de otros países con su código', () => {
+      expect(normalizarTelefono('+34 612 345 678')).toBe('+34612345678');
+      expect(normalizarTelefono('0034 612-345-678')).toBe('+34612345678');
+      expect(normalizarTelefono('00593991234567')).toBe('+593991234567');
+    });
+
+    it.each(['052123456', '09912345', '09912345678', '34612345678', '+3461234', '+593521234567', 'abc'])(
       'rechaza «%s» (fijo, longitud o país distinto)',
       (telefono) => expect(esTelefonoValido(telefono)).toBe(false),
     );
@@ -138,7 +144,7 @@ describe('Validaciones de usuario (contrato de usuarios, RNF-03)', () => {
       expect(errores).toEqual({
         nombre: 'Ingrese su nombre (2 a 100 caracteres).',
         correo: 'Ingrese un correo válido.',
-        telefono: 'Ingrese un celular de Ecuador válido, por ejemplo 0991234567.',
+        telefono: MENSAJES_VALIDACION.telefono,
         clave: 'La clave debe tener entre 8 y 72 caracteres, con letras y números.',
         fechaNacimiento: 'Ingresa tu fecha de nacimiento.',
       });

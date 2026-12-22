@@ -35,7 +35,8 @@
       <section class="cs-tarjeta registro__opcion" aria-labelledby="registro-opcion-google">
         <h2 id="registro-opcion-google" class="registro__opcion-titulo">Con mi cuenta de Google</h2>
         <p class="cs-ayuda">
-          Entras con la misma cuenta de tu correo, sin otra clave que recordar. Google confirma que
+          Entras con la misma cuenta de tu correo, sin otra clave que recordar (si luego creas una, la
+          pediremos). Google confirma que
           eres tú: nosotros nunca vemos tu contraseña.
         </p>
         <app-boton-google [separador]="false" />
@@ -108,7 +109,7 @@
             id="registro-telefono"
             type="tel"
             inputmode="tel"
-            autocomplete="tel-national"
+            autocomplete="tel"
             placeholder="0991234567"
             formControlName="telefono"
             [fluid]="true"
@@ -116,7 +117,8 @@
             aria-describedby="registro-telefono-ayuda"
           />
           <p id="registro-telefono-ayuda" class="cs-ayuda">
-            Celular de Ecuador. Lo usaremos para coordinar tus pedidos por WhatsApp.
+            Lo usaremos para coordinar tus pedidos por WhatsApp. Si es de otro país, escribe el signo + y su código, por ejemplo +34 612 345 678. Entregamos
+            únicamente en Ecuador.
           </p>
           @if (errorDe('telefono'); as mensaje) {
             <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
