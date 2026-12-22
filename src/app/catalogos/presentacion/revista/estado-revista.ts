@@ -19,7 +19,7 @@ export interface PestanaMarca {
 export type CargaRevista = 'cargando' | 'lista' | 'noLista' | 'sinConexion' | 'error';
 
 /** Cuántas páginas grandes se guardan en memoria a la vez (las más recientes). */
-export const MAXIMO_PAGINAS_EN_MEMORIA = 12;
+export const MAXIMO_PAGINAS_EN_MEMORIA = 16;
 /** Miniaturas que se piden a la vez. */
 const MINIATURAS_A_LA_VEZ = 4;
 
@@ -96,6 +96,8 @@ export class EstadoRevista {
     if (this.catalogoId !== catalogoId) this.olvidar();
     this.catalogoId = catalogoId;
     this.carga.set('cargando');
+    // Se pregunta antes de guardar el índice: son miles de códigos y la base del celular atiende en orden.
+    const consultaGuardada = this.gestion.revistaGuardada(catalogoId).catch(() => null);
     // La revista se ve con conexión: se aprovecha para traer el índice de códigos al día.
     this.indiceAlDia = this.indice.actualizar().catch(() => null);
     void this.leerCodigos(catalogoId);
@@ -116,7 +118,7 @@ export class EstadoRevista {
         );
       })
       .catch(() => undefined);
-    const guardada = await this.gestion.revistaGuardada(catalogoId).catch(() => null);
+    const guardada = await consultaGuardada;
     if (guardada !== null && guardada.paginas !== null) {
       this.guardada.set(guardada);
       if (this.catalogo() === null) this.catalogo.set(guardada);
@@ -137,6 +139,18 @@ export class EstadoRevista {
     } catch (error) {
       this.carga.set(error instanceof ErrorSinConexion ? 'sinConexion' : 'error');
     }
+  }
+
+  /**
+   * D-176: deslizar hacia abajo trae los códigos (botones, nombres y precios) sin quitar las páginas
+   * de la pantalla, y vuelve a pedir las que habían fallado.
+   */
+  async refrescar(): Promise<boolean> {
+    this.fallidas.set(new Set());
+    const descarga = this.indice.actualizar().catch(() => null);
+    this.indiceAlDia = descarga;
+    await this.leerCodigos(this.catalogoId);
+    return (await descarga) !== null;
   }
 
   /** REV2: al pasar a la revista de otra marca se sueltan las imágenes y los códigos de la anterior. */

@@ -104,3 +104,21 @@
   line-clamp: 3;
   -webkit-box-orient: vertical;
 }
+
+/* D-177: celular acostado: la foto a un lado, para que los botones se vean sin deslizar. */
+@container (max-height: 500px) {
+  .rapida {
+    justify-content: center;
+    min-height: 13rem;
+    padding-left: 13.5rem;
+  }
+
+  .rapida__foto {
+    position: absolute;
+    top: 50%;
+    left: var(--cs-espacio-3);
+    width: 11rem;
+    margin: 0;
+    transform: translateY(-50%);
+  }
+}

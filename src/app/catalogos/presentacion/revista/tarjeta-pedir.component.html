@@ -113,7 +113,7 @@
           optionLabel="etiqueta"
           optionValue="codigo"
           placeholder="Elige el otro producto"
-          appendTo="body"
+          [appendTo]="girada() ? 'self' : 'body'"
           [ngModel]="codigoOtraParte()"
           (ngModelChange)="codigoOtraParte.set($event)"
           [fluid]="true"
