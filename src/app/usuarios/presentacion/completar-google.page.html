@@ -28,21 +28,13 @@
 
         <div class="cs-campo">
           <label for="completar-telefono">Celular <span class="cs-obligatorio" aria-hidden="true">*</span></label>
-          <input
-            pInputText
-            id="completar-telefono"
-            type="tel"
-            inputmode="tel"
-            autocomplete="tel"
-            placeholder="0991234567"
+          <app-campo-celular
+            idCampo="completar-telefono"
             formControlName="telefono"
-            [fluid]="true"
             [invalid]="!!errorDe('telefono')"
+            descritoPor="completar-telefono-ayuda"
           />
-          <p class="cs-ayuda">
-            Lo usaremos para coordinar tus pedidos por WhatsApp. Si es de otro país, escribe el signo + y su código, por ejemplo +34 612 345 678. Entregamos
-            únicamente en Ecuador.
-          </p>
+          <p id="completar-telefono-ayuda" class="cs-ayuda">Elige tu país y escribe tu número. Lo usaremos para coordinar tus pedidos por WhatsApp. Entregamos únicamente en Ecuador.</p>
           @if (errorDe('telefono'); as mensaje) {
             <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
           }

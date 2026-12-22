@@ -24,22 +24,8 @@
 @switch (etapa()) {
   @case ('ELEGIR') {
     <p-card class="pago" data-prueba="pago-elegir">
-      <h2 class="pago__titulo">Pagar</h2>
-      <p class="cs-ayuda">
-        Paga por transferencia bancaria. Verás las cuentas de tu vendedor y luego subes la foto del comprobante.
-      </p>
-      <button
-        pButton
-        type="button"
-        id="pago-transferencia"
-        [rounded]="true"
-        [fluid]="true"
-        [loading]="enviando()"
-        (click)="pagarPorTransferencia()"
-      >
-        <i class="pi pi-building-columns" aria-hidden="true"></i>
-        Pagar por transferencia
-      </button>
+      <h2 class="pago__titulo">¿Cómo quieres pagar?</h2>
+      <ng-container [ngTemplateOutlet]="opciones" />
     </p-card>
   }
   @case ('REGISTRAR') {
@@ -102,7 +88,7 @@
         }
       </div>
       <div class="pago__campo">
-        <label for="pago-referencia">Número de referencia o comprobante</label>
+        <label for="pago-referencia">Número de referencia <span class="cs-ayuda">(opcional)</span></label>
         <input
           pInputText
           id="pago-referencia"
@@ -146,6 +132,17 @@
         @if (errores().comprobante; as mensaje) {
           <small class="pago__error" role="alert">{{ mensaje }}</small>
         }
+        <!-- D-194: solo avisa; el comprobante se puede enviar igual. -->
+        <div [hidden]="avisoComprobante() === null">
+          <p-message
+            severity="warn"
+            icon="pi pi-exclamation-triangle"
+            role="status"
+            [attr.data-prueba]="avisoComprobante() === null ? null : 'pago-aviso-comprobante'"
+          >
+            {{ avisoComprobante() }}
+          </p-message>
+        </div>
       </div>
       <p class="cs-ayuda">Tu pago quedará en revisión hasta que tu vendedor confirme que recibió el dinero.</p>
       <button
@@ -160,24 +157,68 @@
         <i class="pi pi-send" aria-hidden="true"></i>
         Enviar comprobante
       </button>
+      @if (puedeEfectivo()) {
+        <button
+          pButton
+          type="button"
+          id="pago-cambiar-efectivo"
+          class="pago__cambiar"
+          [text]="true"
+          [fluid]="true"
+          [loading]="eligiendo() === 'EFECTIVO'"
+          (click)="pagarEnEfectivo()"
+        >
+          <i class="pi pi-money-bill" aria-hidden="true"></i>
+          Prefiero pagar en efectivo al recibir
+        </button>
+      }
     </p-card>
   }
   @case ('RECHAZADO') {
-    <button
-      pButton
-      type="button"
-      id="pago-reintentar"
-      [rounded]="true"
-      [fluid]="true"
-      [loading]="enviando()"
-      (click)="pagarPorTransferencia()"
-    >
-      <i class="pi pi-refresh" aria-hidden="true"></i>
-      Volver a pagar
-    </button>
+    <p-card class="pago" data-prueba="pago-reintentar">
+      <h2 class="pago__titulo">Vuelve a pagar</h2>
+      <ng-container [ngTemplateOutlet]="opciones" />
+    </p-card>
   }
 }
 
+<ng-template #opciones>
+  <div class="pago__opciones">
+    <button
+      pButton
+      type="button"
+      id="pago-transferencia"
+      [rounded]="true"
+      [fluid]="true"
+      [loading]="eligiendo() === 'TRANSFERENCIA'"
+      (click)="pagarPorTransferencia()"
+    >
+      <i class="pi pi-building-columns" aria-hidden="true"></i>
+      Pagar por transferencia
+    </button>
+    <p class="cs-ayuda">Verás las cuentas de tu vendedor y luego subes la foto del comprobante.</p>
+    @if (puedeEfectivo()) {
+      <button
+        pButton
+        type="button"
+        id="pago-efectivo"
+        [outlined]="true"
+        [rounded]="true"
+        [fluid]="true"
+        [loading]="eligiendo() === 'EFECTIVO'"
+        (click)="pagarEnEfectivo()"
+      >
+        <i class="pi pi-money-bill" aria-hidden="true"></i>
+        Pagar en efectivo al recibir
+      </button>
+      <p class="cs-ayuda">Tu vendedor debe aceptarlo antes de preparar tu pedido.</p>
+    } @else if (paraOtraPersona()) {
+      <p class="cs-ayuda" data-prueba="pago-solo-transferencia">
+        Como este pedido es para otra persona, se paga por transferencia.
+      </p>
+    }
+  </div>
+</ng-template>
 
 @if (pagos().length > 0 && etapa() !== 'SIN_PAGO' && etapa() !== 'CANCELADO') {
   <section class="pago__historial" aria-label="Pagos registrados">
@@ -185,12 +226,15 @@
     <ul>
       @for (pago of pagos(); track pago.id) {
         <li data-prueba="pago-historial">
-          <span>{{ pago.fecha }} · Ref. {{ pago.referencia }}</span>
+          <span>{{ pago.fecha }} · {{ detallePago(pago) }}</span>
           <span class="cs-cifra">{{ formatear(pago.monto) }}</span>
-          <p-tag
-            [value]="etiquetaEstado(pago.estado)"
-            [severity]="pago.estado === 'CONFIRMADO' ? 'success' : pago.estado === 'RECHAZADO' ? 'danger' : 'warn'"
-          />
+          <!-- D-191: cancelado antes de cobrar, ya no hay nada que pagar. -->
+          @if (!pago.porCobrar || etapa() !== 'CANCELADO') {
+            <p-tag
+              [value]="etiquetaEstado(pago)"
+              [severity]="pago.porCobrar ? 'info' : pago.estado === 'CONFIRMADO' ? 'success' : pago.estado === 'RECHAZADO' ? 'danger' : 'warn'"
+            />
+          }
         </li>
       }
     </ul>

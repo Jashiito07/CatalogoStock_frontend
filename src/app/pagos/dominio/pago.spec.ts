@@ -1,5 +1,10 @@
+import { pagoEfectivo, pagoServidor } from '../pruebas/dobles';
 import {
+  detallePago,
+  esPagoServidor,
+  esRevisionComprobante,
   etapaPago,
+  etiquetaEstadoPago,
   hoyEnEcuador,
   MENSAJE_COMPROBANTE_FALTA,
   MENSAJE_COMPROBANTE_TAMANIO,
@@ -45,6 +50,24 @@ describe('Pago en la app (F7, contrato pagos.md)', () => {
     expect(normalizarMonto('abc')).toBeNull();
     expect(validarReferencia('0012-34/5')).toBeNull();
     expect(validarReferencia('ab')).toBe(MENSAJE_REFERENCIA);
+    // D-193: opcional.
+    expect(validarReferencia('  ')).toBeNull();
+  });
+
+  it('D-191 / D-193: acepta pagos en efectivo y transferencias sin referencia', () => {
+    expect(esPagoServidor(pagoEfectivo({ porCobrar: true }))).toBe(true);
+    expect(esPagoServidor(pagoServidor({ referencia: null }))).toBe(true);
+    // Una transferencia siempre trae comprobante.
+    expect(esPagoServidor(pagoServidor({ comprobante: null }))).toBe(false);
+    expect(esPagoServidor({ ...pagoServidor(), metodo: 'OTRO' })).toBe(false);
+    expect([pagoEfectivo(), pagoServidor(), pagoServidor({ referencia: null })].map(detallePago)).toEqual([
+      'En efectivo',
+      'Ref. REF-123',
+      'Sin referencia',
+    ]);
+    expect(etiquetaEstadoPago(pagoEfectivo({ estado: 'CONFIRMADO', porCobrar: true }))).toBe('Pagas al recibir');
+    expect(esRevisionComprobante({ lectura: 'NO_PARECE', repetido: false })).toBe(true);
+    expect(esRevisionComprobante({ lectura: 'OTRA', repetido: false })).toBe(false);
   });
 
   it('la fecha usa el día de Ecuador y no puede ser futura', () => {

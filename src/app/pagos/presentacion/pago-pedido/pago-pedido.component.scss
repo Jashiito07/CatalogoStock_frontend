@@ -27,6 +27,21 @@ p-message {
   margin: 0 0 var(--cs-espacio-2);
 }
 
+.pago__opciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-2);
+
+  p {
+    margin: 0 0 var(--cs-espacio-2);
+    text-align: center;
+  }
+}
+
+.pago__cambiar {
+  margin-top: var(--cs-espacio-2);
+}
+
 .pago__cuentas,
 .pago__historial ul {
   display: flex;
