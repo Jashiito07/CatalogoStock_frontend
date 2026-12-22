@@ -179,7 +179,7 @@
 }
 
 
-@if (pagos().length > 0 && etapa() !== 'SIN_PAGO') {
+@if (pagos().length > 0 && etapa() !== 'SIN_PAGO' && etapa() !== 'CANCELADO') {
   <section class="pago__historial" aria-label="Pagos registrados">
     <h3 class="pago__subtitulo">Pagos registrados</h3>
     <ul>
