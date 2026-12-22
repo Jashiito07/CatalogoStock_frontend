@@ -234,6 +234,11 @@ export function recorteDe(boton: BotonPedir, elegido?: CodigoEncargo): ZonaCodig
   return { x, y, ancho, alto };
 }
 
+/** D-187: la foto que subió el Vendedor: la de la opción elegida o la de otra del mismo producto. */
+export function fotoPropiaDe(boton: BotonPedir, elegido?: CodigoEncargo): string | null {
+  return elegido?.foto ?? boton.opciones.find((c) => c.foto)?.foto ?? null;
+}
+
 /** D-169: de qué página sale la foto del botón (la bolsa de regalo, de su página principal). */
 export function paginaDeFoto(boton: BotonPedir, elegido?: CodigoEncargo): number {
   const conFoto = elegido ?? boton.opciones.find((c) => c.fotoEn);

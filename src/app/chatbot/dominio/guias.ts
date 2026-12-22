@@ -23,6 +23,22 @@ interface Tramite extends Guia {
 
 const TRAMITES: readonly Tramite[] = [
   {
+    // D-186: qué es la app, contado con lo que hace de verdad.
+    forma:
+      /\b(sirve|funciona|trata|hace|hago con|beneficios?|ventajas?) .*\b(app|aplicacion|catalogostock)\b|\bque (es|son) (esta |la |esto de )?(app|aplicacion|catalogostock)\b|\b(app|aplicacion|catalogostock) .*\b(sirve|funciona|trata|hace)\b|^(y )?(para que|como|de que) (sirve|funciona|trata|es)( esto)?$/,
+    directo: true,
+    parrafos: [
+      '🛍️ CatálogoStock es la tienda de tu vendedor en tu celular: ves los catálogos de tus marcas y pides sin salir de casa.',
+      '📖 Hojea la revista como si la tuvieras en la mano y toca «Pedir» sobre lo que te guste.',
+      '⚡ Mira qué hay en stock para entrega inmediata y qué se pide por encargo.',
+      '🛒 Arma tu carrito, crea tu pedido y sigue su estado en «Mis pedidos».',
+      '🎁 Junta una ficha por cada pedido entregado: con 5 ganas un premio.',
+      '📶 El catálogo descargado, el carrito y yo funcionamos también sin internet.',
+      '¿Empezamos? Abre un catálogo o pregúntame «¿Cómo hago un pedido?».',
+    ],
+    acciones: ['CATALOGOS', 'FIDELIDAD'],
+  },
+  {
     forma: /\b(cancel|anul)\w+ .*\b(pedido|compra|orden)\b/,
     directo: true,
     parrafos: [

@@ -31,9 +31,11 @@ import { precioEnTexto } from '../../productos/dominio/producto';
 import { EstadoCatalogoLocal } from '../../productos/presentacion/estado-catalogo-local';
 import { aVistaProducto } from '../../productos/presentacion/vista-producto';
 import { CATALOGO_LOCAL, FOTOS_LOCALES } from '../../productos/productos.providers';
+import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
+import { primerNombre } from '../../usuarios/dominio/sesion';
 import { API_TIENDA } from '../../usuarios/usuarios.providers';
 import { OrigenFicha } from '../dominio/ficha';
-import { LARGO_MAXIMO_PREGUNTA } from '../dominio/pregunta';
+import { esDespedida, LARGO_MAXIMO_PREGUNTA } from '../dominio/pregunta';
 import { AccionChat } from '../dominio/respuesta';
 import { ConversacionChatbot, Turno } from './conversacion-chatbot';
 
@@ -95,6 +97,7 @@ export class ChatbotPage {
   private readonly conectividad = inject(CONECTIVIDAD);
   private readonly tienda = inject(API_TIENDA);
   private readonly abrirEnlace = inject(ABRIR_ENLACE);
+  private readonly gestor = inject(GestorSesion);
   private readonly mensajes = inject(MessageService);
   private readonly router = inject(Router);
   private readonly ubicacion = inject(Location);
@@ -172,10 +175,23 @@ export class ChatbotPage {
   protected async enviar(texto = this.texto()): Promise<void> {
     if (texto.trim() === '' || this.conversacion.ocupado()) return;
     this.texto.set('');
+    if (esDespedida(texto)) return this.despedirse();
     const respondida = this.conversacion.preguntar(texto);
     this.mostrarUltima();
     await respondida;
     this.mostrarUltima();
+  }
+
+  /** D-186: «chao», «adiós» o «salir» cierran el chat y llevan a Inicio; la conversación se conserva. */
+  private async despedirse(): Promise<void> {
+    const usuario = this.gestor.actual()?.usuario;
+    this.mensajes.add({
+      severity: 'success',
+      summary: usuario ? `¡Hasta pronto, ${primerNombre(usuario)}!` : '¡Hasta pronto!',
+      detail: 'Cuando quieras, vuelve a «Pregúntame».',
+      life: 4000,
+    });
+    await this.router.navigateByUrl('/inicio');
   }
 
   private mostrarUltima(): void {

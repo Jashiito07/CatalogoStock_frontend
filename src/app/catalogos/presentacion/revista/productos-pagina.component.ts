@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { enDolares, textoDescuento } from '../../../carrito/presentacion/vista-carrito';
-import { BotonColocado, BotonPedir, paginaDeFoto, recorteDe } from '../../dominio/pedir-revista';
+import { BotonColocado, BotonPedir, fotoPropiaDe, paginaDeFoto, recorteDe } from '../../dominio/pedir-revista';
 import { FotoRecorteComponent } from './foto-recorte.component';
 
 /**
@@ -24,6 +24,7 @@ export class ProductosPaginaComponent {
   readonly pedir = output<BotonPedir>();
 
   protected readonly recorteDe = recorteDe;
+  protected readonly fotoPropiaDe = fotoPropiaDe;
 
   /** La imagen de donde sale la foto del botón: esta página o, si es otra, la de esa página. */
   protected fotoDe(boton: BotonPedir): string | null {

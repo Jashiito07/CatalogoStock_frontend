@@ -7,7 +7,12 @@
         [attr.aria-label]="'Pedir ' + puesto.boton.nombre + ', ' + precioDe(puesto.boton)"
         (click)="pedir.emit(puesto.boton)"
       >
-        <app-foto-recorte class="producto-foto" [imagen]="fotoDe(puesto.boton)" [recorte]="recorteDe(puesto.boton)" />
+        <app-foto-recorte
+          class="producto-foto"
+          [imagen]="fotoDe(puesto.boton)"
+          [recorte]="recorteDe(puesto.boton)"
+          [propia]="fotoPropiaDe(puesto.boton)"
+        />
         <span class="producto-nombre">{{ puesto.boton.nombre }}</span>
         <span class="producto-precio cs-cifra">
           {{ precioDe(puesto.boton) }}

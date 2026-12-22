@@ -202,12 +202,24 @@
   height: 1.75rem;
   padding: 0;
   justify-content: center;
-  font-size: 0.85rem;
-  color: var(--cs-sobre-pedir);
-  background: var(--cs-pedir);
+  font-size: 1.15rem;
+  color: var(--cs-pedir);
   transform: scale(var(--lamina-escala, 1));
   transform-origin: 100% 100%;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+
+  /* D-186: solo el dibujo, sin fondo; el borde claro lo deja ver también sobre fotos oscuras. */
+  &,
+  &:hover,
+  &:active {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .pi {
+    filter: drop-shadow(0 0 1px var(--cs-sobre-pedir)) drop-shadow(0 0 1px var(--cs-sobre-pedir))
+      drop-shadow(0 0 2px var(--cs-sobre-pedir));
+  }
 
   /* Zona táctil más grande que el dibujo (RNF-11). */
   &::before {

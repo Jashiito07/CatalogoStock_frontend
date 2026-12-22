@@ -17,6 +17,7 @@ export interface Turno {
 }
 
 const SUGERENCIAS = [
+  '¿Para qué sirve la app?',
   '¿Qué hay en stock?',
   '¿Qué marcas tienes?',
   'Perfumes hasta $50',

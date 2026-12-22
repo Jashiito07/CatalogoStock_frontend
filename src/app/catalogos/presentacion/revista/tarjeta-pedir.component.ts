@@ -27,7 +27,7 @@ import {
   otraParteDe,
   partesDelSet,
 } from '../../dominio/codigo-encargo';
-import { BotonPedir, etiquetaEn, partesDelNombre, recorteDe } from '../../dominio/pedir-revista';
+import { BotonPedir, etiquetaEn, fotoPropiaDe, partesDelNombre, recorteDe } from '../../dominio/pedir-revista';
 import { FotoRecorteComponent } from './foto-recorte.component';
 import { MuestrasTonoComponent, MuestraTono } from './muestras-tono.component';
 
@@ -108,6 +108,7 @@ export class TarjetaPedirComponent {
 
   protected readonly etiquetaElegida = computed(() => etiquetaEn(this.boton(), this.elegido()));
   protected readonly recorte = computed(() => recorteDe(this.boton(), this.seleccion() ?? undefined));
+  protected readonly propia = computed(() => fotoPropiaDe(this.boton(), this.seleccion() ?? undefined));
 
   /**
    * El código tal como está en su página principal: en otra página donde se repite (D-138) cambia su

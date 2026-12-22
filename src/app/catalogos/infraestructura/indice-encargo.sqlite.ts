@@ -6,11 +6,12 @@ import {
   colorValido,
   descripcionValida,
   esZonaCodigo,
+  fotoValida,
   ubicacionesValidas,
   ZonaCodigo,
 } from '../dominio/codigo-encargo';
 
-/** Fila de la tabla local `codigos_encargo` (migraciones 006, 008, 010, 011, 012, 013 y 014). */
+/** Fila de la tabla local `codigos_encargo` (migraciones 006, 008 y 010 a 015). */
 interface FilaCodigoEncargo {
   readonly catalogo_id: string;
   readonly catalogo_nombre: string;
@@ -41,19 +42,21 @@ interface FilaCodigoEncargo {
   readonly boton_fijo: number | null;
   /** D-172: JSON con la foto del tono en su página. */
   readonly muestra: string | null;
+  /** D-187: ruta de la foto que subió el Vendedor. */
+  readonly foto: string | null;
 }
 
 const COLUMNAS =
   'catalogo_id, catalogo_nombre, marca_id, marca_nombre, codigo, nombre, precio, precio_normal, ' +
   'pagina, dos_por_uno, grupo_combinacion, parte_combinacion, zona_x, zona_y, zona_ancho, zona_alto, ' +
-  'color, recorte_x, recorte_y, recorte_ancho, recorte_alto, ubicaciones, descripcion, boton_fijo, muestra';
-const MARCADORES_FILA = '(' + Array.from({ length: 25 }, () => '?').join(', ') + ')';
+  'color, recorte_x, recorte_y, recorte_ancho, recorte_alto, ubicaciones, descripcion, boton_fijo, muestra, foto';
+const MARCADORES_FILA = '(' + Array.from({ length: 26 }, () => '?').join(', ') + ')';
 
 /** Clave de `metadatos` con la fecha de la última descarga del índice. */
 export const CLAVE_ACTUALIZADO = 'indice_encargo_actualizado_en';
 
-/** Filas por sentencia al insertar (SQLite admite hasta 999 parámetros: 25 × 39 = 975; D-172). */
-const FILAS_POR_SENTENCIA = 39;
+/** Filas por sentencia al insertar (SQLite admite hasta 999 parámetros: 26 × 38 = 988; D-187). */
+const FILAS_POR_SENTENCIA = 38;
 
 function rectangulo(
   x: number | null,
@@ -89,6 +92,7 @@ function aCodigo(fila: FilaCodigoEncargo): CodigoEncargo {
     descripcion: descripcionValida(fila.descripcion),
     botonFijo: Number(fila.boton_fijo) === 1,
     muestra: leerMuestra(fila.muestra),
+    foto: fotoValida(fila.foto),
   };
 }
 
@@ -138,6 +142,7 @@ function valores(c: CodigoEncargo): (string | number | null)[] {
     c.descripcion ?? null,
     c.botonFijo === true ? 1 : 0,
     c.muestra ? JSON.stringify(c.muestra) : null,
+    c.foto ?? null,
   ];
 }
 
