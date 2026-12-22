@@ -204,6 +204,13 @@ export class IndiceEncargoSqlite implements IndiceEncargoLocal {
     return filas.map(aCodigo);
   }
 
+  async todos(): Promise<CodigoEncargo[]> {
+    const filas = await this.baseDatos.consultar<FilaCodigoEncargo>(
+      `SELECT ${COLUMNAS} FROM codigos_encargo ORDER BY catalogo_nombre, pagina, codigo`,
+    );
+    return filas.map(aCodigo);
+  }
+
   async buscarClaves(claves: readonly ClaveCodigo[]): Promise<CodigoEncargo[]> {
     if (claves.length === 0) return [];
     const resultado: CodigoEncargo[] = [];

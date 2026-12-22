@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, model, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ButtonDirective } from 'primeng/button';
 import { Drawer } from 'primeng/drawer';
 import { Image } from 'primeng/image';
@@ -14,7 +15,7 @@ import { VistaProducto } from '../vistas';
  */
 @Component({
   selector: 'app-hoja-producto',
-  imports: [Drawer, Image, ButtonDirective, EtiquetaEstadoComponent],
+  imports: [RouterLink, Drawer, Image, ButtonDirective, EtiquetaEstadoComponent],
   templateUrl: './hoja-producto.component.html',
   styleUrl: './hoja-producto.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

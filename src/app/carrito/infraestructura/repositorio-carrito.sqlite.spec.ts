@@ -115,6 +115,7 @@ describe('RepositorioCarritoSqlite (migración 004, D-89)', () => {
       { sql: 'DELETE FROM carrito_items WHERE usuario_id = ?', parametros: ['ana'] },
       { sql: 'DELETE FROM guardados WHERE usuario_id = ?', parametros: ['ana'] },
       { sql: 'DELETE FROM carrito_encargos WHERE usuario_id = ?', parametros: ['ana'] },
+      { sql: 'DELETE FROM metadatos WHERE clave = ?', parametros: ['recordatorio_carrito:ana'] },
     ]);
   });
 
@@ -165,5 +166,14 @@ describe('RepositorioCarritoSqlite (migración 004, D-89)', () => {
       'DELETE FROM carrito_encargos WHERE usuario_id = ? AND clave = ?',
       ['ana', 'cat:4683+5104'],
     ]);
+  });
+
+  it('D-180: lee el último cambio de las dos secciones y guarda «Ahora no» por cuenta', async () => {
+    const { base, consultar, ejecutar } = crearBase([{ ultimo: '2026-12-20T10:00:00.000Z' }]);
+    const repositorio = new RepositorioCarritoSqlite(base);
+    expect(await repositorio.ultimoCambio('ana')).toBe('2026-12-20T10:00:00.000Z');
+    expect(consultar.mock.calls[0]?.[0]).toContain('carrito_encargos');
+    await repositorio.silenciarRecordatorio('ana', '2026-12-22T10:00:00.000Z');
+    expect(ejecutar.mock.calls[0]?.[1]).toEqual(['recordatorio_carrito:ana', '2026-12-22T10:00:00.000Z']);
   });
 });

@@ -1,0 +1,225 @@
+<ion-content>
+  <main class="cs-pagina chat">
+    <header class="chat__cabecera">
+      <button pButton type="button" id="chat-volver" severity="secondary" [text]="true" (click)="volver()">
+        <i class="pi pi-arrow-left" aria-hidden="true"></i>
+        Volver
+      </button>
+      <h1 class="cs-titulo">Pregúntame</h1>
+      <p class="cs-ayuda">
+        Respondo con los datos del catálogo y del inventario, y te guío para usar la app.
+        @if (local.textoActualizado(); as actualizado) {
+          {{ actualizado }}.
+        }
+      </p>
+    </header>
+
+    @if (!local.enLinea()) {
+      <p-message severity="warn" icon="pi pi-wifi" role="status">
+        Sin conexión: respondo con los datos guardados en este celular (no definitivos).
+      </p-message>
+    }
+
+    @if (conversacion.olvido(); as olvido) {
+      <!-- D-180: el carrito olvidado; pregunta si todo va bien y ofrece ayuda. -->
+      <section class="chat__respuesta" aria-label="Tu carrito" data-prueba="chat-olvido">
+        <p><strong>¿Todo bien con tu compra?</strong></p>
+        <p>{{ olvido }} ¿Algo te detuvo? Cuéntame y te guío paso a paso.</p>
+        <a pButton routerLink="/carrito" size="small" class="chat__ver" [rounded]="true">
+          <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+          Ver mi carrito
+        </a>
+      </section>
+    }
+
+    <ol #lista class="chat__lista" role="log" aria-label="Conversación" aria-live="polite">
+      @for (turno of conversacion.turnos(); track turno.id) {
+        <li class="chat__turno">
+          <p class="chat__pregunta"><span class="chat__oculto">Tú: </span>{{ turno.pregunta }}</p>
+          @if (turno.respuesta; as r) {
+            <div class="chat__respuesta">
+              <span class="chat__oculto">Respuesta: </span>
+              @for (parrafo of r.parrafos; track $index) {
+                <p>{{ parrafo }}</p>
+              }
+            </div>
+            @if (r.tarjetas.length > 0) {
+              <ul class="chat__tarjetas">
+                @for (t of r.tarjetas; track t.ficha.clave) {
+                  <li class="chat__tarjeta">
+                    <div class="chat__datos">
+                      <p class="chat__marca">
+                        {{ t.ficha.marcaNombre }}
+                        @if (t.ficha.codigo && t.opciones === 1) {
+                          · CÓD. {{ t.ficha.codigo }}
+                        }
+                      </p>
+                      <h3>{{ t.titulo }}</h3>
+                      @if (t.opciones > 1) {
+                        <p class="chat__opciones">{{ t.opciones }} opciones</p>
+                      }
+                      <!-- Con una sola tarjeta la descripción ya va en la respuesta. -->
+                      @if (r.tarjetas.length > 1 && t.opciones === 1 && t.ficha.descripcion) {
+                        <p class="chat__descripcion">{{ t.ficha.descripcion }}</p>
+                      }
+                    </div>
+                    <div class="chat__precio">
+                      @if (t.ficha.precio; as monto) {
+                        <span class="cs-cifra">{{ precio(monto) }}</span>
+                      }
+                      <app-etiqueta-estado
+                        [texto]="estados[t.ficha.origen].texto"
+                        [icono]="estados[t.ficha.origen].icono"
+                        [tipo]="estados[t.ficha.origen].tipo"
+                      />
+                    </div>
+                    @if (t.ficha.origen === 'STOCK') {
+                      <button
+                        pButton
+                        type="button"
+                        class="chat__ver"
+                        severity="secondary"
+                        size="small"
+                        [outlined]="true"
+                        [rounded]="true"
+                        [attr.aria-label]="'Ver ' + t.titulo"
+                        (click)="verProducto(t.ficha.clave)"
+                      >
+                        <i class="pi pi-eye" aria-hidden="true"></i>
+                        Ver producto
+                      </button>
+                    } @else if (t.ficha.origen === 'ENCARGO') {
+                      <a
+                        pButton
+                        class="chat__ver"
+                        severity="secondary"
+                        size="small"
+                        [outlined]="true"
+                        [rounded]="true"
+                        [routerLink]="['/catalogos', t.ficha.catalogoId, 'revista']"
+                        [queryParams]="{ pagina: t.ficha.pagina }"
+                        [attr.aria-label]="'Ver ' + t.titulo + ' en la revista, página ' + t.ficha.pagina"
+                      >
+                        <i class="pi pi-book" aria-hidden="true"></i>
+                        Ver en la revista, pág. {{ t.ficha.pagina }}
+                      </a>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+            @if (r.acciones.length > 0) {
+              <div class="chat__acciones">
+                @for (accion of r.acciones; track accion) {
+                  @switch (accion) {
+                    @case ('VENDEDOR') {
+                      <button
+                        pButton
+                        type="button"
+                        size="small"
+                        [rounded]="true"
+                        (click)="escribirAlVendedor(turno.pregunta, r.sobre?.nombre ?? null)"
+                      >
+                        <i class="pi pi-whatsapp" aria-hidden="true"></i>
+                        Escribir al vendedor
+                      </button>
+                    }
+                    @default {
+                      <a
+                        pButton
+                        [routerLink]="enlaces[accion].ruta"
+                        severity="secondary"
+                        size="small"
+                        [outlined]="true"
+                        [rounded]="true"
+                      >
+                        <i [class]="enlaces[accion].icono" aria-hidden="true"></i>
+                        {{ enlaces[accion].texto }}
+                      </a>
+                    }
+                  }
+                }
+              </div>
+            }
+          } @else {
+            <p class="chat__respuesta"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Buscando…</p>
+          }
+        </li>
+      }
+    </ol>
+
+    <div class="chat__sugerencias" role="group" aria-label="Preguntas de ejemplo">
+      @for (sugerencia of conversacion.sugerencias(); track sugerencia) {
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          size="small"
+          [outlined]="true"
+          [rounded]="true"
+          [disabled]="conversacion.ocupado()"
+          (click)="enviar(sugerencia)"
+        >
+          {{ sugerencia }}
+        </button>
+      }
+    </div>
+  </main>
+
+  <app-hoja-producto
+    [producto]="seleccionado()"
+    [(visible)]="hojaAbierta"
+    [guardado]="acciones.estaGuardado(seleccionado()?.id)"
+    [ocupado]="acciones.ocupado()"
+    (agregar)="acciones.agregar($event)"
+    (guardar)="acciones.guardar($event)"
+  />
+</ion-content>
+
+<ion-footer>
+  @if (conversacion.producto(); as p) {
+    <!-- RF-ASI-01: todo se responde sobre este producto; siempre a la vista. -->
+    <section class="chat__producto" aria-label="Producto elegido">
+      <p>
+        Preguntas sobre
+        <strong>{{ p.nombre }}</strong>
+      </p>
+      <a
+        pButton
+        id="chat-otro-producto"
+        routerLink="/preguntar"
+        replaceUrl
+        severity="secondary"
+        size="small"
+        [outlined]="true"
+        [rounded]="true"
+      >
+        Otro producto
+      </a>
+    </section>
+  }
+  <form class="chat__escribir" (ngSubmit)="enviar()">
+    <label for="chat-pregunta" class="chat__oculto">Tu pregunta</label>
+    <input
+      pInputText
+      id="chat-pregunta"
+      name="pregunta"
+      autocomplete="off"
+      enterkeyhint="send"
+      placeholder="Escribe tu pregunta"
+      [maxlength]="largoMaximo"
+      [ngModel]="texto()"
+      (ngModelChange)="texto.set($event)"
+    />
+    <button
+      pButton
+      type="submit"
+      id="chat-enviar"
+      aria-label="Enviar pregunta"
+      [rounded]="true"
+      [disabled]="texto().trim() === '' || conversacion.ocupado()"
+    >
+      <i class="pi pi-send" aria-hidden="true"></i>
+    </button>
+  </form>
+</ion-footer>

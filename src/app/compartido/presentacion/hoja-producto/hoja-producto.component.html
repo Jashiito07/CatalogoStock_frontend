@@ -81,6 +81,21 @@
           <i [class]="guardado() ? 'pi pi-heart-fill' : 'pi pi-heart'" aria-hidden="true"></i>
           {{ guardado() ? 'Ya está en guardados' : 'Guardar para después' }}
         </button>
+        <!-- F10 (RF-ASI-01): el asistente responde solo sobre este producto. -->
+        <a
+          pButton
+          id="hoja-preguntar"
+          severity="secondary"
+          [text]="true"
+          [rounded]="true"
+          [fluid]="true"
+          routerLink="/preguntar"
+          [queryParams]="{ producto: p.id }"
+          (click)="visible.set(false)"
+        >
+          <i class="pi pi-comments" aria-hidden="true"></i>
+          Preguntar por este producto
+        </a>
       </div>
       <p class="hoja__aviso cs-ayuda">
         <i class="pi pi-info-circle" aria-hidden="true"></i>

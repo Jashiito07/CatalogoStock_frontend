@@ -28,6 +28,8 @@ export interface IndiceEncargoLocal {
   delGrupo(catalogoId: string, grupo: string): Promise<CodigoEncargo[]>;
   /** D-119: todos los códigos de un catálogo (para los botones «Pedir» de la revista). */
   delCatalogo(catalogoId: string): Promise<CodigoEncargo[]>;
+  /** F10: todos los códigos guardados, para que el chatbot busque en ellos. */
+  todos(): Promise<CodigoEncargo[]>;
   /** Los códigos indicados que siguen en el índice (para el carrito). */
   buscarClaves(claves: readonly ClaveCodigo[]): Promise<CodigoEncargo[]>;
 }

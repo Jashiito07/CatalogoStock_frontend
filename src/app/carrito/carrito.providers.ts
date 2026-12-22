@@ -1,4 +1,4 @@
-import { inject, InjectionToken, Provider } from '@angular/core';
+import { inject, Provider } from '@angular/core';
 
 import {
   BASE_DATOS_LOCAL,
@@ -10,13 +10,13 @@ import { IndiceEncargo } from '../catalogos/aplicacion/casos-uso/indice-encargo.
 import { CATALOGO_LOCAL, FOTOS_LOCALES } from '../productos/productos.providers';
 import { GestionCarrito } from './aplicacion/gestion-carrito';
 import { GestionEncargos } from './aplicacion/gestion-encargos';
-import { RepositorioCarrito } from './aplicacion/puertos/carrito.puertos';
+import { REPOSITORIO_CARRITO } from './carrito.tokens';
 import { CatalogoParaCarritoLocal } from './infraestructura/catalogo-para-carrito';
 import { ConsultaDisponibilidadHttp } from './infraestructura/consulta-disponibilidad.http';
 import { RepositorioCarritoSqlite } from './infraestructura/repositorio-carrito.sqlite';
 import { CarritoEnPantalla } from './presentacion/carrito-en-pantalla';
 
-export const REPOSITORIO_CARRITO = new InjectionToken<RepositorioCarrito>('REPOSITORIO_CARRITO');
+export { REPOSITORIO_CARRITO };
 
 /** Puertos y casos de uso del carrito y de guardados (F5, D-86 a D-89). */
 export function proveerCarrito(): Provider[] {

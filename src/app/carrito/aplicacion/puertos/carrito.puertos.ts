@@ -20,6 +20,11 @@ export interface RepositorioCarrito {
   /** Crea el encargo o reemplaza su cantidad (conserva el precio y la fecha con que se agregó). */
   guardarEncargo(usuarioId: string, item: ItemEncargo, ahora: string): Promise<void>;
   quitarEncargo(usuarioId: string, clave: string): Promise<void>;
+  /** D-180: cuándo se tocó por última vez el carrito (las dos secciones); `null` si está vacío. */
+  ultimoCambio(usuarioId: string): Promise<string | null>;
+  /** D-180: cuándo tocó «Ahora no» en el recordatorio. */
+  recordatorioSilenciadoEn(usuarioId: string): Promise<string | null>;
+  silenciarRecordatorio(usuarioId: string, ahora: string): Promise<void>;
   /** D-89: borra todo lo de la cuenta (al eliminarla). */
   borrarDeCuenta(usuarioId: string): Promise<void>;
 }

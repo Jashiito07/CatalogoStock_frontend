@@ -15,6 +15,8 @@ import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 
 import { AccionesProducto } from '../../carrito/presentacion/acciones-producto';
+import { RecordatorioCarrito } from '../../carrito/presentacion/recordatorio-carrito';
+import { RecordatorioCarritoComponent } from '../../carrito/presentacion/recordatorio-carrito.component';
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { ErrorSinConexion } from '../../compartido/dominio/error-api';
 import { BandaMarcaComponent } from '../../compartido/presentacion/banda-marca/banda-marca.component';
@@ -71,6 +73,7 @@ interface BloqueMarca {
     HojaProductoComponent,
     TarjetaProductoComponent,
     AlbumFidelidadComponent,
+    RecordatorioCarritoComponent,
   ],
   templateUrl: './inicio-cliente.page.html',
   styleUrl: './inicio-cliente.page.scss',
@@ -97,6 +100,7 @@ export class InicioClientePage implements OnInit {
   protected readonly acciones = inject(AccionesProducto);
   /** FID (D-101): el álbum de fidelidad, con el aviso del premio. */
   protected readonly fidelidad = inject(EstadoFidelidad);
+  private readonly recordatorio = inject(RecordatorioCarrito);
   protected readonly seleccionado = signal<VistaProducto | null>(null);
   protected readonly hojaAbierta = signal(false);
 
@@ -117,6 +121,11 @@ export class InicioClientePage implements OnInit {
       versionVista = version;
       void this.cargar();
     });
+  }
+
+  /** D-180: Ionic conserva la pantalla; al volver a Inicio se revisa cuánto lleva el carrito. */
+  ionViewWillEnter(): void {
+    void this.recordatorio.revisar();
   }
 
   ngOnInit(): void {

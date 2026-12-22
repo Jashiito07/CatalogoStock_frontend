@@ -4,7 +4,7 @@ import { MessageService } from 'primeng/api';
 import { BehaviorSubject } from 'rxjs';
 
 import { CarritoEnPantalla } from '../../carrito/presentacion/carrito-en-pantalla';
-import { CONECTIVIDAD, CONTADOR_CARRITO } from '../../compartido/compartido.providers';
+import { ABRIR_ENLACE, CONECTIVIDAD, CONTADOR_CARRITO } from '../../compartido/compartido.providers';
 import { Dinero } from '../../compartido/dominio/dinero';
 import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
 import { SESION_CORREO_VERIFICADO } from '../../usuarios/pruebas/datos-de-prueba';
@@ -14,7 +14,7 @@ import { ApiPagosFalsa } from '../../pagos/pruebas/dobles';
 import { GestionPedidos } from '../aplicacion/gestion-pedidos';
 import { crearApiPedidosFalsa, RepositorioPedidosEnMemoria } from '../pruebas/dobles';
 import { API_TIENDA } from '../../usuarios/usuarios.providers';
-import { ABRIR_ENLACE, DetallePedidoPage } from './detalle-pedido.page';
+import { DetallePedidoPage } from './detalle-pedido.page';
 import { MisPedidosPage } from './mis-pedidos.page';
 import { PedidosEnPantalla } from './pedidos-en-pantalla';
 

@@ -1,3 +1,4 @@
+import { CLAVES_METADATOS } from '../../compartido/aplicacion/claves-metadatos';
 import { BaseDatosLocal, SentenciaSql } from '../../compartido/aplicacion/puertos/base-datos-local.puerto';
 import { Dinero } from '../../compartido/dominio/dinero';
 import { RepositorioCarrito } from '../aplicacion/puertos/carrito.puertos';
@@ -115,6 +116,8 @@ function sentenciaGuardado(usuarioId: string, item: ItemGuardado): SentenciaSql 
   };
 }
 
+const claveRecordatorio = (usuarioId: string) => `${CLAVES_METADATOS.recordatorioCarrito}${usuarioId}`;
+
 /** Carrito y guardados en SQLite (migración 004; D-89: cada cuenta los suyos). */
 export class RepositorioCarritoSqlite implements RepositorioCarrito {
   constructor(private readonly baseDatos: BaseDatosLocal) {}
@@ -224,11 +227,36 @@ export class RepositorioCarritoSqlite implements RepositorioCarrito {
     ]);
   }
 
+  async ultimoCambio(usuarioId: string): Promise<string | null> {
+    const filas = await this.baseDatos.consultar<{ ultimo: string | null }>(
+      'SELECT MAX(actualizado_en) AS ultimo FROM (' +
+        'SELECT actualizado_en FROM carrito_items WHERE usuario_id = ? UNION ALL ' +
+        'SELECT actualizado_en FROM carrito_encargos WHERE usuario_id = ?)',
+      [usuarioId, usuarioId],
+    );
+    return filas[0]?.ultimo ?? null;
+  }
+
+  async recordatorioSilenciadoEn(usuarioId: string): Promise<string | null> {
+    const filas = await this.baseDatos.consultar<{ valor: string }>('SELECT valor FROM metadatos WHERE clave = ?', [
+      claveRecordatorio(usuarioId),
+    ]);
+    return filas[0]?.valor ?? null;
+  }
+
+  async silenciarRecordatorio(usuarioId: string, ahora: string): Promise<void> {
+    await this.baseDatos.ejecutar('INSERT OR REPLACE INTO metadatos (clave, valor) VALUES (?, ?)', [
+      claveRecordatorio(usuarioId),
+      ahora,
+    ]);
+  }
+
   borrarDeCuenta(usuarioId: string): Promise<void> {
     return this.baseDatos.ejecutarTransaccion([
       { sql: 'DELETE FROM carrito_items WHERE usuario_id = ?', parametros: [usuarioId] },
       { sql: 'DELETE FROM guardados WHERE usuario_id = ?', parametros: [usuarioId] },
       { sql: 'DELETE FROM carrito_encargos WHERE usuario_id = ?', parametros: [usuarioId] },
+      { sql: 'DELETE FROM metadatos WHERE clave = ?', parametros: [claveRecordatorio(usuarioId)] },
     ]);
   }
 }
