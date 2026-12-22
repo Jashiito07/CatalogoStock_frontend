@@ -6,7 +6,7 @@ import {
   OnInit,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IonContent, IonFooter } from '@ionic/angular';
+import { IonContent, IonFooter, IonRefresher } from '@ionic/angular';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -22,6 +22,8 @@ import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pest
 import { textoLegibleSobre } from '../../productos/dominio/marca';
 import { ElementoCatalogo, tamanioEnMb, tamanioRevistaBytes } from '../dominio/catalogo';
 import { EstadoCatalogos } from './estado-catalogos';
+import { RecargarDirective } from '../../compartido/presentacion/recargar/recargar.directive';
+import { SenalRecargarComponent } from '../../compartido/presentacion/recargar/senal-recargar.component';
 
 export const MENSAJE_VACIO = 'Tu vendedor todavía no ha publicado catálogos';
 
@@ -38,6 +40,9 @@ export const MENSAJE_VACIO = 'Tu vendedor todavía no ha publicado catálogos';
   selector: 'app-catalogos',
   imports: [
     IonContent,
+    IonRefresher,
+    RecargarDirective,
+    SenalRecargarComponent,
     IonFooter,
     ButtonDirective,
     Card,
@@ -188,4 +193,7 @@ export class CatalogosPage implements OnInit {
       });
     }
   }
+
+  /** D-176: deslizar hacia abajo recarga la pantalla. */
+  protected readonly recargarPantalla = (): Promise<boolean> => this.estado.cargar().then(() => this.estado.fallo() === null);
 }

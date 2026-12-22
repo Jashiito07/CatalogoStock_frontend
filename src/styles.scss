@@ -18,6 +18,57 @@ body {
   font-family: inherit;
 }
 
+/*
+ * D-176: el iPhone acerca la pantalla solo al tocar un campo con letra menor de 16 px, y la deja
+ * acercada. Con 16 px no se mueve. `!important`: PrimeNG inserta sus estilos después de estos.
+ */
+input,
+textarea,
+select,
+.p-inputtext {
+  font-size: max(1rem, 16px) !important;
+}
+
+/* Dos toques seguidos («+» de la cantidad) no acercan la pantalla; con dos dedos sí se puede. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+button,
+a,
+input {
+  touch-action: manipulation;
+}
+
+/*
+ * D-176: al deslizar baja toda la página y detrás queda la ola azul (`app-senal-recargar`). El azul
+ * pasa por debajo de la cámara o la hora del celular; el dibujo empieza después de esa franja.
+ */
+ion-content > ion-refresher {
+  box-sizing: border-box;
+  height: calc(260px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+  background: var(--cs-pri);
+}
+
+/* El borde de arriba de la página se curva como una ola mientras baja. */
+ion-content:has(> ion-refresher.refresher-active)::part(scroll),
+ion-content:has(> ion-refresher.refresher-active)::part(background),
+ion-content:has(> ion-refresher.refresher-active) > .ion-content-scroll-host {
+  border-radius: 50% 50% 0 0 / calc(var(--recarga, 0) * 34px) calc(var(--recarga, 0) * 34px) 0 0;
+}
+
+ion-content:has(> ion-refresher:is(.refresher-cancelling, .refresher-completing)) {
+  --recarga: 0 !important;
+}
+
+/* Sin el rebote propio de Safari, que se sumaba al movimiento de recargar. */
+ion-content:has(> ion-refresher)::part(scroll) {
+  overscroll-behavior-y: none;
+}
+
 /* RNF-10: controles táctiles de al menos 48 dp. */
 .p-button,
 .p-inputtext,
@@ -124,4 +175,11 @@ a.p-button {
   max-width: 96vw;
   max-height: 80vh;
   object-fit: contain;
+}
+
+/* D-177: con la revista girada, los avisos también se leen con el celular acostado. */
+.revista-girada .p-toast {
+  top: 50% !important;
+  left: calc(100% - 3.5rem) !important;
+  transform: translate(-50%, -50%) rotate(90deg) !important;
 }

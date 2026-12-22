@@ -1,7 +1,7 @@
 <ion-content>
   <!-- D-81: deslizar hacia abajo descarga el catálogo de nuevo. -->
-  <ion-refresher slot="fixed" (ionRefresh)="refrescar($any($event))">
-    <ion-refresher-content pullingText="Desliza para actualizar" refreshingText="Actualizando catálogo…" />
+  <ion-refresher slot="fixed" [appRecargar]="recargarPantalla">
+    <app-senal-recargar texto="Trayendo productos…" />
   </ion-refresher>
 
   <main class="cs-pagina catalogo">

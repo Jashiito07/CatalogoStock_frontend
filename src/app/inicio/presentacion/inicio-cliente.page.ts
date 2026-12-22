@@ -9,7 +9,7 @@ import {
   OnInit,
   signal, effect } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { IonContent, IonFooter } from '@ionic/angular';
+import { IonContent, IonFooter, IonRefresher } from '@ionic/angular';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
@@ -31,6 +31,8 @@ import { SIN_FILTROS } from '../../productos/dominio/consulta';
 import { aVistaMarca, aVistaProducto } from '../../productos/presentacion/vista-producto';
 import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
 import { primerNombre, Usuario } from '../../usuarios/dominio/sesion';
+import { RecargarDirective } from '../../compartido/presentacion/recargar/recargar.directive';
+import { SenalRecargarComponent } from '../../compartido/presentacion/recargar/senal-recargar.component';
 
 type Estado = 'cargando' | 'listo' | 'error' | 'sinConexion';
 
@@ -55,6 +57,8 @@ interface BloqueMarca {
   selector: 'app-inicio-cliente',
   imports: [
     IonContent,
+    IonRefresher,
+    RecargarDirective, SenalRecargarComponent,
     IonFooter,
     RouterLink,
     ButtonDirective,
@@ -198,4 +202,7 @@ export class InicioClientePage implements OnInit {
     // D-80: la foto grande se guarda en el celular al abrir el detalle.
     this.local.guardarFotoGrande(producto.imagenDetalleRemota ?? null);
   }
+
+  /** D-176: deslizar hacia abajo recarga la pantalla. */
+  protected readonly recargarPantalla = (): Promise<boolean> => Promise.all([this.local.actualizar(), this.fidelidad.cargar()]).then(([ok]) => ok);
 }

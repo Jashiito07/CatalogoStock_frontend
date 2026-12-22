@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IonContent, IonFooter } from '@ionic/angular';
+import { IonContent, IonFooter, IonRefresher } from '@ionic/angular';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -12,6 +12,9 @@ import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pest
 import { CarritoEnPantalla } from './carrito-en-pantalla';
 import { recargarAlActualizarCatalogo } from './recargar-al-actualizar-catalogo';
 import { aVistaLinea, VistaLinea } from './vista-carrito';
+import { RecargarDirective } from '../../compartido/presentacion/recargar/recargar.directive';
+import { SenalRecargarComponent } from '../../compartido/presentacion/recargar/senal-recargar.component';
+import { EstadoCatalogoLocal } from '../../productos/presentacion/estado-catalogo-local';
 
 /**
  * Productos guardados para después (F5: RF-CAR-05, RF-CAR-06; CA-15). Siguen ahí tras cerrar
@@ -22,6 +25,9 @@ import { aVistaLinea, VistaLinea } from './vista-carrito';
   selector: 'app-guardados',
   imports: [
     IonContent,
+    IonRefresher,
+    RecargarDirective,
+    SenalRecargarComponent,
     IonFooter,
     RouterLink,
     ButtonDirective,
@@ -37,6 +43,7 @@ import { aVistaLinea, VistaLinea } from './vista-carrito';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GuardadosPage {
+  private readonly local = inject(EstadoCatalogoLocal);
   protected readonly carrito = inject(CarritoEnPantalla);
 
   constructor() {
@@ -108,4 +115,8 @@ export class GuardadosPage {
       this.ocupado.set(null);
     }
   }
+
+  /** D-176: deslizar hacia abajo recarga la pantalla. */
+  protected readonly recargarPantalla = (): Promise<boolean> =>
+    Promise.all([this.local.actualizar(), this.carrito.recargar()]).then(([ok]) => ok);
 }

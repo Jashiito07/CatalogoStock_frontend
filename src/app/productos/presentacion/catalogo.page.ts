@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { IonContent, IonFooter, IonRefresher, IonRefresherContent } from '@ionic/angular';
+import { IonContent, IonFooter, IonRefresher } from '@ionic/angular';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { ButtonDirective } from 'primeng/button';
@@ -31,6 +31,8 @@ import { BandaMarcaComponent } from '../../compartido/presentacion/banda-marca/b
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
 import { CirculoMarcaComponent } from '../../compartido/presentacion/circulo-marca/circulo-marca.component';
 import { HojaProductoComponent } from '../../compartido/presentacion/hoja-producto/hoja-producto.component';
+import { RecargarDirective } from '../../compartido/presentacion/recargar/recargar.directive';
+import { SenalRecargarComponent } from '../../compartido/presentacion/recargar/senal-recargar.component';
 import { TarjetaProductoComponent } from '../../compartido/presentacion/tarjeta-producto/tarjeta-producto.component';
 import { VistaMarca, VistaProducto } from '../../compartido/presentacion/vistas';
 import { ConsultarMarcas } from '../aplicacion/casos-uso/consultar-marcas.caso-uso';
@@ -53,11 +55,6 @@ export const RETARDO_BUSQUEDA_MS = 350;
 export const MENSAJE_SIN_CONEXION =
   'Conéctate a internet una vez para descargar el catálogo; después podrás verlo sin conexión.';
 
-/** Evento de `ion-refresher` (deslizar hacia abajo para actualizar, D-81). */
-interface EventoRefresco {
-  readonly target: { complete(): void };
-}
-
 type Estado = 'cargando' | 'listo' | 'error' | 'sinConexion';
 
 /** Parámetro de la ruta `/catalogo?marca=<id>` (accesos desde Inicio). */
@@ -78,7 +75,7 @@ const PATRON_ID_MARCA = /^[\w-]{1,64}$/;
     IonContent,
     IonFooter,
     IonRefresher,
-    IonRefresherContent,
+    RecargarDirective, SenalRecargarComponent,
     ConfirmDialog,
     FormsModule,
     ButtonDirective,
@@ -300,31 +297,8 @@ export class CatalogoPage implements OnInit {
     }
   }
 
-  /** Deslizar hacia abajo: descarga el catálogo de nuevo (D-81). */
-  protected async refrescar(evento: EventoRefresco): Promise<void> {
-    try {
-      if (!this.local.enLinea()) {
-        this.mensajes.add({
-          severity: 'warn',
-          summary: 'Sin conexión',
-          detail: 'Conéctate a internet para actualizar el catálogo.',
-          life: 4000,
-        });
-        return;
-      }
-      const ok = await this.local.actualizar();
-      if (!ok) {
-        this.mensajes.add({
-          severity: 'error',
-          summary: 'No pudimos actualizar',
-          detail: 'Sigues viendo el catálogo guardado. Inténtalo de nuevo en un momento.',
-          life: 5000,
-        });
-      }
-    } finally {
-      evento.target.complete();
-    }
-  }
+  /** Deslizar hacia abajo: descarga el catálogo de nuevo (D-81, D-176). */
+  protected readonly recargarPantalla = (): Promise<boolean> => this.local.actualizar();
 
   /** D-80: con datos móviles (o sin saber la red) se pide confirmación antes de bajar todas. */
   protected async pedirFotosGrandes(): Promise<void> {
