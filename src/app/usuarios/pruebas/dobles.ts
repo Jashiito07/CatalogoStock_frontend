@@ -30,6 +30,10 @@ export function crearApiFalsa(): Mocked<ApiUsuarios> {
       async () => SESION_DE_PRUEBA.usuario,
     ),
     eliminarMiCuenta: vi.fn<ApiUsuarios['eliminarMiCuenta']>(async () => undefined),
+    solicitarCodigoEliminacion: vi.fn<ApiUsuarios['solicitarCodigoEliminacion']>(
+      async () => undefined,
+    ),
+    eliminarCuentaConCodigo: vi.fn<ApiUsuarios['eliminarCuentaConCodigo']>(async () => undefined),
     actualizarMisDatos: vi.fn<ApiUsuarios['actualizarMisDatos']>(
       async () => SESION_DE_PRUEBA.usuario,
     ),

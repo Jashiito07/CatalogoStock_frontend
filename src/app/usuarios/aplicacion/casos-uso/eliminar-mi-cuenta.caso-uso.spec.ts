@@ -44,4 +44,29 @@ describe('EliminarMiCuenta (RF-USU-06, PA-21)', () => {
     await expect(caso.ejecutar('Mala2026')).rejects.toMatchObject({ codigo: 'CLAVE_ACTUAL_INCORRECTA' });
     expect(gestor.actual()).not.toBeNull();
   });
+
+  it('D-178: envía el código al correo de la sesión y, con él, elimina la cuenta sin clave', async () => {
+    const { api, gestor, caso } = await preparar();
+    const { correo } = SESION_DE_PRUEBA.usuario;
+
+    await caso.solicitarCodigo();
+    expect(api.solicitarCodigoEliminacion).toHaveBeenCalledWith(correo);
+    expect(gestor.actual()).not.toBeNull();
+
+    await caso.ejecutarConCodigo('482913');
+    expect(api.eliminarCuentaConCodigo).toHaveBeenCalledWith(correo, '482913');
+    expect(api.eliminarMiCuenta).not.toHaveBeenCalled();
+    expect(gestor.actual()).toBeNull();
+  });
+
+  it('D-178: un código mal escrito no llama a la API; uno rechazado conserva la sesión', async () => {
+    const { api, gestor, caso } = await preparar();
+
+    await expect(caso.ejecutarConCodigo('12')).rejects.toBeInstanceOf(ErrorDatosFormulario);
+    expect(api.eliminarCuentaConCodigo).not.toHaveBeenCalled();
+
+    api.eliminarCuentaConCodigo.mockRejectedValue(new ErrorApi(422, 'CODIGO_INVALIDO', 'x'));
+    await expect(caso.ejecutarConCodigo('000000')).rejects.toMatchObject({ codigo: 'CODIGO_INVALIDO' });
+    expect(gestor.actual()).not.toBeNull();
+  });
 });

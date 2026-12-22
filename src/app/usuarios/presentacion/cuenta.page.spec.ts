@@ -13,7 +13,7 @@ import { GestorSesion } from '../aplicacion/gestor-sesion';
 import { Sesion } from '../dominio/sesion';
 import { ConfirmarVerificacionCorreo } from '../aplicacion/casos-uso/confirmar-verificacion-correo.caso-uso';
 import { SolicitarVerificacionCorreo } from '../aplicacion/casos-uso/solicitar-verificacion-correo.caso-uso';
-import { SESION_CORREO_VERIFICADO, SESION_DE_PRUEBA } from '../pruebas/datos-de-prueba';
+import { SESION_CON_GOOGLE, SESION_CORREO_VERIFICADO, SESION_DE_PRUEBA } from '../pruebas/datos-de-prueba';
 import { AlmacenSesionEnMemoria, ConectividadFalsa, crearApiFalsa } from '../pruebas/dobles';
 import { CuentaPage } from './cuenta.page';
 
@@ -25,6 +25,8 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
   let cerrar: ReturnType<typeof vi.fn>;
   let guardarDatos: ReturnType<typeof vi.fn>;
   let eliminar: ReturnType<typeof vi.fn>;
+  let solicitarCodigo: ReturnType<typeof vi.fn>;
+  let eliminarConCodigo: ReturnType<typeof vi.fn>;
 
   async function abrir(sesion: Sesion = SESION_DE_PRUEBA) {
     const gestor = new GestorSesion(crearApiFalsa(), new AlmacenSesionEnMemoria(sesion));
@@ -43,6 +45,8 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
     cerrar = vi.fn(async () => undefined);
     guardarDatos = vi.fn(async () => SESION_DE_PRUEBA.usuario);
     eliminar = vi.fn(async () => undefined);
+    solicitarCodigo = vi.fn(async () => undefined);
+    eliminarConCodigo = vi.fn(async () => undefined);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'bienvenida', children: [] }]),
@@ -51,7 +55,10 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
         { provide: CONECTIVIDAD, useValue: conectividad },
         { provide: ActualizarUsuarioActual, useValue: { ejecutar: actualizar } },
         { provide: ActualizarMisDatos, useValue: { ejecutar: guardarDatos } },
-        { provide: EliminarMiCuenta, useValue: { ejecutar: eliminar } },
+        {
+          provide: EliminarMiCuenta,
+          useValue: { ejecutar: eliminar, solicitarCodigo, ejecutarConCodigo: eliminarConCodigo },
+        },
         { provide: CerrarSesion, useValue: { ejecutar: cerrar } },
         { provide: SolicitarVerificacionCorreo, useValue: { ejecutar: vi.fn() } },
         { provide: ConfirmarVerificacionCorreo, useValue: { ejecutar: vi.fn() } },
@@ -218,6 +225,69 @@ describe('CuentaPage (RF-USU-05, N2, D-10)', () => {
 
     expect(document.body.textContent).toContain('La clave no es correcta.');
     expect(navegar).not.toHaveBeenCalledWith('/bienvenida', { replaceUrl: true });
+  });
+
+  async function pulsarEnDialogo(fixture: { detectChanges(): void }, selector: string): Promise<void> {
+    document.body.querySelector<HTMLButtonElement>(selector)?.click();
+    fixture.detectChanges();
+    await esperar();
+    fixture.detectChanges();
+  }
+
+  it('D-178: una cuenta de Google se elimina con un código al correo, sin clave', async () => {
+    const { fixture, elemento } = await abrir(SESION_CON_GOOGLE);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    expect(elemento.textContent).toContain('Crear o cambiar mi clave');
+
+    await pulsarEnDialogo(fixture, '[data-prueba="eliminar-cuenta"]');
+    expect(document.body.querySelector('#eliminar-clave')).toBeNull();
+    const confirmar = () =>
+      document.body.querySelector<HTMLButtonElement>('[data-prueba="confirmar-eliminar"]');
+    // Sin pedir el código no se puede eliminar.
+    expect(confirmar()?.disabled).toBe(true);
+
+    await pulsarEnDialogo(fixture, '#eliminar-enviar-codigo');
+    expect(solicitarCodigo).toHaveBeenCalledTimes(1);
+    const entrada = document.body.querySelector<HTMLInputElement>('#eliminar-codigo');
+    entrada!.value = '482913';
+    entrada!.dispatchEvent(new Event('input'));
+    await pulsarEnDialogo(fixture, '[data-prueba="confirmar-eliminar"]');
+    await esperar();
+
+    expect(eliminarConCodigo).toHaveBeenCalledWith('482913');
+    expect(eliminar).not.toHaveBeenCalled();
+    expect(navegar).toHaveBeenCalledWith('/bienvenida', { replaceUrl: true });
+  });
+
+  it('D-178: con el código incorrecto lo dice, cuenta el intento y no sale de Cuenta', async () => {
+    eliminarConCodigo.mockRejectedValue(new ErrorApi(422, 'CODIGO_INVALIDO', 'x'));
+    const { fixture } = await abrir(SESION_CON_GOOGLE);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    await pulsarEnDialogo(fixture, '[data-prueba="eliminar-cuenta"]');
+    await pulsarEnDialogo(fixture, '#eliminar-enviar-codigo');
+    await pulsarEnDialogo(fixture, '[data-prueba="confirmar-eliminar"]');
+    await esperar();
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('Intento 1 de 5.');
+    expect(navegar).not.toHaveBeenCalled();
+  });
+
+  it('D-178: quien tiene clave puede cambiar al código', async () => {
+    const { fixture } = await abrir(SESION_CORREO_VERIFICADO);
+    await pulsarEnDialogo(fixture, '[data-prueba="eliminar-cuenta"]');
+    expect(document.body.querySelector('#eliminar-clave')).not.toBeNull();
+    await pulsarEnDialogo(fixture, '#eliminar-cambiar-modo');
+    expect(document.body.querySelector('#eliminar-enviar-codigo')).not.toBeNull();
+  });
+
+  it('D-178: sin el correo verificado no se ofrece el código (no llegaría)', async () => {
+    const { fixture } = await abrir();
+    await pulsarEnDialogo(fixture, '[data-prueba="eliminar-cuenta"]');
+
+    expect(document.body.querySelector('#eliminar-clave')).not.toBeNull();
+    expect(document.body.querySelector('#eliminar-cambiar-modo')).toBeNull();
   });
 
   it('N2: ofrece el selector Tema (Automático / Claro / Oscuro) y aplica la opción elegida', async () => {

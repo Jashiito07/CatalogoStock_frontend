@@ -6,16 +6,42 @@
         Volver a mi cuenta
       </a>
       <app-logo variante="icono" />
-      <h1 class="cs-titulo">Cambiar mi clave</h1>
-      <p class="cs-ayuda">
-        Por seguridad, al cambiarla se cerrará tu sesión en los demás dispositivos.
-      </p>
+      <h1 class="cs-titulo">{{ conGoogle() ? 'Crear o cambiar mi clave' : 'Cambiar mi clave' }}</h1>
+      @if (modo() === 'codigo') {
+        <p class="cs-ayuda">
+          @if (conGoogle()) {
+            Tu cuenta entra con Google. Si aún no tienes una clave de CatálogoStock, créala aquí y
+            podrás entrar de las dos formas.
+          }
+          Al guardarla se cierra tu sesión y vuelves a entrar.
+        </p>
+      } @else {
+        <p class="cs-ayuda">
+          Por seguridad, al cambiarla se cerrará tu sesión en los demás dispositivos.
+        </p>
+      }
     </header>
+
+    @if (correoParaCodigo()) {
+      <!-- D-178: quien no tiene o no recuerda su clave usa un código enviado a su correo. -->
+      <p-selectbutton
+        [options]="opcionesModo"
+        optionLabel="etiqueta"
+        optionValue="valor"
+        [allowEmpty]="false"
+        ariaLabel="Cómo confirmar que eres tú"
+        [ngModel]="modo()"
+        (ngModelChange)="elegirModo($event)"
+      />
+    }
 
     @if (!enLinea()) {
       <p-message severity="warn" icon="pi pi-wifi" role="status">{{ textoSinConexion }}</p-message>
     }
 
+    @if (modo() === 'codigo') {
+      <app-recuperar-por-correo [enLinea]="enLinea()" [correoDeLaCuenta]="correoParaCodigo()" />
+    } @else {
     <p-card>
       <form class="cs-formulario" [formGroup]="formulario" (ngSubmit)="cambiar()" novalidate>
         <div class="cs-campo">
@@ -112,5 +138,6 @@
         </div>
       </form>
     </p-card>
+    }
   </main>
 </ion-content>

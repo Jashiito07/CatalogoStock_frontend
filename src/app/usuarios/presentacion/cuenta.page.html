@@ -155,7 +155,7 @@
       <!-- RF-USU-05: cambio de clave con la sesión iniciada. -->
       <a pButton routerLink="/cambiar-clave" [rounded]="true" [outlined]="true" [fluid]="true">
         <i class="pi pi-key" aria-hidden="true"></i>
-        Cambiar mi clave
+        {{ conGoogle() ? 'Crear o cambiar mi clave' : 'Cambiar mi clave' }}
       </a>
       <button
         pButton
@@ -201,6 +201,57 @@
       <li><strong>Se conserva sin tus datos:</strong> los pedidos y pagos que ya hiciste, para la contabilidad del vendedor.</li>
       <li>Podrás volver a registrarte con el mismo correo cuando quieras.</li>
     </ul>
+    @if (eliminarConCodigo()) {
+      <!-- D-178: sin clave (cuenta de Google) se confirma con un código enviado al correo. -->
+      @if (codigoEliminacionEnviado()) {
+        <p-message severity="info" icon="pi pi-envelope" role="status">
+          Busca el código en {{ usuario()?.correo }}. Si no lo ves, revisa el correo no deseado.
+        </p-message>
+        <div class="cs-campo">
+          <label for="eliminar-codigo">Código de 6 dígitos <span class="cs-obligatorio" aria-hidden="true">*</span></label>
+          <input
+            pInputText
+            id="eliminar-codigo"
+            name="codigo"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            placeholder="000000"
+            [fluid]="true"
+            [ngModel]="codigoEliminacion()"
+            (ngModelChange)="codigoEliminacion.set($event)"
+            [invalid]="!!errorCodigoEliminacion()"
+          />
+          @if (errorCodigoEliminacion(); as mensaje) {
+            <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+          }
+        </div>
+      } @else {
+        <p class="cs-ayuda">
+          Para confirmar que eres tú, te enviaremos un código a <strong>{{ usuario()?.correo }}</strong>.
+        </p>
+      }
+      <button
+        pButton
+        type="button"
+        id="eliminar-enviar-codigo"
+        severity="secondary"
+        [outlined]="true"
+        [rounded]="true"
+        [fluid]="true"
+        [loading]="enviandoCodigo()"
+        [disabled]="enviandoCodigo() || eliminando() || esperaCodigo.segundos() > 0"
+        (click)="enviarCodigoEliminacion()"
+      >
+        <i class="pi pi-send" aria-hidden="true"></i>
+        @if (esperaCodigo.segundos() > 0) {
+          Reenviar código en {{ formatearEspera(esperaCodigo.segundos()) }}
+        } @else {
+          {{ codigoEliminacionEnviado() ? 'Reenviar código' : 'Enviar código a mi correo' }}
+        }
+      </button>
+    } @else {
     <div class="cs-campo">
       <label for="eliminar-clave">Escribe tu clave para confirmar <span class="cs-obligatorio" aria-hidden="true">*</span></label>
       <input
@@ -219,6 +270,19 @@
         <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
       }
     </div>
+    }
+    @if (!sinVerificar()) {
+      <button
+        pButton
+        type="button"
+        id="eliminar-cambiar-modo"
+        [link]="true"
+        [disabled]="eliminando()"
+        (click)="alternarModoEliminacion()"
+      >
+        {{ eliminarConCodigo() ? 'Prefiero usar mi clave' : 'No tengo clave: usar un código' }}
+      </button>
+    }
     @if (errorEliminacion(); as mensaje) {
       <p-message severity="error" role="alert">{{ mensaje }}</p-message>
     }
@@ -230,7 +294,7 @@
         [rounded]="true"
         [fluid]="true"
         [loading]="eliminando()"
-        [disabled]="eliminando()"
+        [disabled]="eliminando() || (eliminarConCodigo() && !codigoEliminacionEnviado())"
         data-prueba="confirmar-eliminar"
       >
         <i class="pi pi-trash" aria-hidden="true"></i>
