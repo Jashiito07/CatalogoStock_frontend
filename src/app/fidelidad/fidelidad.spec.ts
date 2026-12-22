@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { vi } from 'vitest';
 
 import { BaseDatosLocal } from '../compartido/aplicacion/puertos/base-datos-local.puerto';
+import { CONECTIVIDAD } from '../compartido/compartido.providers';
 import { Dinero } from '../compartido/dominio/dinero';
 import { GestorSesion } from '../usuarios/aplicacion/gestor-sesion';
 import { SESION_CORREO_VERIFICADO } from '../usuarios/pruebas/datos-de-prueba';
@@ -136,6 +138,8 @@ describe('Programa de fidelidad en la app (FID, D-97 a D-102)', () => {
       TestBed.configureTestingModule({
         providers: [
           provideRouter([]),
+          MessageService,
+          { provide: CONECTIVIDAD, useValue: new ConectividadFalsa(false) },
           { provide: GestorSesion, useValue: gestor },
           proveerFidelidadFalsa({ album: album({ fichas: 2 }), enLinea: false }),
         ],

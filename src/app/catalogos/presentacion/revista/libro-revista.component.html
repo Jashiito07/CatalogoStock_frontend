@@ -1,0 +1,61 @@
+<div
+  #mesa
+  class="libro__mesa"
+  [class.libro__mesa--cerca]="zoom() !== null"
+  [style.--proporcion]="proporcion()"
+  (pointerdown)="alTocar($event)"
+  (pointermove)="alMover($event)"
+  (pointerup)="alSoltar($event)"
+  (pointercancel)="alCancelar()"
+>
+  <div class="libro__zoom" [class.libro__zoom--quieto]="moviendoZoom()" [style.transform]="transformacion()">
+    <div class="libro" [style.transform]="'translateX(' + centrado() + '%)'">
+      @for (hoja of hojas(); track hoja) {
+        <div
+          class="libro__hoja"
+          [class.libro__hoja--dedo]="arrastre()?.hoja === hoja"
+          [style.z-index]="altura(hoja)"
+          [style.transform]="'rotateY(' + angulo(hoja) + 'deg)'"
+        >
+          <!-- Solo se tocan (y se leen) las páginas que están a la vista. -->
+          <article
+            class="libro__cara"
+            [id]="'revista-pagina-' + (hoja * 2 + 1)"
+            [attr.inert]="seVe(hoja * 2 + 1) ? null : ''"
+          >
+            <ng-container [ngTemplateOutlet]="plantilla()" [ngTemplateOutletContext]="{ $implicit: hoja * 2 + 1 }" />
+          </article>
+          @if (hoja * 2 + 2 <= total()) {
+            <article
+              class="libro__cara libro__cara--detras"
+              [id]="'revista-pagina-' + (hoja * 2 + 2)"
+              [attr.inert]="seVe(hoja * 2 + 2) ? null : ''"
+            >
+              <ng-container [ngTemplateOutlet]="plantilla()" [ngTemplateOutletContext]="{ $implicit: hoja * 2 + 2 }" />
+            </article>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>
+@if (zoom() === null) {
+  <button
+    type="button"
+    class="libro__flecha"
+    aria-label="Páginas anteriores"
+    [disabled]="pliego() === 0"
+    (click)="pasar(-1)"
+  >
+    <i class="pi pi-chevron-left" aria-hidden="true"></i>
+  </button>
+  <button
+    type="button"
+    class="libro__flecha libro__flecha--siguiente"
+    aria-label="Páginas siguientes"
+    [disabled]="pliego() === ultimo()"
+    (click)="pasar(1)"
+  >
+    <i class="pi pi-chevron-right" aria-hidden="true"></i>
+  </button>
+}

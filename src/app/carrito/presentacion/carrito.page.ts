@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { IonContent, IonFooter } from '@ionic/angular';
+import { IonContent, IonFooter, IonRefresher } from '@ionic/angular';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -25,6 +25,9 @@ import { CarritoEnPantalla } from './carrito-en-pantalla';
 import { recargarAlActualizarCatalogo } from './recargar-al-actualizar-catalogo';
 import { AVISO_POR_ENCARGO, NOTA_DOS_POR_UNO } from '../../catalogos/dominio/codigo-encargo';
 import { aVistaEncargo, aVistaLinea, enDolares, VistaEncargo, VistaLinea } from './vista-carrito';
+import { RecargarDirective } from '../../compartido/presentacion/recargar/recargar.directive';
+import { SenalRecargarComponent } from '../../compartido/presentacion/recargar/senal-recargar.component';
+import { EstadoCatalogoLocal } from '../../productos/presentacion/estado-catalogo-local';
 
 /**
  * Carrito (F5: RF-CAR-01 a RF-CAR-05; CA-13, CA-14; D-86 a D-88). Funciona sin conexión: lee
@@ -36,6 +39,9 @@ import { aVistaEncargo, aVistaLinea, enDolares, VistaEncargo, VistaLinea } from 
   selector: 'app-carrito',
   imports: [
     IonContent,
+    IonRefresher,
+    RecargarDirective,
+    SenalRecargarComponent,
     IonFooter,
     FormsModule,
     RouterLink,
@@ -57,6 +63,7 @@ import { aVistaEncargo, aVistaLinea, enDolares, VistaEncargo, VistaLinea } from 
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CarritoPage {
+  private readonly local = inject(EstadoCatalogoLocal);
   protected readonly carrito = inject(CarritoEnPantalla);
 
   constructor() {
@@ -347,4 +354,8 @@ export class CarritoPage {
       this.ocupado.set(null);
     }
   }
+
+  /** D-176: deslizar hacia abajo recarga la pantalla. */
+  protected readonly recargarPantalla = (): Promise<boolean> =>
+    Promise.all([this.local.actualizar(), this.carrito.recargar(), this.fidelidad.cargar()]).then(([ok]) => ok);
 }

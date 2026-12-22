@@ -1,5 +1,8 @@
 <ion-content [scrollY]="false">
-  <main class="revista">
+  <!-- D-176: `ion-content-scroll-host` es lo que baja al recargar: la revista entera, con su encabezado. -->
+  <main class="revista ion-content-scroll-host">
+    <!-- D-177: con el celular parado, la app gira este marco para que la revista se vea acostada. -->
+    <div class="revista__marco" [class.revista__marco--girado]="girada()">
     <header class="revista__encabezado">
       <a class="revista__volver" routerLink="/catalogos" aria-label="Volver a Catálogos">
         <i class="pi pi-arrow-left" aria-hidden="true"></i>
@@ -8,6 +11,39 @@
         <p class="cs-kicker revista__tienda">{{ estado.titulo() }}</p>
         <h1 class="revista__nombre">{{ estado.catalogo()?.nombre ?? 'Revista' }}</h1>
       </div>
+      @if (estado.carga() === 'lista') {
+        @if (estado.pestanas().length > 1) {
+          <!-- REV2: una pestaña por marca, como en la revista digital de la marca. -->
+          <app-marcas-revista [pestanas]="estado.pestanas()" [actual]="id()" />
+        }
+        @if (cuantosProductos() > 0) {
+          <button type="button" class="revista__pastilla" id="revista-productos" [attr.aria-label]="'Productos de estas páginas: ' + cuantosProductos()" (click)="verProductos.set(true)">
+            <i class="pi pi-shopping-bag" aria-hidden="true"></i>
+            <span class="revista__palabra">Productos</span> ({{ cuantosProductos() }})
+          </button>
+        }
+        <button
+          type="button"
+          class="revista__pastilla revista__contador"
+          [attr.aria-label]="'Página ' + contador() + '. Ver todas las páginas'"
+          (click)="abrirPaginas()"
+        >
+          <i class="pi pi-th-large" aria-hidden="true"></i>
+          {{ contador() }}
+        </button>
+        @if (girada()) {
+          <!-- Girada, el gesto de recargar (D-176) quedaría de lado: se usa este botón. -->
+          <button
+            type="button"
+            class="revista__volver"
+            aria-label="Actualizar la revista"
+            [disabled]="actualizando()"
+            (click)="actualizar()"
+          >
+            <i class="pi pi-refresh" [class.pi-spin]="actualizando()" aria-hidden="true"></i>
+          </button>
+        }
+      }
       <!-- RNF-12: «Mi pedido» con el contador del carrito, como en la barra de pestañas. -->
       <a
         pButton
@@ -36,7 +72,7 @@
     @switch (estado.carga()) {
       @case ('cargando') {
         <div class="revista__aviso" role="status" aria-label="Cargando la revista">
-          <p-skeleton width="min(100%, 28rem)" height="70vh" borderRadius="1rem" />
+          <p-skeleton width="min(100%, 28rem)" height="70cqh" borderRadius="1rem" />
         </div>
       }
       @case ('noLista') {
@@ -74,65 +110,55 @@
         </div>
       }
       @case ('lista') {
-        @if (estado.pestanas().length > 1) {
-          <!-- REV2: una pestaña por marca, como en la revista digital de la marca. -->
-          <app-marcas-revista [pestanas]="estado.pestanas()" [actual]="id()" />
-        }
+        <!-- D-177: la revista abierta a dos páginas; las hojas se pasan con el dedo. -->
+        <app-libro-revista
+          class="revista__feed"
+          role="region"
+          aria-roledescription="revista"
+          [attr.aria-label]="'Página ' + contador()"
+          [total]="estado.total()"
+          [pagina]="pagina()"
+          [girada]="girada()"
+          (paginaCambiada)="pagina.set($event)"
+          (acercada)="acercada.set($event)"
+        >
+          <ng-template let-numero>
+            @let colocados = estado.colocados(numero);
+            <app-lamina-revista
+              [desplegar]="vistas().has(numero)"
+              [numero]="numero"
+              [imagen]="estado.imagen(numero, 'grande')"
+              [fallo]="estado.fallo(numero, 'grande')"
+              [botones]="colocados"
+              (pedir)="abrirTarjeta($event)"
+              (reintentar)="estado.reintentar(numero, 'grande')"
+              (compartir)="compartirPagina(numero, colocados)"
+            />
+          </ng-template>
+        </app-libro-revista>
 
-        <section #listaPaginas class="revista__feed" aria-roledescription="revista" [attr.aria-label]="'Página ' + contador()">
-          @for (p of estado.paginas(); track p.numero) {
-            @let colocados = estado.colocados(p.numero);
-            @let imagen = estado.imagen(p.numero, 'grande');
-            <article
-              class="revista__hoja-pagina"
-              [id]="'revista-pagina-' + p.numero"
-              appObservarVisible
-              [margenVisible]="margenDescarga"
-              (visible)="alAcercar(p.numero, $event)"
-            >
-              <app-lamina-revista
-                appObservarVisible
-                (visible)="alVer(p.numero, $event)"
-                [desplegar]="vistas().has(p.numero)"
-                [numero]="p.numero"
-                [imagen]="imagen"
-                [fallo]="estado.fallo(p.numero, 'grande')"
-                [botones]="colocados"
+        <!-- REV2: los productos de las páginas que se ven, con su foto y su precio. -->
+        <p-drawer
+          [visible]="verProductos()"
+          (visibleChange)="verProductos.set($event)"
+          position="bottom"
+          header="Productos de estas páginas"
+          styleClass="revista__hoja revista__hoja--tarjeta"
+        >
+          @for (numero of aLaVista(); track numero) {
+            @let suyos = estado.colocados(numero);
+            @if (suyos.length > 0) {
+              <h2 class="cs-kicker">Página {{ numero }}</h2>
+              <app-productos-pagina
+                [numero]="numero"
+                [imagen]="estado.imagen(numero, 'grande')"
+                [imagenDe]="imagenGrande"
+                [botones]="suyos"
                 (pedir)="abrirTarjeta($event)"
-                (reintentar)="estado.reintentar(p.numero, 'grande')"
-                (compartir)="compartirPagina(p.numero, colocados)"
               />
-              @if (colocados.length > 0) {
-                <!-- REV2: los productos de esta página, con su foto y su precio. -->
-                <app-productos-pagina
-                  [numero]="p.numero"
-                  [imagen]="imagen"
-                  [imagenDe]="imagenGrande"
-                  [botones]="colocados"
-                  (pedir)="abrirTarjeta($event)"
-                />
-              }
-            </article>
+            }
           }
-        </section>
-
-        <!-- REV2: contador flotante (abre todas las páginas) y botón para volver arriba. -->
-        <div class="revista__flotantes">
-          <button
-            type="button"
-            class="revista__contador"
-            [attr.aria-label]="'Página ' + contador() + '. Ver todas las páginas'"
-            (click)="abrirPaginas()"
-          >
-            <i class="pi pi-th-large" aria-hidden="true"></i>
-            {{ contador() }}
-          </button>
-          @if (pagina() > 1) {
-            <button type="button" class="revista__arriba" aria-label="Volver a la primera página" (click)="arriba()">
-              <i class="pi pi-arrow-up" aria-hidden="true"></i>
-            </button>
-          }
-        </div>
+        </p-drawer>
 
         <!-- REV2: tarjeta flotante del producto, como en la revista digital de la marca. -->
         <p-dialog
@@ -145,7 +171,7 @@
           [resizable]="false"
           [closeOnEscape]="true"
           styleClass="revista__flotante"
-          [style]="{ width: 'min(21rem, 90vw)' }"
+          [style]="{ width: 'var(--rapida-ancho, min(21rem, 90cqw))' }"
           ariaLabelledBy="rapida-nombre"
         >
           @if (rapida(); as boton) {
@@ -171,6 +197,7 @@
             <app-tarjeta-pedir
               [boton]="boton"
               [codigosCatalogo]="estado.codigos()"
+              [girada]="girada()"
               [imagenPagina]="estado.imagen(paginaDeFoto(boton), 'grande')"
               (agregado)="alAgregar(boton, $event.codigo, $event.cantidad)"
             />
@@ -187,7 +214,7 @@
           [draggable]="false"
           [resizable]="false"
           styleClass="revista__flotante"
-          [style]="{ width: 'min(28rem, 92vw)' }"
+          [style]="{ width: 'min(28rem, 92cqw)' }"
           ariaLabelledBy="exito-titulo"
         >
           @if (exito(); as agregado) {
@@ -268,5 +295,13 @@
         </p-drawer>
       }
     }
+    </div>
   </main>
+
+  @if (estado.carga() === 'lista') {
+    <!-- D-176: deslizar hacia abajo trae los botones y precios al día. -->
+    <ion-refresher slot="fixed" [disabled]="girada() || acercada()" [appRecargar]="recargarPantalla">
+      <app-senal-recargar texto="Trayendo productos…" />
+    </ion-refresher>
+  }
 </ion-content>

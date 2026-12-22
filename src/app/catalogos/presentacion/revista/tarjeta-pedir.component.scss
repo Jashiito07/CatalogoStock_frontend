@@ -182,3 +182,18 @@
   line-clamp: 3;
   -webkit-box-orient: vertical;
 }
+
+/* D-177: celular acostado: la cantidad y el botón quedan siempre a la vista. */
+@container (max-height: 500px) {
+  .tarjeta__acciones {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-block: var(--cs-espacio-2);
+    background: var(--p-drawer-background);
+  }
+
+  .tarjeta__foto {
+    max-width: 9rem;
+  }
+}

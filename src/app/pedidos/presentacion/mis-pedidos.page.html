@@ -1,4 +1,8 @@
 <ion-content>
+  <ion-refresher slot="fixed" [appRecargar]="recargarPantalla">
+    <app-senal-recargar />
+  </ion-refresher>
+
   <main class="cs-pagina pedidos">
     <header class="pedidos__encabezado">
       <p class="cs-kicker">Tus compras</p>

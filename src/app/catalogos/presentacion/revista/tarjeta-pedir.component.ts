@@ -60,6 +60,8 @@ export class TarjetaPedirComponent {
   readonly codigosCatalogo = input<readonly CodigoEncargo[]>([]);
   /** REV2: la página donde está el producto (para su foto); `null` si no está descargada. */
   readonly imagenPagina = input<string | null>(null);
+  /** D-177: con la revista girada, la lista del `p-select` debe abrirse dentro del marco girado. */
+  readonly girada = input(false);
   /** Se agregó al pedido: la página cierra la ficha y muestra «¡Agregado con éxito!» (RNF-12). */
   readonly agregado = output<{ readonly codigo: CodigoEncargo; readonly cantidad: number }>();
 

@@ -1,6 +1,7 @@
 import { proveerFidelidadFalsa } from '../../fidelidad/pruebas/dobles';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { Mock, vi } from 'vitest';
 import { AccionesProducto } from '../../carrito/presentacion/acciones-producto';
 import { accionesFalsas } from '../../carrito/pruebas/dobles';
@@ -68,6 +69,7 @@ describe('InicioClientePage (rediseño etapa 3, RF-CAT-03, RF-CAT-05, D-10)', { 
     marcas = vi.fn(async () => MARCAS_DE_PRUEBA);
     TestBed.configureTestingModule({
       providers: [
+        MessageService,
         // F5: el detalle del producto agrega al carrito; aquí basta un doble.
         { provide: AccionesProducto, useValue: accionesFalsas() },
         proveerFidelidadFalsa(),

@@ -8,10 +8,8 @@
   display: flex;
   flex: none;
   gap: var(--cs-espacio-2);
-  padding: var(--cs-espacio-2) var(--cs-espacio-3);
   overflow-x: auto;
   scrollbar-width: none;
-  border-bottom: 1px solid var(--cs-borde);
 }
 
 .marca {

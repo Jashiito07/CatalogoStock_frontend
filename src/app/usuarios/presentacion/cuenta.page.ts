@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { IonContent, IonFooter } from '@ionic/angular';
+import { IonContent, IonFooter, IonRefresher } from '@ionic/angular';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { Avatar } from 'primeng/avatar';
 import { ButtonDirective } from 'primeng/button';
@@ -42,6 +42,8 @@ import {
 } from '../dominio/validaciones-usuario';
 import { marcarErrorServidor, mensajeDeControl, reglaDominio } from './validadores-formulario';
 import { VerificarCorreoComponent } from './verificar-correo.component';
+import { RecargarDirective } from '../../compartido/presentacion/recargar/recargar.directive';
+import { SenalRecargarComponent } from '../../compartido/presentacion/recargar/senal-recargar.component';
 
 interface OpcionTema {
   readonly etiqueta: string;
@@ -67,6 +69,8 @@ function inicialesDe(nombre: string): string {
   selector: 'app-cuenta',
   imports: [
     IonContent,
+    IonRefresher,
+    RecargarDirective, SenalRecargarComponent,
     IonFooter,
     RouterLink,
     FormsModule,
@@ -173,12 +177,14 @@ export class CuentaPage implements OnInit {
   }
 
   /** Refresca los datos del Cliente; si la sesión terminó, el interceptor lleva al ingreso. */
-  private async refrescar(): Promise<void> {
+  private async refrescar(): Promise<boolean> {
     try {
       await this.actualizarUsuario.ejecutar();
+      return true;
     } catch {
       // Error temporal o sesión terminada (ya gestionada por el interceptor): se
       // conservan los datos guardados.
+      return false;
     }
   }
 
@@ -305,4 +311,7 @@ export class CuentaPage implements OnInit {
       this.cerrando.set(false);
     }
   }
+
+  /** D-176: deslizar hacia abajo recarga la pantalla. */
+  protected readonly recargarPantalla = (): Promise<boolean> => this.refrescar();
 }
