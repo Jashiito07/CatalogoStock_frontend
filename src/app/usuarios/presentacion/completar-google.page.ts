@@ -33,6 +33,7 @@ import {
   problemaFechaNacimiento,
 } from '../dominio/validaciones-usuario';
 import { RegistroGoogleEnCurso } from './registro-google-en-curso';
+import { CampoCelularComponent } from './campo-celular.component';
 import {
   casillaMarcada,
   marcarErrorServidor,
@@ -51,6 +52,7 @@ type CampoCompletar = 'nombre' | 'telefono' | 'fechaNacimiento' | 'declaraMayorE
 @Component({
   selector: 'app-completar-google',
   imports: [
+    CampoCelularComponent,
     IonContent,
     LogoComponent,
     ReactiveFormsModule,

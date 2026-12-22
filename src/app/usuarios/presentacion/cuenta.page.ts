@@ -44,6 +44,7 @@ import { CuentaRegresiva, ESPERA_REENVIO_SEGUNDOS, formatearEspera } from './cue
 import { marcarErrorServidor, mensajeDeControl, reglaDominio } from './validadores-formulario';
 import { VerificarCorreoComponent } from './verificar-correo.component';
 import { RecargarDirective } from '../../compartido/presentacion/recargar/recargar.directive';
+import { CampoCelularComponent } from './campo-celular.component';
 import { SenalRecargarComponent } from '../../compartido/presentacion/recargar/senal-recargar.component';
 
 interface OpcionTema {
@@ -69,6 +70,7 @@ function inicialesDe(nombre: string): string {
 @Component({
   selector: 'app-cuenta',
   imports: [
+    CampoCelularComponent,
     IonContent,
     IonRefresher,
     RecargarDirective, SenalRecargarComponent,

@@ -345,18 +345,13 @@
     </div>
     <div class="cs-campo">
       <label for="datos-telefono">Celular <span class="cs-obligatorio" aria-hidden="true">*</span></label>
-      <input
-        pInputText
-        id="datos-telefono"
-        type="tel"
-        inputmode="tel"
-        autocomplete="tel"
-        placeholder="0991234567"
+      <app-campo-celular
+        idCampo="datos-telefono"
         formControlName="telefono"
-        [fluid]="true"
         [invalid]="!!errorDato('telefono')"
+        descritoPor="datos-telefono-ayuda"
       />
-      <p class="cs-ayuda">Si es de otro país, escribe el signo + y su código, por ejemplo +34 612 345 678.</p>
+      <p id="datos-telefono-ayuda" class="cs-ayuda">Elige tu país y escribe tu número.</p>
       @if (errorDato('telefono'); as mensaje) {
         <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
       }

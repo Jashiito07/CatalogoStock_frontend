@@ -91,7 +91,7 @@ describe('CompletarGooglePage (D-83, D-72, D-85, RNF-16)', () => {
     await enviar();
 
     const texto = elemento.textContent ?? '';
-    expect(texto).toContain('Escribe un celular válido');
+    expect(texto).toContain('escribe el celular completo');
     expect(texto).toContain('Ingresa tu fecha de nacimiento.');
     expect(texto).toContain('Confirma que eres mayor de 18 años y que tus datos son verdaderos.');
     expect(texto).toContain('Debe aceptar el aviso de privacidad');
@@ -108,7 +108,7 @@ describe('CompletarGooglePage (D-83, D-72, D-85, RNF-16)', () => {
       PENDIENTE,
       {
         nombre: 'Ana Google',
-        telefono: '0997654321',
+        telefono: '+593997654321',
         fechaNacimiento: '1995-04-10',
         declaraMayorEdad: true,
         aceptaPrivacidad: true,
