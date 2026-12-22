@@ -6,7 +6,12 @@ import { MessageService } from 'primeng/api';
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { ErrorApi } from '../../compartido/dominio/error-api';
 import { CambiarClave } from '../aplicacion/casos-uso/cambiar-clave.caso-uso';
+import { RecuperarClave } from '../aplicacion/casos-uso/recuperar-clave.caso-uso';
+import { SolicitarCodigoRecuperacion } from '../aplicacion/casos-uso/solicitar-codigo-recuperacion.caso-uso';
+import { GestorSesion } from '../aplicacion/gestor-sesion';
 import { ErrorSesionExpirada } from '../dominio/errores';
+import { Sesion } from '../dominio/sesion';
+import { SESION_CON_GOOGLE, SESION_CORREO_VERIFICADO, SESION_DE_PRUEBA } from '../pruebas/datos-de-prueba';
 import { ConectividadFalsa } from '../pruebas/dobles';
 import { CambiarClavePage } from './cambiar-clave.page';
 
@@ -15,6 +20,7 @@ const esperar = () => new Promise((resolver) => setTimeout(resolver, 0));
 describe('CambiarClavePage (RF-USU-05, POST /usuarios/yo/clave)', () => {
   let ejecutar: ReturnType<typeof vi.fn>;
   let conectividad: ConectividadFalsa;
+  let sesion: Sesion;
   let harness: RouterTestingHarness;
 
   async function abrir(): Promise<HTMLElement> {
@@ -50,6 +56,7 @@ describe('CambiarClavePage (RF-USU-05, POST /usuarios/yo/clave)', () => {
   beforeEach(() => {
     ejecutar = vi.fn(async () => undefined);
     conectividad = new ConectividadFalsa(true);
+    sesion = SESION_CORREO_VERIFICADO;
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -59,6 +66,9 @@ describe('CambiarClavePage (RF-USU-05, POST /usuarios/yo/clave)', () => {
         ]),
         MessageService,
         { provide: CambiarClave, useValue: { ejecutar } },
+        { provide: GestorSesion, useValue: { actual: () => sesion } },
+        { provide: SolicitarCodigoRecuperacion, useValue: { ejecutar: vi.fn() } },
+        { provide: RecuperarClave, useValue: { ejecutar: vi.fn() } },
         { provide: CONECTIVIDAD, useValue: conectividad },
       ],
     });
@@ -146,5 +156,32 @@ describe('CambiarClavePage (RF-USU-05, POST /usuarios/yo/clave)', () => {
     await esperar();
 
     expect(TestBed.inject(Router).url).toBe('/ingreso?motivo=sesion-expirada');
+  });
+
+  it('D-178: quien entró con Google ve primero el código al correo, no la clave actual', async () => {
+    sesion = SESION_CON_GOOGLE;
+    const elemento = await abrir();
+
+    expect(elemento.querySelector('h1')?.textContent).toContain('Crear o cambiar mi clave');
+    expect(elemento.querySelector('app-recuperar-por-correo')?.textContent).toContain(
+      SESION_CON_GOOGLE.usuario.correo,
+    );
+    expect(elemento.querySelector('#cambiar-clave-actual')).toBeNull();
+  });
+
+  it('D-178: con clave propia pide la actual y ofrece el código', async () => {
+    const elemento = await abrir();
+
+    expect(elemento.querySelector('h1')?.textContent).toContain('Cambiar mi clave');
+    expect(elemento.querySelector('#cambiar-clave-actual')).not.toBeNull();
+    expect(elemento.querySelector('p-selectbutton')?.textContent).toContain('Con un código');
+  });
+
+  it('D-178: con el correo sin verificar no ofrece el código (no llegaría)', async () => {
+    sesion = SESION_DE_PRUEBA;
+    const elemento = await abrir();
+
+    expect(elemento.querySelector('p-selectbutton')).toBeNull();
+    expect(elemento.querySelector('#cambiar-clave-actual')).not.toBeNull();
   });
 });

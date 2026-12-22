@@ -242,4 +242,22 @@ describe('RecuperarPorCorreoComponent (RF-USU-05, D-50; contrato correo.md)', ()
     expect(elemento.querySelector('#correo-recuperar-correo')).not.toBeNull();
     expect(elemento.querySelector('#correo-recuperar-codigo')).toBeNull();
   });
+
+  it('D-178: con la sesión abierta envía el código al correo de la cuenta, sin pedirlo', async () => {
+    await abrir();
+    fixture.componentRef.setInput('correoDeLaCuenta', 'ana@gmail.com');
+    fixture.detectChanges();
+    expect(elemento.querySelector('#correo-recuperar-correo')).toBeNull();
+    expect(elemento.textContent).toContain('ana@gmail.com');
+
+    await enviarFormulario();
+    expect(solicitar).toHaveBeenCalledWith('ana@gmail.com');
+    expect(elemento.textContent).not.toContain('Usar otro correo');
+
+    completarPaso2();
+    await enviarFormulario();
+    expect(recuperar).toHaveBeenCalledWith(
+      expect.objectContaining({ correo: 'ana@gmail.com', codigo: '482913', claveNueva: 'NuevaClave2026' }),
+    );
+  });
 });

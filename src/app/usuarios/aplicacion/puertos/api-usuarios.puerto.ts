@@ -77,6 +77,13 @@ export interface ApiUsuarios {
    * del Cliente. Responde 204; la clave incorrecta llega como 422 `CLAVE_ACTUAL_INCORRECTA`.
    */
   eliminarMiCuenta(clave: string): Promise<void>;
+  /**
+   * `POST /autenticacion/eliminacion/solicitud` (público, D-178): envía al correo verificado un
+   * código para eliminar la cuenta sin la clave. Responde 204 siempre.
+   */
+  solicitarCodigoEliminacion(correo: string): Promise<void>;
+  /** `POST /autenticacion/eliminacion` (público): 204, o 422 `CODIGO_INVALIDO`. */
+  eliminarCuentaConCodigo(correo: string, codigo: string): Promise<void>;
   /** `PATCH /usuarios/yo` (D-71): el Cliente edita su nombre y su celular. */
   actualizarMisDatos(solicitud: SolicitudMisDatos): Promise<Usuario>;
   obtenerAvisoPrivacidad(): Promise<AvisoPrivacidad>;

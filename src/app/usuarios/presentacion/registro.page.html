@@ -1,16 +1,66 @@
 <ion-content>
   <main class="cs-pagina cs-acceso">
     <header class="cs-acceso__cabecera">
-      <a pButton routerLink="/bienvenida" class="cs-acceso__volver" severity="secondary" [text]="true">
-        <i class="pi pi-arrow-left" aria-hidden="true"></i>
-        Volver
-      </a>
+      @if (googleDisponible && !eligiendo()) {
+        <button
+          pButton
+          type="button"
+          id="registro-otra-forma"
+          class="cs-acceso__volver"
+          severity="secondary"
+          [text]="true"
+          (click)="eligiendo.set(true)"
+        >
+          <i class="pi pi-arrow-left" aria-hidden="true"></i>
+          Elegir otra forma
+        </button>
+      } @else {
+        <a pButton routerLink="/bienvenida" class="cs-acceso__volver" severity="secondary" [text]="true">
+          <i class="pi pi-arrow-left" aria-hidden="true"></i>
+          Volver
+        </a>
+      }
       <app-logo variante="icono" />
       <h1 class="cs-titulo">Crear cuenta</h1>
-      <p class="cs-ayuda">Completa tus datos para comprar por catálogo.</p>
-      <p class="cs-ayuda">Los campos con <span class="cs-obligatorio" aria-hidden="true">*</span> son obligatorios.</p>
+      @if (eligiendo()) {
+        <p class="cs-ayuda">¿Cómo quieres entrar a CatálogoStock?</p>
+      } @else {
+        <p class="cs-ayuda">Completa tus datos para comprar por catálogo.</p>
+        <p class="cs-ayuda">Los campos con <span class="cs-obligatorio" aria-hidden="true">*</span> son obligatorios.</p>
+      }
     </header>
 
+    @if (eligiendo()) {
+      <!-- D-178: la persona elige cómo entrar; nunca se pide la contraseña de su correo. -->
+      <section class="cs-tarjeta registro__opcion" aria-labelledby="registro-opcion-google">
+        <h2 id="registro-opcion-google" class="registro__opcion-titulo">Con mi cuenta de Google</h2>
+        <p class="cs-ayuda">
+          Entras con la misma cuenta de tu correo, sin otra clave que recordar. Google confirma que
+          eres tú: nosotros nunca vemos tu contraseña.
+        </p>
+        <app-boton-google [separador]="false" />
+      </section>
+      <section class="cs-tarjeta registro__opcion" aria-labelledby="registro-opcion-clave">
+        <h2 id="registro-opcion-clave" class="registro__opcion-titulo">Con una clave nueva</h2>
+        <p class="cs-ayuda">
+          Una clave solo para CatálogoStock. Sirve con cualquier correo. No uses la misma de tu correo.
+        </p>
+        <button
+          pButton
+          type="button"
+          id="registro-con-clave"
+          [rounded]="true"
+          [fluid]="true"
+          (click)="eligiendo.set(false)"
+        >
+          <i class="pi pi-key" aria-hidden="true"></i>
+          Crear una clave nueva
+        </button>
+      </section>
+      <a pButton routerLink="/ingreso" severity="secondary" [text]="true" [fluid]="true">
+        ¿Ya tienes cuenta? Iniciar sesión
+      </a>
+    } @else {
     <p-card>
       <form class="cs-formulario" [formGroup]="formulario" (ngSubmit)="registrar()" novalidate>
         <div class="cs-campo">
@@ -131,7 +181,8 @@
             </button>
           </p-inputgroup>
           <p id="registro-clave-ayuda" class="cs-ayuda">
-            De 8 a 72 caracteres, con al menos una letra y un número.
+            De 8 a 72 caracteres, con al menos una letra y un número. Es solo para CatálogoStock: no
+            uses la de tu correo.
           </p>
           @if (errorDe('clave'); as mensaje) {
             <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
@@ -245,9 +296,8 @@
           </a>
         </div>
       </form>
-      <!-- D-83: crear la cuenta con Google (solo en Android); el correo llega verificado. -->
-      <app-boton-google />
     </p-card>
+    }
   </main>
 </ion-content>
 

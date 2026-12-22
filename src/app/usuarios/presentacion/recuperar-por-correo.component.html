@@ -1,6 +1,15 @@
 <p-card>
   @if (paso() === 'correo') {
     <form class="cs-formulario" (submit)="$event.preventDefault(); enviarCodigo()" novalidate>
+      @if (correoDeLaCuenta(); as cuenta) {
+        <p class="cs-ayuda">
+          Te enviaremos un código de 6 dígitos a <strong>{{ cuenta }}</strong>. Vence a los 15
+          minutos y sirve una sola vez.
+        </p>
+        @if (errorCorreo(); as mensaje) {
+          <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+        }
+      } @else {
       <p class="cs-ayuda">
         Escribe el correo de tu cuenta. Si ya lo verificaste, te enviaremos un código de 6
         dígitos.
@@ -24,6 +33,7 @@
           </p-message>
         }
       </div>
+      }
 
       @if (errorSolicitud(); as mensaje) {
         <p-message severity="error" role="alert">{{ mensaje }}</p-message>
@@ -56,7 +66,11 @@
     <form class="cs-formulario" [formGroup]="formulario" (ngSubmit)="restablecer()" novalidate>
       <!-- Mismo mensaje exista o no la cuenta: no revela qué correos están registrados. -->
       <p-message id="correo-mensaje-neutro" severity="info" icon="pi pi-envelope" role="status">
-        {{ mensajeNeutro }}
+        @if (correoDeLaCuenta(); as cuenta) {
+          Busca el código en {{ cuenta }}. Si no lo ves, revisa el correo no deseado.
+        } @else {
+          {{ mensajeNeutro }}
+        }
       </p-message>
 
       <div class="cs-campo">
@@ -142,7 +156,7 @@
           [disabled]="restableciendo() || !enLinea()"
         >
           <i class="pi pi-key" aria-hidden="true"></i>
-          Restablecer clave
+          {{ correoDeLaCuenta() ? 'Guardar la clave nueva' : 'Restablecer clave' }}
         </button>
         <button
           pButton
@@ -163,9 +177,11 @@
         @if (!enLinea()) {
           <p class="cs-ayuda">{{ textoSinConexion }}</p>
         }
-        <button pButton type="button" severity="secondary" [text]="true" [fluid]="true" (click)="usarOtroCorreo()">
-          Usar otro correo
-        </button>
+        @if (!correoDeLaCuenta()) {
+          <button pButton type="button" severity="secondary" [text]="true" [fluid]="true" (click)="usarOtroCorreo()">
+            Usar otro correo
+          </button>
+        }
       </div>
     </form>
   }

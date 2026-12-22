@@ -316,4 +316,21 @@ describe('ApiUsuariosHttp (docs/contrato-api/correo.md, RF-USU-05, D-50)', () =>
 
     await expect(promesa).rejects.toBeInstanceOf(ErrorSinConexion);
   });
+
+  it('D-178: eliminar la cuenta con un código usa las dos rutas públicas del contrato', async () => {
+    const solicitud = api.solicitarCodigoEliminacion('maria@correo.com');
+    const primera = controlador.expectOne(`${URL}/autenticacion/eliminacion/solicitud`);
+    expect(primera.request.body).toEqual({ correo: 'maria@correo.com' });
+    primera.flush(null, { status: 204, statusText: 'Sin contenido' });
+    await expect(solicitud).resolves.toBeUndefined();
+
+    const eliminacion = api.eliminarCuentaConCodigo('maria@correo.com', '482913');
+    const segunda = controlador.expectOne(`${URL}/autenticacion/eliminacion`);
+    expect(segunda.request.body).toEqual({ correo: 'maria@correo.com', codigo: '482913' });
+    segunda.flush(null, { status: 204, statusText: 'Sin contenido' });
+    await expect(eliminacion).resolves.toBeUndefined();
+
+    expect(RUTAS_PUBLICAS).toContain('/autenticacion/eliminacion/solicitud');
+    expect(RUTAS_PUBLICAS).toContain('/autenticacion/eliminacion');
+  });
 });

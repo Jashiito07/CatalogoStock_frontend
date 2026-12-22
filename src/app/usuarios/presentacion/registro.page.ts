@@ -36,6 +36,7 @@ import {
   ConsultarAvisoPrivacidad,
   ResultadoAviso,
 } from '../aplicacion/casos-uso/consultar-aviso-privacidad.caso-uso';
+import { IngresarConGoogle } from '../aplicacion/casos-uso/ingresar-con-google.caso-uso';
 import { RegistrarCliente } from '../aplicacion/casos-uso/registrar-cliente.caso-uso';
 import { ErrorDatosFormulario } from '../dominio/errores';
 import { mensajeDeError, MENSAJES_ERROR } from '../dominio/mensajes-error';
@@ -77,7 +78,8 @@ type EstadoAviso =
 /**
  * Registro del Cliente (RF-USU-01, RNF-16, D-11, D-14, D-22, D-72): nombre, correo, teléfono,
  * fecha de nacimiento (mayor de 18 años), clave, confirmación y aceptación del aviso de
- * privacidad, que se lee en un `p-dialog`. Los campos obligatorios llevan `*`.
+ * privacidad, que se lee en un `p-dialog`. Donde Google está disponible, primero se elige cómo
+ * entrar: con Google o con una clave nueva (D-178). Los campos obligatorios llevan `*`.
  * Valida igual que la API y, al terminar, ingresa con las mismas credenciales.
  */
 @Component({
@@ -137,6 +139,10 @@ export class RegistroPage implements OnInit {
 
   /** RF-USU-07: enlace a los términos de uso. */
   protected readonly urlsPoliticas = inject(URLS_POLITICAS);
+
+  /** D-178: donde no hay Google (p. ej. `http://<IP>`) se va directo al formulario. */
+  protected readonly googleDisponible = inject(IngresarConGoogle).disponible;
+  protected readonly eligiendo = signal(this.googleDisponible);
 
   protected readonly estadoAviso = signal<EstadoAviso>({ tipo: 'cargando' });
   protected readonly dialogoAvisoVisible = signal(false);

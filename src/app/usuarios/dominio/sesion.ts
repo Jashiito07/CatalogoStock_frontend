@@ -24,6 +24,8 @@ export interface Usuario {
   readonly fechaNacimiento?: string | null;
   /** D-73: hasta cuándo puede verificar el correo; `null` si ya lo hizo. */
   readonly verificarCorreoAntesDe?: string | null;
+  /** D-178: la cuenta nació con Google; falta en sesiones guardadas antes de esta versión. */
+  readonly registradoConGoogle?: boolean;
 }
 
 export interface Sesion {
@@ -59,7 +61,8 @@ export function esUsuario(valor: unknown): valor is Usuario {
     typeof u['creadoEn'] === 'string' &&
     (u['correoVerificadoEn'] === undefined || esTextoONulo(u['correoVerificadoEn'])) &&
     (u['fechaNacimiento'] === undefined || esTextoONulo(u['fechaNacimiento'])) &&
-    (u['verificarCorreoAntesDe'] === undefined || esTextoONulo(u['verificarCorreoAntesDe']))
+    (u['verificarCorreoAntesDe'] === undefined || esTextoONulo(u['verificarCorreoAntesDe'])) &&
+    (u['registradoConGoogle'] === undefined || typeof u['registradoConGoogle'] === 'boolean')
   );
 }
 

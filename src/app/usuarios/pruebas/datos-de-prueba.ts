@@ -25,6 +25,12 @@ export const SESION_CORREO_VERIFICADO: Sesion = {
   usuario: { ...SESION_DE_PRUEBA.usuario, correoVerificadoEn: '2026-11-15T09:00:00-05:00' },
 };
 
+/** D-178: cuenta creada con «Continuar con Google» (sin una clave conocida). */
+export const SESION_CON_GOOGLE: Sesion = {
+  ...SESION_CORREO_VERIFICADO,
+  usuario: { ...SESION_CORREO_VERIFICADO.usuario, registradoConGoogle: true },
+};
+
 export const SESION_RENOVADA: Sesion = {
   ...SESION_DE_PRUEBA,
   tokenAcceso: 'acceso-2',
