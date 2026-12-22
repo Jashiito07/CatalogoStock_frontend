@@ -17,7 +17,7 @@ import { Select } from 'primeng/select';
 
 import { CANTIDAD_MAXIMA, CANTIDAD_MINIMA, limitarCantidad } from '../../../carrito/dominio/carrito';
 import { CarritoEnPantalla } from '../../../carrito/presentacion/carrito-en-pantalla';
-import { enDolares } from '../../../carrito/presentacion/vista-carrito';
+import { enDolares, textoDescuento } from '../../../carrito/presentacion/vista-carrito';
 import {
   AVISO_POR_ENCARGO,
   CodigoEncargo,
@@ -158,6 +158,7 @@ export class TarjetaPedirComponent {
     const normal = this.elegido().precioNormal;
     return normal === null ? null : enDolares(normal);
   });
+  protected readonly descuento = computed(() => textoDescuento(this.elegido().precioNormal, this.elegido().precio));
   /** D-103: lo que incluye un set con un solo código. */
   protected readonly partes = computed(() => partesDelSet(this.elegido().nombre));
 

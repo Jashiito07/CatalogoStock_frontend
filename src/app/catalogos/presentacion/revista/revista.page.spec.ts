@@ -203,6 +203,33 @@ describe('RevistaPage (D-119; D-177: revista abierta)', { timeout: 30000 }, () =
       expect(zoom()).toBe('');
     });
 
+    it('D-182: con dos dedos se agranda al gusto y al juntarlos vuelve a su tamaño', async () => {
+      const { harness, elemento } = await abrir();
+      dedo(elemento);
+      const mesa = elemento.querySelector<HTMLElement>('.libro__mesa')!;
+      const mover = (tipo: string, pointerId: number, x: number) =>
+        mesa.dispatchEvent(
+          new PointerEvent(tipo, { pointerId, clientX: x, clientY: 0, isPrimary: pointerId === 1, bubbles: true }),
+        );
+      const zoom = () => elemento.querySelector<HTMLElement>('.libro__zoom')?.style.transform;
+      const pellizco = async (hasta: number) => {
+        mover('pointerdown', 1, -50);
+        mover('pointerdown', 2, 50);
+        mover('pointermove', 1, -hasta);
+        mover('pointermove', 2, hasta);
+        mover('pointerup', 2, hasta);
+        mover('pointerup', 1, -hasta);
+        await refrescar(harness);
+      };
+      await pellizco(150);
+      expect(zoom()).toContain('scale(3)');
+      await pellizco(1000);
+      expect(zoom()).toContain('scale(5)');
+      await pellizco(5);
+      expect(zoom()).toBe('');
+      expect(contador(elemento)).toContain('1 / 5');
+    });
+
     it('con el celular parado la revista se gira, y el dedo también', async () => {
       vi.stubGlobal('matchMedia', () => ({
         matches: true,
@@ -437,6 +464,7 @@ describe('RevistaPage (D-119; D-177: revista abierta)', { timeout: 30000 }, () =
       expect(tarjetita?.querySelector('#rapida-nombre')?.textContent).toContain('Base en Polvo');
       expect(tarjetita?.querySelector('[data-prueba="rapida-precio-normal"]')?.textContent).toContain('$39.00');
       expect(tarjetita?.textContent).toContain('Precio oferta');
+      expect(tarjetita?.querySelector('[data-prueba="descuento"]')?.textContent).toBe('50 % dscto.');
       expect(tarjetita?.querySelector('[data-prueba="rapida-precio"]')?.textContent).toContain('$19.50');
       expect(tarjetita?.querySelector('[data-prueba="rapida-opciones"]')?.textContent).toContain('2 opciones');
       // Con dos tonos, «Lo quiero en mi pedido» lleva a la ficha para elegir el tono.

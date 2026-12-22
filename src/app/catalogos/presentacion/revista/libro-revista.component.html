@@ -8,7 +8,7 @@
   (pointerup)="alSoltar($event)"
   (pointercancel)="alCancelar()"
 >
-  <div class="libro__zoom" [class.libro__zoom--quieto]="moviendoZoom()" [style.transform]="transformacion()">
+  <div class="libro__zoom" [class.libro__zoom--quieto]="moviendoZoom()" [style.--aumento]="zoom()?.escala ?? null" [style.transform]="transformacion()">
     <div class="libro" [style.transform]="'translateX(' + centrado() + '%)'">
       @for (hoja of hojas(); track hoja) {
         <div

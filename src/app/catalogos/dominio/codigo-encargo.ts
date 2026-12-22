@@ -145,6 +145,15 @@ export function nombreConTono(codigo: CodigoEncargo): string {
   return tono === null || codigo.nombre.toLowerCase().includes(tono.toLowerCase()) ? codigo.nombre : `${codigo.nombre} – ${tono}`;
 }
 
+const REGALO_EN_DESCRIPCION = /¡GRATIS!\s+(.+?)\.(?:\s+Cont\.\s*([\d.,]+\s*(?:ml|g))\b)?/u;
+
+/** D-182: «¡GRATIS! Loción Perfumada. Cont. 200 ml.» → «Loción Perfumada, 200 ml»; igual que en el servidor. */
+export function regaloDe(codigo: CodigoEncargo): string | null {
+  const [, nombre, contenido] = REGALO_EN_DESCRIPCION.exec(codigo.descripcion ?? '') ?? [];
+  if (nombre === undefined) return null;
+  return contenido === undefined ? nombre : `${nombre}, ${contenido}`;
+}
+
 /** D-171: así empieza el nombre de una línea 2x1 («2x1: Mango + Berry»), igual que en el servidor. */
 const PREFIJO_DOS_POR_UNO = '2x1: ';
 

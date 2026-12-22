@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { enDolares } from '../../../carrito/presentacion/vista-carrito';
+import { enDolares, textoDescuento } from '../../../carrito/presentacion/vista-carrito';
 import { BotonColocado, BotonPedir, paginaDeFoto, recorteDe } from '../../dominio/pedir-revista';
 import { FotoRecorteComponent } from './foto-recorte.component';
 
@@ -35,7 +35,7 @@ export class ProductosPaginaComponent {
     return enDolares(boton.opciones[0].precio);
   }
 
-  protected tieneOferta(boton: BotonPedir): boolean {
-    return boton.opciones.some((c) => c.precioNormal !== null);
+  protected descuentoDe(boton: BotonPedir): string | null {
+    return textoDescuento(boton.opciones[0].precioNormal, boton.opciones[0].precio);
   }
 }

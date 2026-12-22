@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
 
-import { enDolares } from '../../../carrito/presentacion/vista-carrito';
+import { enDolares, textoDescuento } from '../../../carrito/presentacion/vista-carrito';
 import { BotonPedir, recorteDe } from '../../dominio/pedir-revista';
 import { FotoRecorteComponent } from './foto-recorte.component';
 
@@ -33,6 +33,7 @@ export class VistaRapidaComponent {
     const normal = this.primero().precioNormal;
     return normal === null ? null : enDolares(normal);
   });
+  protected readonly descuento = computed(() => textoDescuento(this.primero().precioNormal, this.primero().precio));
   /** «Precio oferta» solo si hay un precio normal más alto; si no, es el precio a secas. */
   protected readonly etiquetaPrecio = computed(() => (this.precioNormal() === null ? 'Precio' : 'Precio oferta'));
   /** Cuántas opciones hay para elegir (tonos, tallas, versiones). */

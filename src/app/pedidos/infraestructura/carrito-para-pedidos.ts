@@ -40,6 +40,7 @@ export class CarritoParaPedidosLocal implements CarritoParaPedidos {
             cantidad: l.item.cantidad,
             precio: l.precioActual,
             dosPorUno: l.item.dosPorUno,
+            regalo: l.regalo ?? null,
           }),
         ),
     ];

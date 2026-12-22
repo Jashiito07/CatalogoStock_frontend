@@ -76,6 +76,22 @@ export class Dinero {
     return Dinero.desdeCentavos(Math.floor((this.centavos * porcentaje + 50) / 100));
   }
 
+  /**
+   * D-182: el descuento desde el precio normal, como lo imprime la revista. La marca aplica un múltiplo
+   * de 5 % y baja el precio a los 50 centavos: 58.00 → 46.00 es «20 %», no 21 %. Si ningún múltiplo da
+   * ese precio, el entero más cercano. `null` si no hay descuento.
+   */
+  porcentajeDeDescuento(precio: Dinero): number | null {
+    const normal = this.centavos;
+    if (precio.centavos >= normal) return null;
+    const exacto = ((normal - precio.centavos) * 100) / normal;
+    const impresos = Array.from({ length: 19 }, (_, i) => (i + 1) * 5).filter(
+      (m) => Math.floor((normal * (100 - m)) / 5000) * 50 === precio.centavos,
+    );
+    const [cercano] = impresos.sort((a, b) => Math.abs(a - exacto) - Math.abs(b - exacto));
+    return (cercano ?? Math.round(exacto)) || null;
+  }
+
   igualA(otro: Dinero): boolean {
     return this.centavos === otro.centavos;
   }

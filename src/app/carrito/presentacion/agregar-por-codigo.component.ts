@@ -18,13 +18,14 @@ import {
 } from '../../catalogos/dominio/codigo-encargo';
 import { CANTIDAD_MAXIMA } from '../dominio/carrito';
 import { CarritoEnPantalla } from './carrito-en-pantalla';
-import { enDolares } from './vista-carrito';
+import { enDolares, textoDescuento } from './vista-carrito';
 
 /** Lo que se muestra de un código encontrado. */
 export interface VistaCodigo {
   readonly codigo: CodigoEncargo;
   readonly precio: string;
   readonly precioNormal: string | null;
+  readonly descuento: string | null;
   /** D-103: lo que incluye un set con un solo código. */
   readonly partes: readonly string[];
 }
@@ -47,6 +48,7 @@ function aVista(codigo: CodigoEncargo): VistaCodigo {
     codigo,
     precio: enDolares(codigo.precio),
     precioNormal: codigo.precioNormal === null ? null : enDolares(codigo.precioNormal),
+    descuento: textoDescuento(codigo.precioNormal, codigo.precio),
     partes: partesDelSet(codigo.nombre),
   };
 }

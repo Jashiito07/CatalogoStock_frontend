@@ -183,6 +183,9 @@
           >{{ vista.precioNormal }}</s
         >
       }
+      @if (vista.descuento) {
+        <span class="cs-descuento" data-prueba="descuento">{{ vista.descuento }}</span>
+      }
     </div>
   </div>
   @if (vista.codigo.dosPorUno) {

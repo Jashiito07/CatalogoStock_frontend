@@ -7,6 +7,7 @@ import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { InputNumber } from 'primeng/inputnumber';
+import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
@@ -14,7 +15,9 @@ import { Textarea } from 'primeng/textarea';
 
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
+import { Destinatario, erroresDestinatario, limpiarDestinatario } from '../../pedidos/dominio/pedido';
 import { PedidosEnPantalla } from '../../pedidos/presentacion/pedidos-en-pantalla';
+import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
 import { descuentoEstimado, textoPremio, UnidadesConPrecio } from '../../fidelidad/dominio/fidelidad';
 import { EstadoFidelidad } from '../../fidelidad/presentacion/estado-fidelidad';
 import { CANTIDAD_MAXIMA, CANTIDAD_MINIMA } from '../dominio/carrito';
@@ -49,6 +52,7 @@ import { EstadoCatalogoLocal } from '../../productos/presentacion/estado-catalog
     Card,
     ConfirmDialog,
     InputNumber,
+    InputText,
     Message,
     SelectButton,
     Tag,
@@ -132,11 +136,29 @@ export class CarritoPage {
   /** D-117: nota opcional para el Vendedor. */
   protected readonly nota = signal('');
   protected readonly creando = signal(false);
+  private readonly gestorSesion = inject(GestorSesion);
+  /** D-184: entregas solo en Ecuador. */
+  protected readonly celularDeOtroPais = signal(false);
+  protected readonly opcionesEntrega = [
+    { etiqueta: 'Yo', valor: false },
+    { etiqueta: 'Otra persona', valor: true },
+  ];
+  protected readonly paraOtra = signal(false);
+  protected readonly recibe = signal<Destinatario>({ nombre: '', telefono: '', ciudad: '' });
+  private readonly revisarRecibe = signal(false);
+  protected readonly errorRecibe = computed(() =>
+    this.paraOtra() && this.revisarRecibe() ? erroresDestinatario(this.recibe()) : null,
+  );
+
+  protected cambiarRecibe(cambio: Partial<Destinatario>): void {
+    this.recibe.update((actual) => ({ ...actual, ...cambio }));
+  }
   protected readonly notaDosPorUno = NOTA_DOS_POR_UNO;
   /** Producto con una acción en curso (evita el doble toque). */
   protected readonly ocupado = signal<string | null>(null);
 
   ionViewWillEnter(): void {
+    this.celularDeOtroPais.set(!(this.gestorSesion.actual()?.usuario.telefono ?? '+593').startsWith('+593'));
     void this.carrito.recargar();
     void this.fidelidad.cargar();
   }
@@ -249,6 +271,16 @@ export class CarritoPage {
 
   /** RF-PED-01: confirma y crea el pedido con lo disponible del carrito (D-95). */
   protected confirmarCrearPedido(): void {
+    this.revisarRecibe.set(true);
+    if (this.errorRecibe() !== null) {
+      this.mensajes.add({
+        severity: 'warn',
+        summary: 'Faltan datos de quien recibe',
+        detail: 'Completa su nombre, su celular de Ecuador y la ciudad.',
+        life: 5000,
+      });
+      return;
+    }
     this.confirmacion.confirm({
       key: 'carrito',
       header: '¿Crear el pedido?',
@@ -268,8 +300,15 @@ export class CarritoPage {
     this.creando.set(true);
     try {
       const enLinea = await this.conectividad.estaConectado().catch(() => false);
-      const pedido = await this.pedidos.crear(this.nota(), this.aplicaPremio());
+      const pedido = await this.pedidos.crear(
+        this.nota(),
+        this.aplicaPremio(),
+        this.paraOtra() ? limpiarDestinatario(this.recibe()) : null,
+      );
       this.nota.set('');
+      this.paraOtra.set(false);
+      this.recibe.set({ nombre: '', telefono: '', ciudad: '' });
+      this.revisarRecibe.set(false);
       // El premio queda reservado (o no) al llegar al servidor: el álbum se vuelve a consultar.
       void this.fidelidad.cargar();
       this.mensajes.add(

@@ -4,6 +4,25 @@
   margin: 0;
 }
 
+.chat__barra {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  background: var(--cs-fondo);
+}
+
+.chat__deshacer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-espacio-3);
+  padding: var(--cs-espacio-1) var(--cs-espacio-3);
+  background: var(--cs-sup2);
+  border-radius: var(--cs-radio-pildora);
+}
+
 .chat__cabecera {
   display: flex;
   flex-direction: column;

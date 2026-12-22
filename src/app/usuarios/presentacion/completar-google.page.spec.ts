@@ -91,7 +91,7 @@ describe('CompletarGooglePage (D-83, D-72, D-85, RNF-16)', () => {
     await enviar();
 
     const texto = elemento.textContent ?? '';
-    expect(texto).toContain('Ingrese un celular de Ecuador válido');
+    expect(texto).toContain('Escribe un celular válido');
     expect(texto).toContain('Ingresa tu fecha de nacimiento.');
     expect(texto).toContain('Confirma que eres mayor de 18 años y que tus datos son verdaderos.');
     expect(texto).toContain('Debe aceptar el aviso de privacidad');

@@ -100,7 +100,8 @@ const TRAMITES: readonly Tramite[] = [
     forma:
       /\b(domicilio|delivery|envian|envios|retir\w+|recog\w+|recojo)\b|\b(como|donde|cuando) (me |lo |la |los |las )*entreg\w+|\b(demora|tarda|llega|entregan?)\b.*\b(pedido|compra|encargo)\b|\b(pedido|compra|encargo)\b.*\b(demora|tarda|llega|entregan?)\b/,
     parrafos: [
-      'La entrega la coordinas con tu vendedor: no tengo fechas ni costos de envío.',
+      'Entregamos únicamente en Ecuador. La entrega la coordinas con tu vendedor: no tengo fechas ni costos de envío.',
+      'Si vives en otro país, puedes pedir para alguien de aquí: en el carrito, en «¿Quién recibe el pedido?», elige «Otra persona».',
       'Abre tu pedido en «Mis pedidos» para ver su estado y toca «Enviar mi pedido por WhatsApp» para preguntarle.',
     ],
     acciones: ['PEDIDOS', 'VENDEDOR'],

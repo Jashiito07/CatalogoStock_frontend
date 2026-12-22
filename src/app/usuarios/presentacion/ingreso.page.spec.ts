@@ -8,6 +8,7 @@ import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
 import { IngresarConGoogle } from '../aplicacion/casos-uso/ingresar-con-google.caso-uso';
 import { IniciarSesion } from '../aplicacion/casos-uso/iniciar-sesion.caso-uso';
 import { SESION_DE_PRUEBA } from '../pruebas/datos-de-prueba';
+import { RegistroGoogleEnCurso } from './registro-google-en-curso';
 import { IngresoPage } from './ingreso.page';
 
 const esperar = () => new Promise((resolver) => setTimeout(resolver, 0));
@@ -96,6 +97,15 @@ describe('IngresoPage (RF-USU-01, CA-01, D-01, D-19)', () => {
     expect(elemento.querySelector('[role="status"]')?.textContent).toContain(
       'Tu clave se cambió. Inicia sesión con tu nueva clave.',
     );
+  });
+
+  it('D-183: desde Google con clave propia escribe el correo y explica que falta la clave', async () => {
+    const elemento = await abrir('/ingreso');
+    TestBed.inject(RegistroGoogleEnCurso).correoConClave.set('ana@gmail.com');
+    await harness.navigateByUrl('/ingreso?motivo=clave-propia');
+    harness.detectChanges();
+    expect(elemento.querySelector('[role="status"]')?.textContent).toContain('Tu cuenta tiene su propia clave');
+    expect(elemento.querySelector<HTMLInputElement>('#ingreso-correo')?.value).toBe('ana@gmail.com');
   });
 
   it('RF-USU-05: si la página se reutiliza (ion-router-outlet), el aviso aparece al cambiar el motivo', async () => {

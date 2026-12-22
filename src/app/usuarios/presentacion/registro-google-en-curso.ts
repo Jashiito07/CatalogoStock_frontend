@@ -10,4 +10,6 @@ import { RegistroGooglePendiente } from '../aplicacion/casos-uso/ingresar-con-go
 @Injectable({ providedIn: 'root' })
 export class RegistroGoogleEnCurso {
   readonly pendiente = signal<RegistroGooglePendiente | null>(null);
+  /** D-183: correo de la cuenta de Google que tiene clave propia, para escribirlo en el ingreso. */
+  readonly correoConClave = signal<string | null>(null);
 }

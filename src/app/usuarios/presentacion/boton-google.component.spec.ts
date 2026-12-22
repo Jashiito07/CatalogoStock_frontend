@@ -23,6 +23,7 @@ describe('BotonGoogleComponent (D-83)', () => {
         provideRouter([
           { path: 'inicio', children: [] },
           { path: 'completar-registro', children: [] },
+          { path: 'ingreso', children: [] },
         ]),
         MessageService,
         { provide: IngresarConGoogle, useValue: { disponible, ejecutar } },
@@ -74,6 +75,18 @@ describe('BotonGoogleComponent (D-83)', () => {
 
     expect(TestBed.inject(RegistroGoogleEnCurso).pendiente()).toEqual(pendiente);
     expect(TestBed.inject(Router).url).toBe('/completar-registro');
+  });
+
+  it('D-183: con clave propia lleva al ingreso con el correo listo, sin error', async () => {
+    ejecutar.mockResolvedValue({ tipo: 'clavePropia', correo: 'ana@gmail.com' });
+    abrir();
+    const aviso = vi.spyOn(TestBed.inject(MessageService), 'add');
+
+    await pulsar();
+
+    expect(TestBed.inject(RegistroGoogleEnCurso).correoConClave()).toBe('ana@gmail.com');
+    expect(TestBed.inject(Router).url).toBe('/ingreso?motivo=clave-propia');
+    expect(aviso).not.toHaveBeenCalled();
   });
 
   it('si la persona cierra Google no muestra ningún error', async () => {

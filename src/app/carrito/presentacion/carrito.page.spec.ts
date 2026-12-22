@@ -372,6 +372,48 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     expect(aviso).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Pedido guardado sin conexión' }));
   });
 
+  it('D-182: el encargo dice lo que trae gratis y el pedido lo conserva', async () => {
+    indiceLocal.codigos = codigosYanbalLocales().map((c) =>
+      c.codigo === '2037' ? { ...c, descripcion: 'Cont. 50 ml. ¡GRATIS! Jabón en Barra. Cont. 90 g.' } : c,
+    );
+    await encargos.agregar(USUARIO, codigo('2037'));
+    const { elemento } = await abrir(CarritoPage);
+    expect(elemento.querySelector('[data-prueba="regalo-encargo"]')?.textContent).toContain(
+      'Incluye gratis: Jabón en Barra, 90 g',
+    );
+    const pedido = await pedidos.crearDesdeCarrito(USUARIO, '');
+    expect(pedido.lineas[0]?.regalo).toBe('Jabón en Barra, 90 g');
+  });
+
+  it('D-184: para otra persona exige sus datos de Ecuador y los manda en el pedido', async () => {
+    await gestion.agregar(USUARIO, 'crema');
+    const { fixture, elemento } = await abrir(CarritoPage);
+    expect(elemento.querySelector('[data-prueba="entrega"]')?.textContent).toContain('únicamente en Ecuador');
+    const pagina = fixture.componentInstance as unknown as {
+      paraOtra: { set(v: boolean): void };
+      cambiarRecibe(c: object): void;
+    };
+    pagina.paraOtra.set(true);
+    await refrescar(fixture);
+    const crear = () => elemento.querySelector<HTMLButtonElement>('#carrito-crear-pedido')?.click();
+    crear();
+    await refrescar(fixture);
+    expect(document.body.textContent).not.toContain('¿Crear el pedido?');
+    expect(elemento.textContent).toContain('Escribe un celular de Ecuador');
+
+    pagina.cambiarRecibe({ nombre: ' María  López ', telefono: '099 123 4567', ciudad: 'Manta' });
+    crear();
+    await refrescar(fixture);
+    Array.from(document.body.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button'))
+      .find((b) => b.textContent?.includes('Crear pedido'))
+      ?.click();
+    await refrescar(fixture);
+    await refrescar(fixture);
+    const destinatario = { nombre: 'María López', telefono: '+593991234567', ciudad: 'Manta' };
+    expect((await repositorioPedidos.listar(USUARIO))[0]?.destinatario).toEqual(destinatario);
+    expect((await repositorioPedidos.pendientes(USUARIO))[0]?.solicitud.destinatario).toEqual(destinatario);
+  });
+
   it('la barra muestra Carrito y Guardados como pestañas activas', async () => {
     const fixture = TestBed.createComponent(BarraPestanasComponent);
     fixture.detectChanges();

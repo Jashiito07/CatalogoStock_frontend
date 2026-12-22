@@ -66,6 +66,22 @@ describe('ChatbotPage (F10)', () => {
     return { fixture, raiz, gestor, estado, parametros, abrirEnlace, actualizar, refrescar, preguntar };
   }
 
+  it('D-182: saluda con el nombre y «Limpiar» se puede deshacer', async () => {
+    const { fixture, raiz, preguntar } = await montar();
+    expect(raiz.querySelector('#chat-limpiar')).toBeNull();
+    await preguntar('Hola');
+    const nombre = SESION_CORREO_VERIFICADO.usuario.nombre.split(' ')[0];
+    expect(raiz.querySelector('.chat__respuesta')?.textContent).toContain(`¡Hola, ${nombre}!`);
+
+    raiz.querySelector<HTMLButtonElement>('#chat-limpiar')!.click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('.chat__turno')).toBeNull();
+    raiz.querySelector<HTMLButtonElement>('#chat-deshacer')!.click();
+    fixture.detectChanges();
+    expect(raiz.querySelectorAll('.chat__turno')).toHaveLength(1);
+    expect(raiz.querySelector('#chat-deshacer')).toBeNull();
+  });
+
   it('responde en la conversación y limpia el campo', async () => {
     const { raiz, preguntar } = await montar();
     await preguntar('¿Cuánto cuesta la crema de manos?');

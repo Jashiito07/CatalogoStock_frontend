@@ -20,7 +20,9 @@ export interface RegistroGooglePendiente {
 
 export type ResultadoGoogle =
   | { readonly tipo: 'sesion'; readonly sesion: Sesion }
-  | { readonly tipo: 'completar'; readonly pendiente: RegistroGooglePendiente };
+  | { readonly tipo: 'completar'; readonly pendiente: RegistroGooglePendiente }
+  /** D-183: la cuenta tiene clave propia; se ingresa con ella. */
+  | { readonly tipo: 'clavePropia'; readonly correo: string };
 
 /**
  * Ingreso y registro con Google en la app (D-83; contrato google-y-verificacion). Pide el
@@ -81,6 +83,10 @@ export class IngresarConGoogle {
       await this.gestor.establecer(sesion);
       return { tipo: 'sesion', sesion };
     } catch (error) {
+      if (error instanceof ErrorApi && error.codigo === CODIGOS_ERROR.cuentaConClavePropia) {
+        const correo = error.detalles['correo'];
+        return { tipo: 'clavePropia', correo: typeof correo === 'string' ? correo : '' };
+      }
       if (error instanceof ErrorApi && error.codigo === CODIGOS_ERROR.registroIncompleto) {
         const nombre = error.detalles['nombre'];
         const correo = error.detalles['correo'];

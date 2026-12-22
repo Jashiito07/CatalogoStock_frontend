@@ -33,13 +33,16 @@
             id="completar-telefono"
             type="tel"
             inputmode="tel"
-            autocomplete="tel-national"
+            autocomplete="tel"
             placeholder="0991234567"
             formControlName="telefono"
             [fluid]="true"
             [invalid]="!!errorDe('telefono')"
           />
-          <p class="cs-ayuda">Celular de Ecuador. Lo usaremos para coordinar tus pedidos por WhatsApp.</p>
+          <p class="cs-ayuda">
+            Lo usaremos para coordinar tus pedidos por WhatsApp. Si es de otro país, escribe el signo + y su código, por ejemplo +34 612 345 678. Entregamos
+            únicamente en Ecuador.
+          </p>
           @if (errorDe('telefono'); as mensaje) {
             <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
           }

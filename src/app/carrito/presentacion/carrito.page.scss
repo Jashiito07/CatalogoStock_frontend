@@ -174,7 +174,7 @@
 }
 
 .carrito__precio-normal {
-  margin-left: var(--cs-espacio-2);
+  margin-inline: var(--cs-espacio-2);
   font-size: var(--cs-texto-sm);
 }
 
@@ -190,7 +190,8 @@
   gap: var(--cs-espacio-1);
   margin-bottom: var(--cs-espacio-3);
 
-  label {
+  label,
+  .carrito__etiqueta {
     font-weight: 600;
   }
 }

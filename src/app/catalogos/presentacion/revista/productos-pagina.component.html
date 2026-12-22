@@ -11,8 +11,8 @@
         <span class="producto-nombre">{{ puesto.boton.nombre }}</span>
         <span class="producto-precio cs-cifra">
           {{ precioDe(puesto.boton) }}
-          @if (tieneOferta(puesto.boton)) {
-            <span class="producto-oferta">Oferta</span>
+          @if (descuentoDe(puesto.boton); as texto) {
+            <span class="producto-oferta">{{ texto }}</span>
           }
         </span>
         @if (puesto.boton.opciones.length > 1) {

@@ -105,6 +105,18 @@ export class ConversacionChatbot {
     return id === null || ficha !== null;
   }
 
+  /** D-182: vacía la conversación y devuelve lo que había, por si se deshace. */
+  limpiar(): readonly Turno[] {
+    const antes = this.turnos();
+    this.turnos.set([]);
+    return antes;
+  }
+
+  /** Vuelve a poner lo que se limpió, antes de lo que se haya preguntado después. */
+  restaurar(antes: readonly Turno[]): void {
+    this.turnos.update((turnos) => [...antes, ...turnos]);
+  }
+
   async preguntar(texto: string): Promise<void> {
     const pregunta = texto.trim().slice(0, LARGO_MAXIMO_PREGUNTA);
     if (pregunta === '' || this.ocupado()) return;
@@ -113,7 +125,11 @@ export class ConversacionChatbot {
     const anterior = this.turnos().at(-1)?.respuesta?.sobre ?? null;
     this.turnos.update((turnos) => [...turnos, { id, pregunta, respuesta: null }]);
     await this.eleccion;
-    const respuesta = await this.responder.ejecutar(pregunta, { producto: this.producto(), anterior });
+    const respuesta = await this.responder.ejecutar(pregunta, {
+      producto: this.producto(),
+      anterior,
+      nombre: this.gestor.actual()?.usuario.nombre ?? null,
+    });
     if (usuarioId !== this.usuarioId) return;
     this.turnos.update((turnos) => turnos.map((t) => (t.id === id ? { ...t, respuesta } : t)));
   }

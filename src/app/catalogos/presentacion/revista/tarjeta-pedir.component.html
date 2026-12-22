@@ -19,6 +19,9 @@
             >{{ normal }}</s
           >
         }
+        @if (descuento(); as texto) {
+          <span class="cs-descuento" data-prueba="descuento">{{ texto }}</span>
+        }
       </div>
       <div class="tarjeta__etiquetas">
         @if (partes().length > 0 || esSet()) {

@@ -45,6 +45,16 @@ describe('Pedido en la app (F6, D-95, D-117)', () => {
     expect(oficial.total.aTexto()).toBe('64.00');
   });
 
+  it('D-182 / D-184: el servidor puede traer regalo y destinatario; mal formados se rechazan', () => {
+    const base = pedidoServidor(solicitud);
+    const destinatario = { nombre: 'María', telefono: '+593991234567', ciudad: 'Manta' };
+    const servidor = { ...base, destinatario, lineas: base.lineas.map((l) => ({ ...l, regalo: 'Jabón' })) };
+    expect(esPedidoServidor(servidor)).toBe(true);
+    expect(desdeServidor(servidor, ID)).toMatchObject({ destinatario, lineas: [{ regalo: 'Jabón' }, {}] });
+    expect(esPedidoServidor({ ...base, destinatario: { nombre: 'María' } })).toBe(false);
+    expect(desdeServidor(base, ID).destinatario).toBeNull();
+  });
+
   it('D-137: el pedido local estima la promoción como el carrito (revista 5 %, 2x1 o SET 2 %)', () => {
     const precio = Dinero.desdeTexto('20.00');
     const { pedido: local } = nuevoPedido(

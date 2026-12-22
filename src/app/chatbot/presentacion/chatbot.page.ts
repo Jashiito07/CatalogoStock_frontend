@@ -35,13 +35,16 @@ import { API_TIENDA } from '../../usuarios/usuarios.providers';
 import { OrigenFicha } from '../dominio/ficha';
 import { LARGO_MAXIMO_PREGUNTA } from '../dominio/pregunta';
 import { AccionChat } from '../dominio/respuesta';
-import { ConversacionChatbot } from './conversacion-chatbot';
+import { ConversacionChatbot, Turno } from './conversacion-chatbot';
 
 const ESTADOS: Readonly<Record<OrigenFicha, VistaEstado>> = {
   STOCK: { texto: 'En stock', icono: 'pi pi-check-circle', tipo: 'ok' },
   ENCARGO: { texto: 'Por encargo', icono: 'pi pi-clock', tipo: 'info' },
   NO_DISPONIBLE: { texto: 'No disponible', icono: 'pi pi-ban', tipo: 'warn' },
 };
+
+/** D-182: lo que dura «Deshacer» después de limpiar. */
+const ESPERA_DESHACER_MS = 8000;
 
 /** Pantallas a las que lleva una respuesta. */
 const ENLACES: Readonly<
@@ -104,15 +107,40 @@ export class ChatbotPage {
   protected readonly texto = signal('');
   protected readonly seleccionado = signal<VistaProducto | null>(null);
   protected readonly hojaAbierta = signal(false);
+  /** Lo que se acaba de limpiar, mientras se puede deshacer. */
+  protected readonly borrados = signal<readonly Turno[] | null>(null);
+  private reloj: ReturnType<typeof setTimeout> | undefined;
   private readonly lista = viewChild<ElementRef<HTMLElement>>('lista');
 
   /** Se pide al entrar: así WhatsApp se abre en el mismo toque (Safari bloquea lo que se abre después). */
   private contacto: { readonly numero: string | null; readonly tienda: string | null } | null = null;
 
   constructor() {
+    const alSalir = inject(DestroyRef);
+    alSalir.onDestroy(() => clearTimeout(this.reloj));
     inject(ActivatedRoute)
-      .queryParamMap.pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .queryParamMap.pipe(takeUntilDestroyed(alSalir))
       .subscribe((parametros) => void this.elegir(parametros.get('producto')));
+  }
+
+  ionViewWillLeave(): void {
+    this.olvidarBorrados();
+  }
+
+  protected limpiar(): void {
+    this.olvidarBorrados();
+    this.borrados.set(this.conversacion.limpiar());
+    this.reloj = setTimeout(() => this.borrados.set(null), ESPERA_DESHACER_MS);
+  }
+
+  protected deshacer(): void {
+    this.conversacion.restaurar(this.borrados() ?? []);
+    this.olvidarBorrados();
+  }
+
+  private olvidarBorrados(): void {
+    clearTimeout(this.reloj);
+    this.borrados.set(null);
   }
 
   ionViewWillEnter(): void {
