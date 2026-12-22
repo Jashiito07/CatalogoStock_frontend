@@ -1,0 +1,34 @@
+@if (vistas().length > 0) {
+  <section aria-labelledby="ofertas-titulo">
+    <header>
+      <h2 id="ofertas-titulo">Ofertas de la campaña</h2>
+      <a routerLink="/catalogos" id="inicio-ver-catalogo">Ver revistas</a>
+    </header>
+    <ul>
+      @for (vista of vistas(); track vista.oferta.id) {
+        <li #tarjeta>
+          <a
+            class="oferta cs-pulsable"
+            [routerLink]="['/catalogos', vista.oferta.catalogoId, 'revista']"
+            [queryParams]="{ pagina: vista.oferta.pagina }"
+          >
+            <app-foto-recorte
+              class="oferta__foto"
+              [imagen]="vista.imagen"
+              [recorte]="vista.oferta.recorte"
+              [propia]="vista.oferta.foto"
+              [descripcion]="'Foto de ' + vista.oferta.nombre"
+            />
+            <span class="oferta__marca">{{ vista.oferta.marca }}</span>
+            <strong class="oferta__nombre">{{ vista.oferta.nombre }}</strong>
+            <span class="oferta__precios">
+              <span class="oferta__precio">{{ vista.precio }}</span>
+              <s>{{ vista.precioNormal }}</s>
+            </span>
+            <span class="cs-descuento">{{ vista.descuento }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </section>
+}
