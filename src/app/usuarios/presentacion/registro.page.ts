@@ -52,6 +52,7 @@ import {
   problemaFechaNacimiento,
 } from '../dominio/validaciones-usuario';
 import { MOTIVO_CUENTA_CREADA, PARAMETRO_CORREO } from './ingreso.page';
+import { CampoCelularComponent } from './campo-celular.component';
 import {
   casillaMarcada,
   igualA,
@@ -85,6 +86,7 @@ type EstadoAviso =
 @Component({
   selector: 'app-registro',
   imports: [
+    CampoCelularComponent,
     IonContent,
     LogoComponent,
     BotonGoogleComponent,

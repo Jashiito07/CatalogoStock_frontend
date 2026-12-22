@@ -3,12 +3,13 @@
  * (contratos usuarios.md, «Validaciones», y recuperacion-clave.md; RNF-03, RF-USU-05). Son las mismas que aplica la API: la app avisa antes, pero el servidor valida
  * siempre. TypeScript puro, sin frameworks (RNF-14).
  */
+import { largoCorrecto } from './paises-celular';
 
 export const MENSAJES_VALIDACION = {
   nombre: 'Ingrese su nombre (2 a 100 caracteres).',
   correo: 'Ingrese un correo válido.',
   telefono:
-    'Escribe un celular válido: 0991234567 si es de Ecuador o, si es de otro país, con el signo + y su código, por ejemplo +34612345678.',
+    'Revisa el país y escribe el celular completo. En Ecuador son 10 números, por ejemplo 0991234567.',
   clave: 'La clave debe tener entre 8 y 72 caracteres, con letras y números.',
   confirmacionClave: 'Las claves no coinciden.',
   aceptaPrivacidad: 'Debe aceptar el aviso de privacidad para crear su cuenta.',
@@ -142,11 +143,12 @@ export function esCorreoValido(correo: string): boolean {
 
 /**
  * Teléfono (D-14, D-184): celular de Ecuador (`09XXXXXXXX` o `+5939XXXXXXXX`) o de otro país con su
- * código (`+34…` o `0034…`), ignorando espacios y guiones. Devuelve E.164 o `null` si no es válido.
+ * código (`+34…` o `0034…`), ignorando espacios y guiones, y con la cantidad de números de ese país
+ * cuando se conoce (D-190). Devuelve E.164 o `null` si no es válido.
  */
 export function normalizarTelefono(telefono: string): string | null {
   const limpio = telefono.replace(SEPARADORES_TELEFONO, '').replace(/^00(?=[1-9])/, '+');
-  if (CELULAR_OTRO_PAIS.test(limpio)) return limpio;
+  if (CELULAR_OTRO_PAIS.test(limpio)) return largoCorrecto(limpio) ? limpio : null;
   const coincidencia = CELULAR_NACIONAL.exec(limpio) ?? CELULAR_E164.exec(limpio);
   return coincidencia ? `+5939${coincidencia[1]}` : null;
 }
