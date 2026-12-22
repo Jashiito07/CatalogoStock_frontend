@@ -243,4 +243,42 @@ describe('RegistroPage (RF-USU-01, RNF-16, PA-12)', () => {
     expect(elemento.textContent).toContain('Leer el aviso de privacidad');
     expect(crear()?.disabled).toBe(false);
   });
+
+  describe('D-178: elegir cómo entrar', () => {
+    beforeEach(() => {
+      TestBed.overrideProvider(IngresarConGoogle, { useValue: { disponible: true, ejecutar: vi.fn() } });
+    });
+
+    it('con Google disponible pregunta primero, sin pedir nunca la contraseña del correo', async () => {
+      await abrir();
+
+      expect(elemento.textContent).toContain('¿Cómo quieres entrar a CatálogoStock?');
+      expect(elemento.querySelector('#continuar-con-google')).not.toBeNull();
+      expect(elemento.textContent).toContain('No uses la misma de tu correo');
+      expect(elemento.querySelector('form')).toBeNull();
+    });
+
+    it('«Crear una clave nueva» abre el formulario y se puede volver a elegir sin perder lo escrito', async () => {
+      await abrir();
+      elemento.querySelector<HTMLButtonElement>('#registro-con-clave')?.click();
+      await estabilizar();
+      escribir('#registro-nombre', 'María Zambrano');
+
+      elemento.querySelector<HTMLButtonElement>('#registro-otra-forma')?.click();
+      await estabilizar();
+      expect(elemento.querySelector('form')).toBeNull();
+
+      elemento.querySelector<HTMLButtonElement>('#registro-con-clave')?.click();
+      await estabilizar();
+      expect(elemento.querySelector<HTMLInputElement>('#registro-nombre')?.value).toBe('María Zambrano');
+    });
+  });
+
+  it('D-178: sin Google disponible va directo al formulario', async () => {
+    await abrir();
+
+    expect(elemento.querySelector('form')).not.toBeNull();
+    expect(elemento.querySelector('#registro-con-clave')).toBeNull();
+    expect(elemento.querySelector('#registro-otra-forma')).toBeNull();
+  });
 });

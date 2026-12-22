@@ -31,6 +31,8 @@ export const RUTAS_USUARIOS = {
   cambioClave: '/usuarios/yo/clave',
   // cuenta-y-politicas.md (RF-USU-06).
   eliminacionCuenta: '/usuarios/yo/eliminacion',
+  solicitudEliminacion: '/autenticacion/eliminacion/solicitud',
+  eliminacionConCodigo: '/autenticacion/eliminacion',
   // correo.md (RF-USU-05, D-50).
   solicitudRecuperacion: '/autenticacion/recuperacion/solicitud',
   verificacionCorreo: '/usuarios/yo/correo/verificacion',
@@ -45,6 +47,8 @@ export const RUTAS_PUBLICAS: readonly string[] = [
   RUTAS_USUARIOS.avisoPrivacidad,
   RUTAS_USUARIOS.recuperacion,
   RUTAS_USUARIOS.solicitudRecuperacion,
+  RUTAS_USUARIOS.solicitudEliminacion,
+  RUTAS_USUARIOS.eliminacionConCodigo,
 ];
 
 function respuestaInvalida(): ErrorApi {
@@ -122,6 +126,18 @@ export class ApiUsuariosHttp implements ApiUsuarios {
 
   async eliminarMiCuenta(clave: string): Promise<void> {
     await this.solicitar(this.http.post<unknown>(this.url(RUTAS_USUARIOS.eliminacionCuenta), { clave }));
+  }
+
+  async solicitarCodigoEliminacion(correo: string): Promise<void> {
+    await this.solicitar(
+      this.http.post<unknown>(this.url(RUTAS_USUARIOS.solicitudEliminacion), { correo }),
+    );
+  }
+
+  async eliminarCuentaConCodigo(correo: string, codigo: string): Promise<void> {
+    await this.solicitar(
+      this.http.post<unknown>(this.url(RUTAS_USUARIOS.eliminacionConCodigo), { correo, codigo }),
+    );
   }
 
   async cambiarClave(solicitud: SolicitudCambioClave): Promise<void> {

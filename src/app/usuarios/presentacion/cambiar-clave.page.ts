@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular';
 import { MessageService } from 'primeng/api';
@@ -17,19 +17,23 @@ import { Card } from 'primeng/card';
 import { InputGroup } from 'primeng/inputgroup';
 import { InputPassword } from 'primeng/inputpassword';
 import { Message } from 'primeng/message';
+import { SelectButton } from 'primeng/selectbutton';
 
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { CODIGOS_ERROR, ErrorApi } from '../../compartido/dominio/error-api';
 import { LogoComponent } from '../../compartido/presentacion/logo/logo.component';
 import { CambiarClave } from '../aplicacion/casos-uso/cambiar-clave.caso-uso';
+import { GestorSesion } from '../aplicacion/gestor-sesion';
 import { ErrorDatosFormulario, ErrorSesionExpirada } from '../dominio/errores';
 import { mensajeDeError, MENSAJES_ERROR } from '../dominio/mensajes-error';
+import { correoVerificado } from '../dominio/sesion';
 import {
   CampoCambioClave,
   esClaveValida,
   MENSAJES_VALIDACION,
 } from '../dominio/validaciones-usuario';
 import { MOTIVO_SESION_EXPIRADA } from '../infraestructura/interceptor-autenticacion';
+import { RecuperarPorCorreoComponent } from './recuperar-por-correo.component';
 import {
   igualA,
   marcarErrorServidor,
@@ -37,9 +41,12 @@ import {
   reglaDominio,
 } from './validadores-formulario';
 
+type ModoCambioClave = 'clave' | 'codigo';
+
 /**
  * Cambiar mi clave con la sesión iniciada (RF-USU-05; contrato recuperacion-clave.md,
  * `POST /usuarios/yo/clave`). Conserva esta sesión y el servidor cierra las demás.
+ * D-178: también con un código al correo, para quien entró con Google y no tiene clave.
  * Requiere conexión: sin ella el botón queda deshabilitado y se explica por qué.
  */
 @Component({
@@ -48,6 +55,9 @@ import {
     IonContent,
     LogoComponent,
     ReactiveFormsModule,
+    FormsModule,
+    SelectButton,
+    RecuperarPorCorreoComponent,
     RouterLink,
     Card,
     ButtonDirective,
@@ -65,6 +75,24 @@ export class CambiarClavePage implements OnInit {
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+
+  private readonly usuario = inject(GestorSesion).actual()?.usuario ?? null;
+  protected readonly conGoogle = signal(this.usuario?.registradoConGoogle === true);
+  /** El código solo llega a un correo verificado; `null` si no lo está. */
+  protected readonly correoParaCodigo = signal(
+    this.usuario !== null && correoVerificado(this.usuario) ? this.usuario.correo : null,
+  );
+  protected readonly opcionesModo: { etiqueta: string; valor: ModoCambioClave }[] = [
+    { etiqueta: 'Con mi clave actual', valor: 'clave' },
+    { etiqueta: 'Con un código', valor: 'codigo' },
+  ];
+  protected readonly modo = signal<ModoCambioClave>(
+    this.conGoogle() && this.correoParaCodigo() !== null ? 'codigo' : 'clave',
+  );
+
+  protected elegirModo(modo: ModoCambioClave | null): void {
+    if (modo) this.modo.set(modo);
+  }
 
   protected readonly textoSinConexion = MENSAJES_ERROR.claveSinConexion;
 

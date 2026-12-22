@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, InjectionToken, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, InjectionToken, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
@@ -29,8 +29,8 @@ function detalleTecnico(error: unknown): string | null {
 }
 
 /**
- * «Continuar con Google» (D-83). Solo se muestra en Android con el ID de cliente
- * configurado. Si la cuenta existe, entra; si es nueva, lleva a completar el registro.
+ * «Continuar con Google» (D-83). Se muestra en Android y en la web con `https` (D-136).
+ * Si la cuenta existe, entra; si es nueva, lleva a completar el registro.
  * El correo de Google ya viene verificado: no pasa por «Verifica tu correo» (D-84).
  */
 @Component({
@@ -39,7 +39,9 @@ function detalleTecnico(error: unknown): string | null {
   template: `
     @if (disponible) {
       <div class="boton-google">
-        <p class="boton-google__separador cs-ayuda" aria-hidden="true">o</p>
+        @if (separador()) {
+          <p class="boton-google__separador cs-ayuda" aria-hidden="true">o</p>
+        }
         <button
           pButton
           type="button"
@@ -71,6 +73,9 @@ function detalleTecnico(error: unknown): string | null {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BotonGoogleComponent {
+  /** «o» encima del botón, cuando va debajo de un formulario. */
+  readonly separador = input(true);
+
   private readonly ingresar = inject(IngresarConGoogle);
   private readonly enCurso = inject(RegistroGoogleEnCurso);
   private readonly router = inject(Router);

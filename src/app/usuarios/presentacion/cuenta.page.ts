@@ -33,13 +33,14 @@ import { CerrarSesion } from '../aplicacion/casos-uso/cerrar-sesion.caso-uso';
 import { GestorSesion } from '../aplicacion/gestor-sesion';
 import { CODIGOS_ERROR, ErrorApi } from '../../compartido/dominio/error-api';
 import { ErrorDatosFormulario } from '../dominio/errores';
-import { mensajeDeError } from '../dominio/mensajes-error';
+import { mensajeCodigoIncorrecto, mensajeDeError } from '../dominio/mensajes-error';
 import { correoVerificado, diasParaVerificar, Usuario } from '../dominio/sesion';
 import {
   esNombreValido,
   esTelefonoValido,
   MENSAJES_VALIDACION,
 } from '../dominio/validaciones-usuario';
+import { CuentaRegresiva, ESPERA_REENVIO_SEGUNDOS, formatearEspera } from './cuenta-regresiva';
 import { marcarErrorServidor, mensajeDeControl, reglaDominio } from './validadores-formulario';
 import { VerificarCorreoComponent } from './verificar-correo.component';
 import { RecargarDirective } from '../../compartido/presentacion/recargar/recargar.directive';
@@ -150,6 +151,17 @@ export class CuentaPage implements OnInit {
   protected readonly errorClaveEliminacion = signal<string | null>(null);
   protected readonly errorEliminacion = signal<string | null>(null);
 
+  /** D-178: la cuenta nació con Google y no tiene una clave conocida. */
+  protected readonly conGoogle = computed(() => this.usuario()?.registradoConGoogle === true);
+  protected readonly eliminarConCodigo = signal(false);
+  protected readonly codigoEliminacionEnviado = signal(false);
+  protected readonly enviandoCodigo = signal(false);
+  protected readonly codigoEliminacion = signal('');
+  protected readonly errorCodigoEliminacion = signal<string | null>(null);
+  protected readonly esperaCodigo = new CuentaRegresiva(this.destroyRef);
+  protected readonly formatearEspera = formatearEspera;
+  private intentosCodigo = 0;
+
   protected readonly iniciales = computed(() => {
     const usuario = this.usuario();
     return usuario ? inicialesDe(usuario.nombre) : '?';
@@ -246,16 +258,47 @@ export class CuentaPage implements OnInit {
     this.claveEliminacion.set('');
     this.errorClaveEliminacion.set(null);
     this.errorEliminacion.set(null);
+    this.codigoEliminacion.set('');
+    this.errorCodigoEliminacion.set(null);
+    this.eliminarConCodigo.set(this.conGoogle() && !this.sinVerificar());
     this.eliminacionVisible.set(true);
   }
 
+  protected alternarModoEliminacion(): void {
+    this.eliminarConCodigo.update((conCodigo) => !conCodigo);
+    this.errorEliminacion.set(null);
+  }
+
+  protected async enviarCodigoEliminacion(): Promise<void> {
+    if (this.enviandoCodigo() || this.esperaCodigo.segundos() > 0) return;
+    this.errorEliminacion.set(null);
+    this.errorCodigoEliminacion.set(null);
+    this.enviandoCodigo.set(true);
+    try {
+      await this.eliminarMiCuenta.solicitarCodigo();
+      this.codigoEliminacionEnviado.set(true);
+      this.intentosCodigo = 0;
+      this.esperaCodigo.iniciar(ESPERA_REENVIO_SEGUNDOS);
+    } catch (error) {
+      this.errorEliminacion.set(mensajeDeError(error));
+      if (error instanceof ErrorApi && error.codigo === CODIGOS_ERROR.demasiadasSolicitudes) {
+        this.esperaCodigo.iniciar(error.reintentarEnSegundos ?? ESPERA_REENVIO_SEGUNDOS);
+      }
+    } finally {
+      this.enviandoCodigo.set(false);
+    }
+  }
+
   protected async confirmarEliminacion(): Promise<void> {
-    if (this.eliminando()) return;
+    const conCodigo = this.eliminarConCodigo();
+    if (this.eliminando() || (conCodigo && !this.codigoEliminacionEnviado())) return;
     this.errorClaveEliminacion.set(null);
+    this.errorCodigoEliminacion.set(null);
     this.errorEliminacion.set(null);
     this.eliminando.set(true);
     try {
-      await this.eliminarMiCuenta.ejecutar(this.claveEliminacion());
+      if (conCodigo) await this.eliminarMiCuenta.ejecutarConCodigo(this.codigoEliminacion());
+      else await this.eliminarMiCuenta.ejecutar(this.claveEliminacion());
       this.eliminacionVisible.set(false);
       this.mensajes.add({
         severity: 'success',
@@ -267,10 +310,14 @@ export class CuentaPage implements OnInit {
     } catch (error) {
       if (error instanceof ErrorDatosFormulario) {
         this.errorClaveEliminacion.set(error.errores['clave'] ?? null);
+        this.errorCodigoEliminacion.set(error.errores['codigo'] ?? null);
       } else if (error instanceof ErrorApi && error.codigo === CODIGOS_ERROR.claveActualIncorrecta) {
         this.errorClaveEliminacion.set('La clave no es correcta.');
+      } else if (error instanceof ErrorApi && error.codigo === CODIGOS_ERROR.codigoInvalido) {
+        this.intentosCodigo += 1;
+        this.errorCodigoEliminacion.set(mensajeCodigoIncorrecto(this.intentosCodigo));
       } else {
-        this.errorEliminacion.set(mensajeDeError(error, 'clave'));
+        this.errorEliminacion.set(mensajeDeError(error));
       }
     } finally {
       this.eliminando.set(false);
@@ -286,7 +333,9 @@ export class CuentaPage implements OnInit {
     this.confirmacion.confirm({
       header: '¿Cerrar sesión?',
       message: this.enLinea()
-        ? 'Tendrás que ingresar de nuevo con tu correo y tu clave.'
+        ? this.conGoogle()
+          ? 'Podrás volver a entrar con tu cuenta de Google.'
+          : 'Tendrás que ingresar de nuevo con tu correo y tu clave.'
         : 'No tienes conexión: para volver a ingresar necesitarás conexión a internet.',
       icon: 'pi pi-sign-out',
       acceptLabel: 'Cerrar sesión',

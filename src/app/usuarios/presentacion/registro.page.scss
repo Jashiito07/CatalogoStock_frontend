@@ -1,3 +1,17 @@
+.registro__opcion {
+  display: grid;
+  gap: var(--cs-espacio-3);
+
+  p {
+    margin: 0;
+  }
+}
+
+.registro__opcion-titulo {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
 .registro__cargando {
   display: flex;
   align-items: center;

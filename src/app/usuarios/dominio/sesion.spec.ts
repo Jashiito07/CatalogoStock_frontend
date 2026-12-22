@@ -55,6 +55,9 @@ describe('correoVerificado (RF-USU-05)', () => {
     );
     expect(esUsuario(sinCampo)).toBe(true);
     expect(esUsuario({ ...base, correoVerificadoEn: 5 })).toBe(false);
+    // D-178: falta en las sesiones guardadas antes; si viene, es booleano.
+    expect(esUsuario({ ...base, registradoConGoogle: true })).toBe(true);
+    expect(esUsuario({ ...base, registradoConGoogle: 'si' })).toBe(false);
   });
 });
 describe('D-73: diasParaVerificar', () => {

@@ -59,6 +59,8 @@ import {
 })
 export class RecuperarPorCorreoComponent {
   readonly enLinea = input(true);
+  /** D-178: con la sesión abierta el código va al correo de la cuenta y no se escribe. */
+  readonly correoDeLaCuenta = input<string | null>(null);
 
   private readonly solicitarCodigo = inject(SolicitarCodigoRecuperacion);
   private readonly recuperarClave = inject(RecuperarClave);
@@ -117,6 +119,8 @@ export class RecuperarPorCorreoComponent {
     if (this.solicitando() || !this.enLinea() || this.espera.segundos() > 0) return;
     this.intentadoSolicitar.set(true);
     this.errorSolicitud.set(null);
+    const correoDeLaCuenta = this.correoDeLaCuenta();
+    if (correoDeLaCuenta !== null) this.correo.setValue(correoDeLaCuenta);
     this.correo.markAsTouched();
     if (this.correo.invalid) return;
 
