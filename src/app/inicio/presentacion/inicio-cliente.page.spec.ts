@@ -4,7 +4,8 @@ import { provideRouter, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { Mock, vi } from 'vitest';
 import { AccionesProducto } from '../../carrito/presentacion/acciones-producto';
-import { accionesFalsas } from '../../carrito/pruebas/dobles';
+import { RecordatorioCarrito } from '../../carrito/presentacion/recordatorio-carrito';
+import { accionesFalsas, recordatorioFalso } from '../../carrito/pruebas/dobles';
 import { crearEstadoCatalogoLocalFalso } from '../../productos/pruebas/estado-catalogo-local-falso';
 
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
@@ -72,6 +73,7 @@ describe('InicioClientePage (rediseño etapa 3, RF-CAT-03, RF-CAT-05, D-10)', { 
         MessageService,
         // F5: el detalle del producto agrega al carrito; aquí basta un doble.
         { provide: AccionesProducto, useValue: accionesFalsas() },
+        { provide: RecordatorioCarrito, useValue: recordatorioFalso() },
         proveerFidelidadFalsa(),
         provideRouter([{ path: 'catalogo', children: [] }]),
         { provide: GestorSesion, useValue: null },

@@ -69,6 +69,11 @@ export class IndiceEncargo {
     return this.local.delCatalogo(catalogoId);
   }
 
+  /** F10: todos los códigos guardados (el chatbot los busca sin conexión). */
+  todos(): Promise<CodigoEncargo[]> {
+    return this.local.todos();
+  }
+
   marcas(): Promise<MarcaConIndice[]> {
     return this.local.marcas();
   }

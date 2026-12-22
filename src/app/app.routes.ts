@@ -119,6 +119,13 @@ export const routes: Routes = [
       import('./catalogos/presentacion/revista/revista.page').then((m) => m.RevistaPage),
   },
   {
+    // F10 (D-179): chatbot; con `?producto=<id>` es el asistente de ese producto (RF-ASI-01).
+    path: 'preguntar',
+    title: 'Pregúntame · CatálogoStock',
+    canActivate: [conSesionGuard, correoVerificadoGuard],
+    loadChildren: () => import('./chatbot/chatbot.routes').then((m) => m.rutasChatbot),
+  },
+  {
     // FID (D-97, D-101): «Mi fidelidad», el álbum de fichas y el premio.
     path: 'fidelidad',
     title: 'Mi fidelidad · CatálogoStock',

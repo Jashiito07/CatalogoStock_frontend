@@ -131,6 +131,10 @@ export class IndiceEncargoEnMemoria implements IndiceEncargoLocal {
     return this.fecha;
   }
 
+  async todos(): Promise<CodigoEncargo[]> {
+    return this.codigos;
+  }
+
   async marcas(): Promise<MarcaConIndice[]> {
     const mapa = new Map(this.codigos.map((c) => [c.marcaId, c.marcaNombre]));
     return [...mapa].map(([id, nombre]) => ({ id, nombre }));

@@ -13,6 +13,15 @@ import { ItemEncargo } from '../dominio/encargo';
 
 /** Dobles de prueba del módulo carrito. Datos ficticios. */
 
+export function recordatorioFalso(texto: string | null = null) {
+  return {
+    texto: signal(texto),
+    textoEnInicio: signal(texto),
+    revisar: vi.fn(async () => undefined),
+    silenciar: vi.fn(async () => undefined),
+  };
+}
+
 export function accionesFalsas() {
   return {
     ocupado: signal(false),
@@ -56,6 +65,21 @@ export class RepositorioCarritoEnMemoria implements RepositorioCarrito {
   readonly carrito = new Map<string, ItemCarrito[]>();
   readonly guardados = new Map<string, ItemGuardado[]>();
   readonly encargos = new Map<string, ItemEncargo[]>();
+
+  cambio: string | null = null;
+  readonly silencios = new Map<string, string>();
+
+  async ultimoCambio(): Promise<string | null> {
+    return this.cambio;
+  }
+
+  async recordatorioSilenciadoEn(usuarioId: string): Promise<string | null> {
+    return this.silencios.get(usuarioId) ?? null;
+  }
+
+  async silenciarRecordatorio(usuarioId: string, ahora: string): Promise<void> {
+    this.silencios.set(usuarioId, ahora);
+  }
 
   async listarEncargos(usuarioId: string): Promise<ItemEncargo[]> {
     return [...(this.encargos.get(usuarioId) ?? [])];

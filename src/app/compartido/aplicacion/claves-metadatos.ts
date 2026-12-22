@@ -5,4 +5,6 @@ export const CLAVES_METADATOS = {
   avisoPrivacidad: 'aviso_privacidad',
   /** Preferencia de tema: `automatico`, `claro` u `oscuro` (N2). */
   preferenciaTema: 'preferencia_tema',
+  /** Prefijo, seguido del id de la cuenta: cuándo tocó «Ahora no» en el recordatorio (D-180). */
+  recordatorioCarrito: 'recordatorio_carrito:',
 } as const;
