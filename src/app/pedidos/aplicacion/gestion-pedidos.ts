@@ -1,6 +1,6 @@
 import { Conectividad } from '../../compartido/aplicacion/puertos/conectividad.puerto';
 import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
-import { desdeServidor, esCancelable, esModificable, limpiarNota, nuevoPedido, PedidoApp } from '../dominio/pedido';
+import { Destinatario, desdeServidor, esCancelable, esModificable, limpiarNota, nuevoPedido, PedidoApp } from '../dominio/pedido';
 import { ApiPedidos, CarritoParaPedidos, RepositorioPedidosLocales } from './puertos/pedidos.puertos';
 
 export interface ResultadoSincronizacion {
@@ -66,7 +66,12 @@ export class GestionPedidos {
   }
 
   /** RF-PED-01: crea el pedido con lo disponible del carrito y lo quita del carrito. */
-  async crearDesdeCarrito(usuarioId: string, notaTexto: string, usarPremio = false): Promise<PedidoApp> {
+  async crearDesdeCarrito(
+    usuarioId: string,
+    notaTexto: string,
+    usarPremio = false,
+    destinatario: Destinatario | null = null,
+  ): Promise<PedidoApp> {
     const lineas = await this.carrito.lineasParaPedir(usuarioId);
     const { pedido, solicitud } = nuevoPedido(
       this.generarId(),
@@ -74,6 +79,7 @@ export class GestionPedidos {
       limpiarNota(notaTexto),
       this.reloj(),
       usarPremio,
+      destinatario,
     );
     await this.repositorio.guardarNuevo(usuarioId, pedido, solicitud);
     await this.carrito.quitarPedidas(usuarioId, lineas);

@@ -61,6 +61,8 @@ export interface CodigoRemoto {
   readonly botonFijo?: unknown;
   /** D-172: la foto del tono en su página; ausente en un servidor anterior. */
   readonly muestra?: unknown;
+  /** D-187: la foto que subió el Vendedor; ausente en un servidor anterior. */
+  readonly foto?: unknown;
 }
 
 /** Un código del índice guardado en el celular, con su catálogo y su marca. */
@@ -94,6 +96,15 @@ export interface CodigoEncargo {
   readonly fotoEn?: FotoEnOtraPagina;
   /** D-172: la foto del tono (uña, labio, base) en `pagina`, en %; `null` = se muestra su color. */
   readonly muestra?: ZonaCodigo | null;
+  /** D-187: ruta de la foto que subió el Vendedor; `null` = se recorta de la página. */
+  readonly foto?: string | null;
+}
+
+const FORMATO_FOTO = /^\/api\/v1\/imagenes\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.webp$/;
+
+/** D-187: solo una foto pública de nuestra API (nunca una dirección de otro sitio), o `null`. */
+export function fotoValida(valor: unknown): string | null {
+  return typeof valor === 'string' && FORMATO_FOTO.test(valor) ? valor : null;
 }
 
 const FORMATO_COLOR = /^#[0-9a-f]{6}$/i;
@@ -143,6 +154,15 @@ export function tonoDe(codigo: CodigoEncargo): string | null {
 export function nombreConTono(codigo: CodigoEncargo): string {
   const tono = tonoDe(codigo);
   return tono === null || codigo.nombre.toLowerCase().includes(tono.toLowerCase()) ? codigo.nombre : `${codigo.nombre} – ${tono}`;
+}
+
+const REGALO_EN_DESCRIPCION = /¡GRATIS!\s+(.+?)\.(?:\s+Cont\.\s*([\d.,]+\s*(?:ml|g))\b)?/u;
+
+/** D-182: «¡GRATIS! Loción Perfumada. Cont. 200 ml.» → «Loción Perfumada, 200 ml»; igual que en el servidor. */
+export function regaloDe(codigo: CodigoEncargo): string | null {
+  const [, nombre, contenido] = REGALO_EN_DESCRIPCION.exec(codigo.descripcion ?? '') ?? [];
+  if (nombre === undefined) return null;
+  return contenido === undefined ? nombre : `${nombre}, ${contenido}`;
 }
 
 /** D-171: así empieza el nombre de una línea 2x1 («2x1: Mango + Berry»), igual que en el servidor. */
@@ -304,6 +324,7 @@ export function aCodigoEncargo(
     ubicaciones: ubicacionesValidas(remoto.ubicaciones),
     botonFijo: remoto.botonFijo === true,
     muestra: esZonaCodigo(remoto.muestra) ? remoto.muestra : null,
+    foto: fotoValida(remoto.foto),
   };
 }
 

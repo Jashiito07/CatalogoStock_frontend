@@ -1,6 +1,6 @@
 import { MARCAS_CHATBOT } from '../pruebas/datos-de-prueba';
 import { precioPedidoEnTexto } from './precio-pedido';
-import { interpretarPregunta, normalizarTexto } from './pregunta';
+import { esDespedida, interpretarPregunta, normalizarTexto } from './pregunta';
 
 const leer = (texto: string) => interpretarPregunta(texto, MARCAS_CHATBOT);
 
@@ -66,6 +66,30 @@ describe('interpretarPregunta (F10, D-179)', () => {
     ['muchas gracias', 'GRACIAS'],
     ['¿Qué puedes hacer?', 'AYUDA'],
   ])('«%s» → %s', (texto, tema) => expect(leer(texto).tema).toBe(tema));
+
+  it.each(['chao', 'Chaooo', '¡Adiós!', 'salir', 'ok gracias, chao', 'Hasta luego', 'quiero salir'])(
+    'D-186: «%s» es una despedida',
+    (texto) => expect(esDespedida(texto)).toBe(true),
+  );
+
+  it.each(['salir de mi cuenta', 'hola', 'gracias', 'crema para salir', '¿cómo salgo?'])(
+    '«%s» no cierra el chat',
+    (texto) => expect(esDespedida(texto)).toBe(false),
+  );
+
+  it.each([
+    'Para que sirve la app',
+    '¿Cómo sirve la app?',
+    '¿Cómo funciona la aplicación?',
+    '¿Qué es CatálogoStock?',
+    'para qué sirve esto',
+  ])('D-186: «%s» explica la app', (texto) =>
+    expect(leer(texto).guia?.parrafos[0]).toContain('CatálogoStock es la tienda de tu vendedor'),
+  );
+
+  it('«para qué sirve» un producto no explica la app', () => {
+    expect(leer('para qué sirve la crema de manos').guia).toBeNull();
+  });
 
   it('reconoce que pide reservar o asegurar existencias futuras (RN-14)', () => {
     const p = leer('¿Me garantizas que mañana habrá labial?');

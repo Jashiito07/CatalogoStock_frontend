@@ -8,8 +8,8 @@ import {
   RESPUESTA_GRACIAS,
   RESPUESTA_PAGO_O_PEDIDO,
   RESPUESTA_RECOMENDACION,
-  RESPUESTA_SALUDO,
   RESPUESTA_SIN_CATALOGO,
+  respuestaSaludo,
   responderBusqueda,
   responderGuia,
   responderSobre,
@@ -27,6 +27,8 @@ export interface Contexto {
   readonly producto: Ficha | null;
   /** Producto de la respuesta anterior: solo para «¿y cuánto cuesta?». */
   readonly anterior: Ficha | null;
+  /** Nombre de la cuenta, para saludar (D-182). */
+  readonly nombre?: string | null;
 }
 
 /** Chatbot y asistente (F10: RF-BOT-01 a RF-BOT-03, RF-ASI-01; PA-10, D-179). Nunca falla: responde. */
@@ -48,7 +50,7 @@ export class ResponderPregunta {
     }
   }
 
-  private async responder(texto: string, { producto, anterior }: Contexto): Promise<Respuesta> {
+  private async responder(texto: string, { producto, anterior, nombre = null }: Contexto): Promise<Respuesta> {
     const indice = await this.leerIndice();
     const pregunta = interpretarPregunta(texto, indice?.marcas ?? []);
     if (pregunta.guia !== null) return responderGuia(pregunta.guia);
@@ -58,7 +60,7 @@ export class ResponderPregunta {
       case 'AYUDA':
         return RESPUESTA_AYUDA;
       case 'SALUDO':
-        return RESPUESTA_SALUDO;
+        return respuestaSaludo(nombre);
       case 'RECOMENDACION':
         return RESPUESTA_RECOMENDACION;
       case 'GRACIAS':

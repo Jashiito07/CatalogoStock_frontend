@@ -20,6 +20,7 @@
       class="exito__foto"
       [imagen]="imagenPagina()"
       [recorte]="agregado().recorte"
+      [propia]="agregado().codigo.foto ?? null"
       [descripcion]="'Foto de ' + agregado().codigo.nombre"
     />
     <span class="exito__nombre">

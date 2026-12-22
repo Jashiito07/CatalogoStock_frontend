@@ -4,7 +4,7 @@ import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { CarritoEnPantalla } from '../../carrito/presentacion/carrito-en-pantalla';
 import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
 import { GestionPedidos, ResultadoSincronizacion } from '../aplicacion/gestion-pedidos';
-import { PedidoApp } from '../dominio/pedido';
+import { Destinatario, PedidoApp } from '../dominio/pedido';
 
 /**
  * Pedidos del Cliente para las pantallas (F6). Lee de SQLite y sincroniza solo: al iniciar la
@@ -85,10 +85,10 @@ export class PedidosEnPantalla {
   }
 
   /** RF-PED-01: crea el pedido (también sin conexión) e intenta enviarlo enseguida. */
-  async crear(nota: string, usarPremio = false): Promise<PedidoApp> {
+  async crear(nota: string, usarPremio = false, destinatario: Destinatario | null = null): Promise<PedidoApp> {
     const usuarioId = this.usuarioId();
     if (usuarioId === null) throw new Error('No hay una sesión iniciada.');
-    const pedido = await this.gestion.crearDesdeCarrito(usuarioId, nota, usarPremio);
+    const pedido = await this.gestion.crearDesdeCarrito(usuarioId, nota, usarPremio, destinatario);
     await this.carrito.recargar();
     await this.recargar();
     void this.sincronizar();

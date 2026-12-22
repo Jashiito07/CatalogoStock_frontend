@@ -183,3 +183,14 @@ a.p-button {
   left: calc(100% - 3.5rem) !important;
   transform: translate(-50%, -50%) rotate(90deg) !important;
 }
+
+/* D-182: «50 % dscto.» junto al precio de oferta (texto sobre acento, 5.22:1). */
+.cs-descuento {
+  padding: 0.1rem 0.45rem;
+  font-size: var(--cs-texto-xs);
+  font-weight: 700;
+  color: var(--cs-sobre-acento);
+  white-space: nowrap;
+  background: var(--cs-acento);
+  border-radius: var(--cs-radio-pildora);
+}

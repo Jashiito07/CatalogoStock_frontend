@@ -7,7 +7,8 @@
 export const MENSAJES_VALIDACION = {
   nombre: 'Ingrese su nombre (2 a 100 caracteres).',
   correo: 'Ingrese un correo válido.',
-  telefono: 'Ingrese un celular de Ecuador válido, por ejemplo 0991234567.',
+  telefono:
+    'Escribe un celular válido: 0991234567 si es de Ecuador o, si es de otro país, con el signo + y su código, por ejemplo +34612345678.',
   clave: 'La clave debe tener entre 8 y 72 caracteres, con letras y números.',
   confirmacionClave: 'Las claves no coinciden.',
   aceptaPrivacidad: 'Debe aceptar el aviso de privacidad para crear su cuenta.',
@@ -104,6 +105,8 @@ const FORMATO_CORREO =
 
 const CELULAR_NACIONAL = /^09(\d{8})$/;
 const CELULAR_E164 = /^\+5939(\d{8})$/;
+/** Número de otro país en E.164 (de 8 a 15 dígitos con el código del país). */
+const CELULAR_OTRO_PAIS = /^\+(?!593)[1-9]\d{7,14}$/;
 const SEPARADORES_TELEFONO = /[\s-]/g;
 const TIENE_LETRA = /\p{L}/u;
 const TIENE_NUMERO = /\p{Nd}/u;
@@ -138,11 +141,12 @@ export function esCorreoValido(correo: string): boolean {
 }
 
 /**
- * Teléfono (D-14): solo celular de Ecuador, `09XXXXXXXX` o `+5939XXXXXXXX`, ignorando
- * espacios y guiones. Devuelve el formato E.164 `+5939XXXXXXXX` o `null` si no es válido.
+ * Teléfono (D-14, D-184): celular de Ecuador (`09XXXXXXXX` o `+5939XXXXXXXX`) o de otro país con su
+ * código (`+34…` o `0034…`), ignorando espacios y guiones. Devuelve E.164 o `null` si no es válido.
  */
 export function normalizarTelefono(telefono: string): string | null {
-  const limpio = telefono.replace(SEPARADORES_TELEFONO, '');
+  const limpio = telefono.replace(SEPARADORES_TELEFONO, '').replace(/^00(?=[1-9])/, '+');
+  if (CELULAR_OTRO_PAIS.test(limpio)) return limpio;
   const coincidencia = CELULAR_NACIONAL.exec(limpio) ?? CELULAR_E164.exec(limpio);
   return coincidencia ? `+5939${coincidencia[1]}` : null;
 }

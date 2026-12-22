@@ -96,6 +96,7 @@ export function pedidoServidor(solicitud: SolicitudPedido, parcial: Partial<Pedi
     estado: 'RECIBIDO',
     enRevision: false,
     nota: solicitud.nota ?? null,
+    destinatario: solicitud.destinatario ?? null,
     notaRevision: null,
     subtotalInmediata: suma('INMEDIATA'),
     subtotalEncargo: suma('ENCARGO'),

@@ -153,9 +153,15 @@
                           encargo.precioNormal
                         }}</s>
                       }
+                      @if (encargo.descuento) {
+                        <span class="cs-descuento" data-prueba="descuento">{{ encargo.descuento }}</span>
+                      }
                     </span>
                     @if (encargo.dosPorUno) {
                       <p-tag severity="success" icon="pi pi-tag" [value]="notaDosPorUno" data-prueba="nota-dos-por-uno" />
+                    }
+                    @if (encargo.regalo) {
+                      <p-tag severity="success" icon="pi pi-gift" [value]="encargo.regalo" data-prueba="regalo-encargo" />
                     }
                     @if (encargo.cambioDePrecio; as cambio) {
                       <p-tag severity="info" icon="pi pi-info-circle" [value]="cambio" data-prueba="cambio-precio" />
@@ -285,6 +291,76 @@
             }
           </div>
         }
+        <!-- D-184: la entrega es solo en Ecuador; desde otro país se puede pedir para alguien de aquí. -->
+        <div class="carrito__nota" data-prueba="entrega">
+          <p-message [severity]="celularDeOtroPais() ? 'warn' : 'info'" icon="pi pi-map-marker" size="small">
+            @if (celularDeOtroPais()) {
+              Tu celular es de otro país y entregamos únicamente en Ecuador. Si es un regalo para alguien de aquí,
+              elige «Otra persona».
+            } @else {
+              Entregamos únicamente en Ecuador, en cualquier ciudad.
+            }
+          </p-message>
+          <span id="carrito-para-quien" class="carrito__etiqueta">¿Quién recibe el pedido?</span>
+          <p-selectbutton
+            [options]="opcionesEntrega"
+            optionLabel="etiqueta"
+            optionValue="valor"
+            [allowEmpty]="false"
+            [ngModel]="paraOtra()"
+            (ngModelChange)="paraOtra.set($event)"
+            ariaLabelledBy="carrito-para-quien"
+          />
+          @if (paraOtra()) {
+            <label for="recibe-nombre">Nombre de quien recibe</label>
+            <input
+              pInputText
+              id="recibe-nombre"
+              maxlength="100"
+              autocomplete="off"
+              [fluid]="true"
+              [ngModel]="recibe().nombre"
+              (ngModelChange)="cambiarRecibe({ nombre: $event })"
+              [invalid]="!!errorRecibe()?.nombre"
+            />
+            @if (errorRecibe()?.nombre; as mensaje) {
+              <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+            }
+            <label for="recibe-telefono">Su celular de Ecuador</label>
+            <input
+              pInputText
+              id="recibe-telefono"
+              type="tel"
+              inputmode="tel"
+              maxlength="20"
+              autocomplete="off"
+              placeholder="0991234567"
+              [fluid]="true"
+              [ngModel]="recibe().telefono"
+              (ngModelChange)="cambiarRecibe({ telefono: $event })"
+              [invalid]="!!errorRecibe()?.telefono"
+            />
+            @if (errorRecibe()?.telefono; as mensaje) {
+              <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+            }
+            <label for="recibe-ciudad">Ciudad de Ecuador donde se entrega</label>
+            <input
+              pInputText
+              id="recibe-ciudad"
+              maxlength="80"
+              autocomplete="off"
+              placeholder="Por ejemplo, Manta"
+              [fluid]="true"
+              [ngModel]="recibe().ciudad"
+              (ngModelChange)="cambiarRecibe({ ciudad: $event })"
+              [invalid]="!!errorRecibe()?.ciudad"
+            />
+            @if (errorRecibe()?.ciudad; as mensaje) {
+              <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+            }
+            <p class="cs-ayuda">Tu vendedor usará estos datos solo para entregar este pedido.</p>
+          }
+        </div>
         <!-- F6 / RF-PED-01: crear el pedido, también sin conexión (RN-06, CA-16). -->
         <div class="carrito__nota">
           <label for="carrito-nota">Nota para tu vendedor (opcional)</label>

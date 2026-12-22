@@ -61,6 +61,9 @@
                       <strong class="cs-cifra">{{ linea.total }}</strong>
                     </div>
                     <span class="cs-ayuda">{{ linea.detalle }}</span>
+                    @if (linea.regalo) {
+                      <p-tag severity="success" icon="pi pi-gift" [value]="linea.regalo" data-prueba="regalo-linea" />
+                    }
                     @if (linea.cambioPrecio; as cambio) {
                       <p-tag severity="info" icon="pi pi-info-circle" [value]="cambio" />
                     }
@@ -147,6 +150,9 @@
           <span>Total</span>
           <strong class="cs-cifra" data-prueba="total-pedido">{{ pedido.total }}</strong>
         </div>
+        @if (pedido.recibe; as recibe) {
+          <p class="cs-ayuda" data-prueba="recibe-pedido"><i class="pi pi-gift" aria-hidden="true"></i> Lo recibe: {{ recibe }}</p>
+        }
         @if (pedido.nota; as nota) {
           <p class="cs-ayuda">Tu nota: {{ nota }}</p>
         }

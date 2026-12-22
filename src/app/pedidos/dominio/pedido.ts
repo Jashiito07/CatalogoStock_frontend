@@ -57,11 +57,41 @@ export function lineasPorDecidir(pedido: PedidoApp): LineaPedido[] {
 export type TipoLinea = 'INMEDIATA' | 'ENCARGO';
 export type SenalLinea = 'SIN_STOCK' | 'CODIGO_NO_VIGENTE';
 
+/** D-184: quién recibe el pedido en Ecuador, si es para otra persona. */
+export interface Destinatario {
+  readonly nombre: string;
+  readonly telefono: string;
+  readonly ciudad: string;
+}
+
+const CELULAR_ECUADOR = /^(?:0|\+593)(9\d{8})$/;
+const sinSeparadores = (telefono: string) => telefono.replace(/[\s-]/g, '');
+const limpio = (texto: string) => texto.trim().replace(/\s+/g, ' ');
+
+/** Los mismos límites del servidor; `null` si está todo bien. */
+export function erroresDestinatario(d: Destinatario): Partial<Record<keyof Destinatario, string>> | null {
+  const errores: Partial<Record<keyof Destinatario, string>> = {};
+  if ([...limpio(d.nombre)].length < 2) errores.nombre = 'Escribe el nombre de quien recibe.';
+  if (!CELULAR_ECUADOR.test(sinSeparadores(d.telefono))) {
+    errores.telefono = 'Escribe un celular de Ecuador, por ejemplo 0991234567.';
+  }
+  if ([...limpio(d.ciudad)].length < 2) errores.ciudad = 'Escribe la ciudad donde se entrega.';
+  return Object.keys(errores).length === 0 ? null : errores;
+}
+
+/** Textos recortados y el celular en E.164 (`+5939…`). */
+export function limpiarDestinatario(d: Destinatario): Destinatario {
+  const telefono = sinSeparadores(d.telefono);
+  return { nombre: limpio(d.nombre), telefono: telefono.replace(CELULAR_ECUADOR, '+593$1'), ciudad: limpio(d.ciudad) };
+}
+
 export interface LineaPedido {
   /** Id de la línea en el servidor; `null` mientras el pedido no se envía (D-147: para quitarla). */
   readonly id: string | null;
   readonly tipo: TipoLinea;
   readonly nombre: string;
+  /** D-182: lo que trae gratis; ausente en pedidos anteriores. */
+  readonly regalo?: string | null;
   readonly codigos: readonly string[];
   readonly cantidad: number;
   /** `null` si el código ya no está en el catálogo vigente (no suma al total). */
@@ -88,6 +118,8 @@ export interface PedidoApp {
   readonly estado: EstadoPedido;
   readonly enRevision: boolean;
   readonly nota: string | null;
+  /** D-184: `null` o ausente si lo recibe quien lo hizo. */
+  readonly destinatario?: Destinatario | null;
   /** RF-PED-08: la alternativa o fecha que propuso el Vendedor. */
   readonly notaRevision: string | null;
   readonly subtotalInmediata: Dinero;
@@ -131,6 +163,7 @@ export type LineaParaPedir =
       readonly precio: Dinero;
       /** D-109: oferta 2x1 de la revista (D-173: su promoción es del 2 %). */
       readonly dosPorUno?: boolean;
+      readonly regalo?: string | null;
     };
 
 /** Cuerpo de `POST /pedidos` (contrato pedidos.md). */
@@ -138,6 +171,7 @@ export interface SolicitudPedido {
   readonly idCambio: string;
   readonly creadoEnDispositivo: string;
   readonly nota?: string;
+  readonly destinatario?: Destinatario;
   /** FID (D-99): usar el premio de fidelidad; el servidor decide si hay uno disponible. */
   readonly usarPremio?: boolean;
   readonly lineas: readonly (
@@ -164,6 +198,7 @@ export function nuevoPedido(
   nota: string | null,
   ahora: Date,
   usarPremio = false,
+  destinatario: Destinatario | null = null,
 ): { pedido: PedidoApp; solicitud: SolicitudPedido } {
   if (lineas.length === 0) {
     throw new Error('El carrito no tiene productos disponibles para pedir.');
@@ -189,6 +224,7 @@ export function nuevoPedido(
       estado: 'PENDIENTE_SINCRONIZACION',
       enRevision: false,
       nota,
+      destinatario,
       notaRevision: null,
       subtotalInmediata,
       subtotalEncargo,
@@ -204,6 +240,7 @@ export function nuevoPedido(
         id: null,
         tipo: l.tipo,
         nombre: l.nombre,
+        regalo: l.tipo === 'ENCARGO' ? (l.regalo ?? null) : null,
         codigos: l.tipo === 'ENCARGO' ? [...l.codigos] : [],
         cantidad: l.cantidad,
         precioUnitario: l.precio,
@@ -216,6 +253,7 @@ export function nuevoPedido(
       idCambio,
       creadoEnDispositivo: creadoEn,
       ...(nota === null ? {} : { nota }),
+      ...(destinatario === null ? {} : { destinatario }),
       ...(usarPremio ? { usarPremio: true } : {}),
       lineas: lineas.map((l) =>
         l.tipo === 'INMEDIATA'
@@ -239,6 +277,8 @@ export interface PedidoServidor {
   readonly estado: EstadoPedido;
   readonly enRevision: boolean;
   readonly nota: string | null;
+  /** D-184: opcional para tolerar un servidor anterior. */
+  readonly destinatario?: Destinatario | null;
   readonly notaRevision: string | null;
   readonly subtotalInmediata: string;
   readonly subtotalEncargo: string;
@@ -255,6 +295,8 @@ export interface PedidoServidor {
     readonly id?: string;
     readonly tipo: TipoLinea;
     readonly nombre: string;
+    /** D-182: opcional para tolerar un servidor anterior. */
+    readonly regalo?: string | null;
     readonly codigos: readonly string[];
     readonly cantidad: number;
     readonly precioUnitario: string | null;
@@ -274,6 +316,7 @@ export function desdeServidor(servidor: PedidoServidor, clave: string): PedidoAp
     estado: servidor.estado,
     enRevision: servidor.enRevision,
     nota: servidor.nota,
+    destinatario: servidor.destinatario ?? null,
     notaRevision: servidor.notaRevision,
     subtotalInmediata: Dinero.desdeTexto(servidor.subtotalInmediata),
     subtotalEncargo: Dinero.desdeTexto(servidor.subtotalEncargo),
@@ -289,6 +332,7 @@ export function desdeServidor(servidor: PedidoServidor, clave: string): PedidoAp
       id: l.id ?? null,
       tipo: l.tipo,
       nombre: l.nombre,
+      regalo: l.regalo ?? null,
       codigos: [...l.codigos],
       cantidad: l.cantidad,
       precioUnitario: dinero(l.precioUnitario),
@@ -310,6 +354,7 @@ function esLineaServidor(valor: unknown): boolean {
     (l['id'] === undefined || esTexto(l['id'])) &&
     (l['tipo'] === 'INMEDIATA' || l['tipo'] === 'ENCARGO') &&
     esTexto(l['nombre']) &&
+    (l['regalo'] === undefined || l['regalo'] === null || esTexto(l['regalo'])) &&
     Array.isArray(l['codigos']) &&
     l['codigos'].every(esTexto) &&
     Number.isInteger(l['cantidad']) &&
@@ -318,6 +363,13 @@ function esLineaServidor(valor: unknown): boolean {
     (l['senal'] === null || l['senal'] === 'SIN_STOCK' || l['senal'] === 'CODIGO_NO_VIGENTE') &&
     esDineroONulo(l['precioAnterior'])
   );
+}
+
+function esDestinatarioONulo(valor: unknown): boolean {
+  if (valor === undefined || valor === null) return true;
+  if (typeof valor !== 'object') return false;
+  const d = valor as Record<string, unknown>;
+  return esTexto(d['nombre']) && esTexto(d['telefono']) && esTexto(d['ciudad']);
 }
 
 /** Valida la respuesta del servidor antes de guardarla (nunca se confía a ciegas). */
@@ -331,6 +383,7 @@ export function esPedidoServidor(valor: unknown): valor is PedidoServidor {
     (ESTADOS_PEDIDO as readonly unknown[]).includes(p['estado']) &&
     typeof p['enRevision'] === 'boolean' &&
     (p['nota'] === null || esTexto(p['nota'])) &&
+    esDestinatarioONulo(p['destinatario']) &&
     (p['notaRevision'] === null || esTexto(p['notaRevision'])) &&
     esDineroTexto(p['subtotalInmediata']) &&
     esDineroTexto(p['subtotalEncargo']) &&

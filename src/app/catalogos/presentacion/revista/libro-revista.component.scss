@@ -24,18 +24,18 @@
 }
 
 .libro__zoom {
+  --lamina-tamano: 1;
+  /* Al acercar, los botones se achican para que no tapen el producto. */
+  --lamina-escala: min(var(--lamina-tamano), 1.1 / var(--aumento, 1));
+
   transition: transform 260ms var(--cs-curva);
 }
 
 /* En el celular acostado la página es pequeña: «Pedir» y WhatsApp se achican con ella. */
 @container (max-height: 450px) {
   .libro__zoom {
-    --lamina-escala: 0.62;
+    --lamina-tamano: 0.62;
   }
-}
-
-.libro__mesa--cerca .libro__zoom {
-  --lamina-escala: 0.5;
 }
 
 .libro__zoom--quieto {

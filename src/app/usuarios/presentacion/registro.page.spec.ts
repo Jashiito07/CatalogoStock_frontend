@@ -103,7 +103,7 @@ describe('RegistroPage (RF-USU-01, RNF-16, PA-12)', () => {
     const texto = elemento.textContent ?? '';
     expect(texto).toContain('Ingrese su nombre (2 a 100 caracteres).');
     expect(texto).toContain('Ingrese un correo válido.');
-    expect(texto).toContain('Ingrese un celular de Ecuador válido, por ejemplo 0991234567.');
+    expect(texto).toContain('Escribe un celular válido');
     expect(texto).toContain('La clave debe tener entre 8 y 72 caracteres, con letras y números.');
     expect(texto).toContain('Debe aceptar el aviso de privacidad para crear su cuenta.');
     expect(texto).toContain('Ingresa tu fecha de nacimiento.');

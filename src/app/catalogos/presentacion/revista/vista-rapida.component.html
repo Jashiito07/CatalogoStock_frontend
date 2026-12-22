@@ -16,6 +16,7 @@
     class="rapida__foto"
     [imagen]="imagenPagina()"
     [recorte]="recorte()"
+    [propia]="propia()"
     [descripcion]="'Foto de ' + boton().nombre"
   />
 
@@ -32,7 +33,12 @@
     </p>
   }
   <p class="rapida__etiqueta-precio">{{ etiquetaPrecio() }}</p>
-  <p class="rapida__precio cs-cifra" data-prueba="rapida-precio">{{ precio() }}</p>
+  <p class="rapida__precio-fila">
+    <span class="rapida__precio cs-cifra" data-prueba="rapida-precio">{{ precio() }}</span>
+    @if (descuento(); as texto) {
+      <span class="cs-descuento" data-prueba="descuento">{{ texto }}</span>
+    }
+  </p>
 
   @if (opciones() > 1) {
     <p class="rapida__nota" data-prueba="rapida-opciones">

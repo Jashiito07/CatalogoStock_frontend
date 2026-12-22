@@ -1,10 +1,27 @@
 <ion-content>
   <main class="cs-pagina chat">
-    <header class="chat__cabecera">
+    <!-- D-182: se queda arriba al bajar, para limpiar sin tener que volver al principio. -->
+    <div class="chat__barra">
       <button pButton type="button" id="chat-volver" severity="secondary" [text]="true" (click)="volver()">
         <i class="pi pi-arrow-left" aria-hidden="true"></i>
         Volver
       </button>
+      @if (conversacion.turnos().length > 0) {
+        <button
+          pButton
+          type="button"
+          id="chat-limpiar"
+          severity="secondary"
+          [text]="true"
+          [disabled]="conversacion.ocupado()"
+          (click)="limpiar()"
+        >
+          <i class="pi pi-eraser" aria-hidden="true"></i>
+          Limpiar
+        </button>
+      }
+    </div>
+    <header class="chat__cabecera">
       <h1 class="cs-titulo">Pregúntame</h1>
       <p class="cs-ayuda">
         Respondo con los datos del catálogo y del inventario, y te guío para usar la app.
@@ -18,6 +35,16 @@
       <p-message severity="warn" icon="pi pi-wifi" role="status">
         Sin conexión: respondo con los datos guardados en este celular (no definitivos).
       </p-message>
+    }
+
+    @if (borrados() !== null) {
+      <div class="chat__deshacer" role="status">
+        <span>Conversación limpia.</span>
+        <button pButton type="button" id="chat-deshacer" size="small" [text]="true" (click)="deshacer()">
+          <i class="pi pi-undo" aria-hidden="true"></i>
+          Deshacer
+        </button>
+      </div>
     }
 
     @if (conversacion.olvido(); as olvido) {

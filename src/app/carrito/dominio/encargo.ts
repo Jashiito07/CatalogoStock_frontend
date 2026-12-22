@@ -1,4 +1,4 @@
-import { CodigoEncargo, formanDosPorUno, formanUnSet, nombreConTono, nombreDelDosPorUno, nombreDelSet } from '../../catalogos/dominio/codigo-encargo';
+import { CodigoEncargo, formanDosPorUno, formanUnSet, nombreConTono, nombreDelDosPorUno, nombreDelSet, regaloDe } from '../../catalogos/dominio/codigo-encargo';
 import { Dinero } from '../../compartido/dominio/dinero';
 import { limitarCantidad, Linea, ItemCarrito, ResumenCarrito, resumir } from './carrito';
 
@@ -33,6 +33,8 @@ export interface LineaEncargo {
   readonly disponible: boolean;
   readonly precioActual: Dinero;
   readonly precioNormalActual: Dinero | null;
+  /** D-182: lo que trae gratis según la revista vigente (uno por unidad). */
+  readonly regalo?: string | null;
   /** D-86: el precio anterior si cambió; `null` si no cambió o no está disponible. */
   readonly precioAnterior: Dinero | null;
   readonly total: Dinero;
@@ -93,6 +95,15 @@ function vigenteDe(item: ItemEncargo, indice: ReadonlyMap<string, CodigoEncargo>
   return segundo !== undefined && (formanUnSet(primero, segundo) || formanDosPorUno(primero, segundo)) ? primero : null;
 }
 
+/** D-182: el regalo de los códigos del encargo; `null` si no trae nada. */
+function regaloDelEncargo(item: ItemEncargo, indice: ReadonlyMap<string, CodigoEncargo>): string | null {
+  const regalos = item.codigos.flatMap((c) => {
+    const codigo = indice.get(claveDeCodigo(item.catalogoId, c));
+    return (codigo && regaloDe(codigo)) ?? [];
+  });
+  return regalos.join(' + ') || null;
+}
+
 /** Cruza los encargos guardados con el índice actual del celular. */
 export function construirLineasEncargo(
   items: readonly ItemEncargo[],
@@ -115,6 +126,7 @@ export function construirLineasEncargo(
       disponible: true,
       precioActual: actual.precio,
       precioNormalActual: actual.precioNormal,
+      regalo: regaloDelEncargo(item, indice),
       precioAnterior: actual.precio.igualA(item.precio) ? null : item.precio,
       total: actual.precio.multiplicar(limitarCantidad(item.cantidad)),
     };

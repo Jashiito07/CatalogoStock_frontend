@@ -24,6 +24,19 @@ describe('Mensaje del pedido por WhatsApp (F9: RF-WAP-01 a RF-WAP-03, CA-29, RN-
     expect(texto).toContain('Nota: Lo recojo el viernes');
   });
 
+  it('D-182 / D-184: dice lo que va gratis y quién recibe', () => {
+    const texto = mensajeDelPedido(
+      {
+        ...pedido,
+        destinatario: { nombre: 'María López', telefono: '+593991234567', ciudad: 'Manta' },
+        lineas: pedido.lineas.map((l) => ({ ...l, regalo: 'Jabón en Barra, 90 g' })),
+      },
+      null,
+    );
+    expect(texto).toContain('🎁 Incluye gratis: 2 × Jabón en Barra, 90 g');
+    expect(texto).toContain('Es para otra persona: María López, +593991234567, Manta (Ecuador)');
+  });
+
   it('con número del servidor y sin tienda configurada también se arma', () => {
     const texto = mensajeDelPedido({ ...pedido, numero: 'P-000123', premioFidelidad: true }, null);
     expect(texto.startsWith('Hola 👋')).toBe(true);
