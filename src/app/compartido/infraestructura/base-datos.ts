@@ -36,6 +36,8 @@ export class BaseDatosSqlite implements BaseDatosLocal {
   private readonly esWeb = Capacitor.getPlatform() === 'web';
   private conexion: SQLiteDBConnection | null = null;
   private inicializacion: Promise<void> | null = null;
+  /** Última escritura pedida: la siguiente espera a que termine (`enTurno`). */
+  private ultimaEscritura: Promise<unknown> = Promise.resolve();
 
   /**
    * Abre la base y aplica las migraciones una sola vez. Si no termina en
@@ -58,7 +60,8 @@ export class BaseDatosSqlite implements BaseDatosLocal {
   }
 
   async ejecutar(sql: string, parametros: readonly ValorSql[] = []): Promise<ResultadoEjecucion> {
-    return this.ejecutarEn(await this.obtenerConexion(), sql, parametros);
+    const conexion = await this.obtenerConexion();
+    return this.enTurno(() => this.ejecutarEn(conexion, sql, parametros));
   }
 
   async consultar<T extends object>(sql: string, parametros: readonly ValorSql[] = []): Promise<T[]> {
@@ -66,7 +69,19 @@ export class BaseDatosSqlite implements BaseDatosLocal {
   }
 
   async ejecutarTransaccion(sentencias: readonly SentenciaSql[]): Promise<void> {
-    await this.ejecutarLote(await this.obtenerConexion(), sentencias);
+    const conexion = await this.obtenerConexion();
+    await this.enTurno(() => this.ejecutarLote(conexion, sentencias));
+  }
+
+  /**
+   * D-181: las escrituras van de una en una. En el navegador, dos a la vez chocan («cannot start a
+   * transaction within a transaction») y la segunda se perdía: por eso la revista podía quedarse con
+   * botones viejos. Si una falla, la siguiente se hace igual.
+   */
+  private enTurno<T>(escritura: () => Promise<T>): Promise<T> {
+    const turno = this.ultimaEscritura.then(escritura);
+    this.ultimaEscritura = turno.catch(() => undefined);
+    return turno;
   }
 
   private async obtenerConexion(): Promise<SQLiteDBConnection> {
