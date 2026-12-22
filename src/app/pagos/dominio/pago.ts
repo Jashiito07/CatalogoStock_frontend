@@ -8,6 +8,9 @@ import type { EstadoPedido } from '../../pedidos/dominio/pedido';
 export type TipoCuenta = 'AHORROS' | 'CORRIENTE';
 export type EstadoPago = 'EN_REVISION' | 'CONFIRMADO' | 'RECHAZADO';
 
+/** D-189: qué pasó con el dinero de un pedido cancelado; lo registra el Vendedor. */
+export type Devolucion = 'PENDIENTE' | 'DEVUELTO' | 'SIN_DINERO';
+
 export interface CuentaBancaria {
   readonly id: string;
   readonly banco: string;
@@ -31,6 +34,8 @@ export interface PagoServidor {
   readonly motivoRechazo: string | null;
   readonly creadoEn: string;
   readonly revisadoEn: string | null;
+  /** Ausente si el servidor todavía no la envía. */
+  readonly devolucion?: Devolucion | null;
 }
 
 export interface DatosTransferencia {
@@ -50,7 +55,8 @@ export interface DatosRegistroPago {
 
 /**
  * En qué paso del pago está el pedido, según su estado oficial (DERCA, sección 6):
- * - `SIN_PAGO`: aún no se envía, está cancelado o no aplica.
+ * - `SIN_PAGO`: aún no se envía o no aplica.
+ * - `CANCELADO`: solo informa qué pasó con el dinero, si hubo un pago (D-189).
  * - `ESPERA_REVISION`: en revisión; primero responde el Vendedor (D-124).
  * - `ELEGIR`: Recibido; puede elegir transferencia (RF-PAG-01).
  * - `REGISTRAR`: Pendiente de pago; ve las cuentas y registra la transferencia (RF-PAG-02 a 04).
@@ -58,14 +64,14 @@ export interface DatosRegistroPago {
  * - `RECHAZADO`: Pago rechazado; puede volver a pagar (PA-05).
  * - `PAGADO`: Pago confirmado o más adelante.
  */
-export type EtapaPago = 'SIN_PAGO' | 'ESPERA_REVISION' | 'ELEGIR' | 'REGISTRAR' | 'VERIFICANDO' | 'RECHAZADO' | 'PAGADO';
+export type EtapaPago = 'SIN_PAGO' | 'CANCELADO' | 'ESPERA_REVISION' | 'ELEGIR' | 'REGISTRAR' | 'VERIFICANDO' | 'RECHAZADO' | 'PAGADO';
 
 export function etapaPago(estado: EstadoPedido, enRevision: boolean): EtapaPago {
   switch (estado) {
     case 'RECIBIDO':
       return enRevision ? 'ESPERA_REVISION' : 'ELEGIR';
     case 'PENDIENTE_PAGO':
-      return 'REGISTRAR';
+      return enRevision ? 'ESPERA_REVISION' : 'REGISTRAR';
     case 'PAGO_EN_REVISION':
       return 'VERIFICANDO';
     case 'PAGO_RECHAZADO':
@@ -75,6 +81,8 @@ export function etapaPago(estado: EstadoPedido, enRevision: boolean): EtapaPago 
     case 'PREPARADO':
     case 'ENTREGADO':
       return 'PAGADO';
+    case 'CANCELADO':
+      return 'CANCELADO';
     default:
       return 'SIN_PAGO';
   }

@@ -74,6 +74,23 @@ describe('PagoPedidoComponent (F7: CA-24, CA-25, RN-01, PA-05)', () => {
     expect(api.llamadas).toHaveLength(0);
   });
 
+  it.each([
+    ['PENDIENTE', 'revisará tu pago de $25.00'],
+    ['DEVUELTO', 'te devolvió $25.00'],
+    ['SIN_DINERO', 'no llegó a su cuenta'],
+  ] as const)('D-189: en un pedido cancelado explica qué pasó con el dinero (%s)', async (devolucion, texto) => {
+    api.pagos = [pagoServidor({ devolucion })];
+    await crear('CANCELADO');
+    expect(prueba('pago-devolucion')?.textContent).toContain(texto);
+    expect(api.llamadas.map((l) => l.metodo)).toEqual(['historial']);
+  });
+
+  it('un pedido cancelado sin pago no muestra nada', async () => {
+    await crear('CANCELADO');
+    expect(prueba('pago-devolucion')).toBeNull();
+    expect(elemento.querySelector('#pago-transferencia')).toBeNull();
+  });
+
   it('CA-24: «Pagar por transferencia» elige el método y avisa a la pantalla', async () => {
     await crear('RECIBIDO');
     elemento.querySelector<HTMLButtonElement>('#pago-transferencia')?.click();
