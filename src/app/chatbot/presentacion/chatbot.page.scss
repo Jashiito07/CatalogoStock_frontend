@@ -1,0 +1,195 @@
+.chat p,
+.chat h2,
+.chat h3 {
+  margin: 0;
+}
+
+.chat__cabecera {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--cs-espacio-1);
+}
+
+.chat p-message {
+  --p-message-warn-color: var(--cs-texto);
+}
+
+.chat__oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.chat__producto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-espacio-3);
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: var(--cs-espacio-3) var(--cs-espacio-4) 0;
+
+  p {
+    min-width: 0;
+    margin: 0;
+    font-size: var(--cs-texto-sm);
+    color: var(--cs-texto2);
+  }
+
+  strong {
+    display: block;
+    overflow: hidden;
+    color: var(--cs-texto);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  a {
+    flex: none;
+  }
+}
+
+.chat__lista,
+.chat__tarjetas {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat__lista {
+  gap: var(--cs-espacio-6);
+}
+
+.chat__lista:empty {
+  display: none;
+}
+
+.chat__tarjetas {
+  gap: var(--cs-espacio-2);
+}
+
+.chat__turno {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-3);
+  scroll-margin-top: calc(var(--cs-espacio-4) + env(safe-area-inset-top));
+}
+
+.chat__pregunta,
+.chat__respuesta {
+  max-width: 88%;
+  padding: var(--cs-espacio-3) var(--cs-espacio-4);
+  border-radius: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.chat__pregunta {
+  align-self: flex-end;
+  border-end-end-radius: 0.375rem;
+  background: var(--cs-pri);
+  color: var(--cs-sobre-pri);
+}
+
+.chat__respuesta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-espacio-2);
+  align-self: flex-start;
+  border: 1px solid var(--cs-borde);
+  border-end-start-radius: 0.375rem;
+  background: var(--cs-sup);
+  color: var(--cs-texto);
+}
+
+p.chat__respuesta {
+  flex-direction: row;
+  align-items: center;
+}
+
+.chat__tarjeta {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--cs-espacio-2) var(--cs-espacio-3);
+  padding: var(--cs-espacio-3) var(--cs-espacio-4);
+  border: 1px solid var(--cs-borde);
+  border-radius: 1.25rem;
+  background: var(--cs-sup);
+
+  h3 {
+    font-size: var(--cs-texto-base);
+    overflow-wrap: anywhere;
+  }
+}
+
+.chat__datos {
+  min-width: 0;
+}
+
+.chat__marca,
+.chat__opciones,
+.chat__descripcion {
+  font-size: var(--cs-texto-sm);
+  color: var(--cs-texto2);
+}
+
+/* Dos líneas bastan para distinguir productos con el mismo nombre. */
+.chat__descripcion {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.chat__precio {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--cs-espacio-1);
+
+  > span {
+    font-weight: 700;
+  }
+}
+
+.chat__ver {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.chat__acciones,
+.chat__sugerencias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-espacio-2);
+}
+
+.chat__escribir {
+  display: flex;
+  gap: var(--cs-espacio-2);
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: var(--cs-espacio-3) var(--cs-espacio-4) calc(var(--cs-espacio-3) + env(safe-area-inset-bottom));
+
+  input {
+    flex: 1;
+    min-width: 0;
+    /* D-176: con menos de 16 px, el iPhone acerca la pantalla al escribir. */
+    font-size: 1rem;
+  }
+
+  button {
+    flex: none;
+  }
+}
+
+ion-footer {
+  border-top: 1px solid var(--cs-borde);
+  background: var(--cs-sup);
+}

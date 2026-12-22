@@ -10,18 +10,32 @@
         <p class="cs-kicker">Catálogo de marcas</p>
         <h1 class="cs-titulo inicio__saludo">{{ saludo() }}</h1>
         <!-- P-033 / D-65: acceso a los catálogos de campaña en PDF. -->
-        <a
-          pButton
-          routerLink="/catalogos"
-          id="inicio-ver-catalogo"
-          class="inicio__catalogos"
-          severity="secondary"
-          size="small"
-          [rounded]="true"
-        >
-          <i class="pi pi-file-pdf" aria-hidden="true"></i>
-          Ver catálogo
-        </a>
+        <div class="inicio__accesos">
+          <a
+            pButton
+            routerLink="/catalogos"
+            id="inicio-ver-catalogo"
+            severity="secondary"
+            size="small"
+            [rounded]="true"
+          >
+            <i class="pi pi-file-pdf" aria-hidden="true"></i>
+            Ver catálogo
+          </a>
+          <!-- F10 (D-179): el chatbot, sin otra pestaña abajo. -->
+          <a
+            pButton
+            routerLink="/preguntar"
+            id="inicio-preguntar"
+            severity="secondary"
+            size="small"
+            [outlined]="true"
+            [rounded]="true"
+          >
+            <i class="pi pi-comments" aria-hidden="true"></i>
+            Pregúntame
+          </a>
+        </div>
       </div>
       <a
         pButton
@@ -41,6 +55,9 @@
         Sin conexión: estás usando los datos guardados en este dispositivo (no definitivos).
       </p-message>
     }
+
+    <!-- D-180: productos olvidados en el carrito. -->
+    <app-recordatorio-carrito />
 
     @if (fidelidad.album(); as album) {
       @if (album.activo) {

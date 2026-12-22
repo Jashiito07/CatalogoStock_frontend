@@ -43,6 +43,12 @@ export const REDUCTOR_IMAGEN = new InjectionToken<ReductorImagen>('REDUCTOR_IMAG
   factory: () => new ReductorImagenCanvas(),
 });
 
+/** F9: abre un enlace fuera de la app (en el celular, `wa.me` abre WhatsApp). Se reemplaza en las pruebas. */
+export const ABRIR_ENLACE = new InjectionToken<(url: string) => void>('ABRIR_ENLACE', {
+  providedIn: 'root',
+  factory: () => (url: string) => void window.open(url, '_blank', 'noopener'),
+});
+
 /** URL base de la API (`…/api/v1`, sin barra final). */
 export const URL_API = new InjectionToken<string>('URL_API', {
   providedIn: 'root',

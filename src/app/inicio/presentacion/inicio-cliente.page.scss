@@ -21,8 +21,10 @@
   overflow-wrap: anywhere;
 }
 
-.inicio__catalogos {
-  align-self: flex-start;
+.inicio__accesos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-espacio-2);
   margin-top: var(--cs-espacio-1);
 }
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, DOCUMENT, inject, InjectionToken, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, DOCUMENT, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -10,6 +10,7 @@ import { ConfirmDialog } from 'primeng/confirmdialog';
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
 
+import { ABRIR_ENLACE } from '../../compartido/compartido.providers';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
 import { PagoPedidoComponent } from '../../pagos/presentacion/pago-pedido/pago-pedido.component';
 import { API_TIENDA } from '../../usuarios/usuarios.providers';
@@ -20,12 +21,6 @@ import { PedidosEnPantalla } from './pedidos-en-pantalla';
 import { aVistaPedido } from './vista-pedido';
 import { RecargarDirective } from '../../compartido/presentacion/recargar/recargar.directive';
 import { SenalRecargarComponent } from '../../compartido/presentacion/recargar/senal-recargar.component';
-
-/** F9: abre un enlace fuera de la app (en el celular, `wa.me` abre WhatsApp). Se reemplaza en las pruebas. */
-export const ABRIR_ENLACE = new InjectionToken<(url: string) => void>('ABRIR_ENLACE', {
-  providedIn: 'root',
-  factory: () => (url: string) => void window.open(url, '_blank', 'noopener'),
-});
 
 /**
  * Detalle de un pedido (RF-PED-02, RF-PED-05): líneas por sección (D-95), avisos de revisión y
