@@ -114,7 +114,7 @@
           <p-message severity="info" icon="pi pi-info-circle" data-prueba="decidir-antes-de-pagar">
             Antes de pagar, elige qué hacer con los productos sin stock: esperar a que lleguen o quitarlos.
           </p-message>
-        } @else if (oficial.envio === 'ENVIADO' && oficial.estado !== 'CANCELADO') {
+        } @else if (oficial.envio === 'ENVIADO') {
           <!-- F7: RF-PAG-01 a RF-PAG-05 -->
           <section class="pedidos__seccion" aria-label="Pago">
             <app-pago-pedido

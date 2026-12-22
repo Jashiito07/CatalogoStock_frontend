@@ -18,6 +18,7 @@ describe('Pago en la app (F7, contrato pagos.md)', () => {
     expect(etapaPago('RECIBIDO', false)).toBe('ELEGIR');
     // D-124: en revisión primero responde el Vendedor.
     expect(etapaPago('RECIBIDO', true)).toBe('ESPERA_REVISION');
+    expect(etapaPago('PENDIENTE_PAGO', true)).toBe('ESPERA_REVISION');
     expect(etapaPago('PENDIENTE_PAGO', false)).toBe('REGISTRAR');
     // RN-01: con el comprobante enviado, el pago sigue en revisión.
     expect(etapaPago('PAGO_EN_REVISION', false)).toBe('VERIFICANDO');
@@ -25,7 +26,7 @@ describe('Pago en la app (F7, contrato pagos.md)', () => {
     for (const estado of ['PAGO_CONFIRMADO', 'CONFIRMADO', 'PREPARADO', 'ENTREGADO'] as const) {
       expect(etapaPago(estado, false)).toBe('PAGADO');
     }
-    expect(etapaPago('CANCELADO', false)).toBe('SIN_PAGO');
+    expect(etapaPago('CANCELADO', false)).toBe('CANCELADO');
   });
 
   it('PA-13: el comprobante es JPG, PNG o PDF de hasta 5 MB', () => {

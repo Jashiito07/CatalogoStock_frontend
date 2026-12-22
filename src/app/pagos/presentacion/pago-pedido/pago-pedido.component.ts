@@ -96,6 +96,9 @@ export class PagoPedidoComponent {
   protected readonly ultimo = computed<PagoServidor | null>(() => this.pagos().at(0) ?? null);
 
   /** El aviso del paso actual (uno solo, que cambia de texto). */
+  /** D-189: el pago que quedó por devolver, o ya resuelto, al cancelar el pedido. */
+  private readonly devolucion = computed(() => this.pagos().find((p) => p.devolucion) ?? null);
+
   protected readonly aviso = computed<AvisoPago | null>(() => {
     const ultimo = this.ultimo();
     switch (this.etapa()) {
@@ -135,6 +138,8 @@ export class PagoPedidoComponent {
           texto: 'Tu vendedor confirmó el pago.',
           detalle: null,
         };
+      case 'CANCELADO':
+        return this.avisoDevolucion();
       default:
         return null;
     }
@@ -162,13 +167,43 @@ export class PagoPedidoComponent {
     });
   }
 
+  private avisoDevolucion(): AvisoPago | null {
+    const pago = this.devolucion();
+    if (pago === null) return null;
+    const monto = formatear(pago.monto);
+    const base = { prueba: 'pago-devolucion', detalle: null };
+    switch (pago.devolucion) {
+      case 'PENDIENTE':
+        return {
+          ...base,
+          severidad: 'info',
+          icono: 'pi pi-hourglass',
+          texto: `Tu pedido se canceló. Tu vendedor revisará tu pago de ${monto} y, si el dinero llegó, te lo devolverá.`,
+        };
+      case 'DEVUELTO':
+        return {
+          ...base,
+          severidad: 'success',
+          icono: 'pi pi-check-circle',
+          texto: `Tu vendedor registró que te devolvió ${monto}.`,
+        };
+      default:
+        return {
+          ...base,
+          severidad: 'info',
+          icono: 'pi pi-info-circle',
+          texto: `Tu vendedor indicó que tu transferencia de ${monto} no llegó a su cuenta. Si no es así, escríbele.`,
+        };
+    }
+  }
+
   private async cargar(idPedido: string): Promise<void> {
     this.cargando.set(true);
     this.error.set(null);
     try {
       const [pagos, datos] = await Promise.all([
         this.gestion.historial(idPedido),
-        this.etapa() === 'PAGADO' ? Promise.resolve(null) : this.gestion.transferencia(idPedido),
+        this.etapa() === 'PAGADO' || this.etapa() === 'CANCELADO' ? Promise.resolve(null) : this.gestion.transferencia(idPedido),
       ]);
       this.pagos.set(pagos);
       if (datos !== null) {
