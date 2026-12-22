@@ -92,11 +92,12 @@ const TRAMITES: readonly Tramite[] = [
     forma:
       /\b(pago|pagos|pagar|pagarte|pagarle|comprobantes?|transferencias?|transferir|tarjeta|efectivo|deposit\w+|cuentas? bancarias?)\b/,
     parrafos: [
-      'En la app se paga por transferencia bancaria, después de crear el pedido:',
+      'Puedes pagar por transferencia bancaria o en efectivo al recibir. Se elige después de crear el pedido:',
       '1. En «Mis pedidos», abre tu pedido y toca «Pagar por transferencia». Ahí ves las cuentas de tu vendedor.',
       '2. Haz la transferencia en tu banco.',
-      '3. Escribe el monto, la fecha y el número de referencia, adjunta el comprobante y toca «Enviar comprobante».',
-      'El pago queda en revisión hasta que tu vendedor confirme que recibió el dinero. Necesitas internet.',
+      '3. Escribe el monto y la fecha, adjunta el comprobante y toca «Enviar comprobante». Tu vendedor lo confirma cuando ve el dinero en su cuenta.',
+      'Si prefieres efectivo, toca «Pagar en efectivo al recibir» y espera a que tu vendedor lo acepte. Si el pedido es para otra persona, solo se paga por transferencia.',
+      'Necesitas internet.',
     ],
     acciones: ['PEDIDOS', 'VENDEDOR'],
   },
