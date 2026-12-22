@@ -1,21 +1,19 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
-  ElementRef,
   inject,
-  Injector,
   OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { IonContent } from '@ionic/angular';
+import { IonContent, IonRefresher } from '@ionic/angular';
 import { MessageService } from 'primeng/api';
 import { Badge } from 'primeng/badge';
 import { ButtonDirective } from 'primeng/button';
@@ -32,27 +30,30 @@ import { BotonColocado, BotonPedir, paginaDeFoto, recorteDe } from '../../domini
 import { archivoParaCompartir, textoParaCompartir } from '../../dominio/compartir-pagina';
 import { CompartirPagina } from '../../aplicacion/puertos/compartir-pagina.puerto';
 import { CompartirPaginaCapacitor } from '../../infraestructura/compartir-pagina.capacitor';
+import { paginasDelPliego, pliegoDe, textoPliego } from '../../dominio/libro-revista';
 import { limitarPagina } from '../../dominio/revista';
 import { AgregadoExitoComponent, AgregadoRevista } from './agregado-exito.component';
 import { EstadoRevista } from './estado-revista';
 import { LaminaRevistaComponent } from './lamina-revista.component';
+import { LibroRevistaComponent } from './libro-revista.component';
 import { MarcasRevistaComponent } from './marcas-revista.component';
-import { ObservarVisibleDirective } from './observar-visible.directive';
 import { ProductosPaginaComponent } from './productos-pagina.component';
 import { TarjetaPedirComponent } from './tarjeta-pedir.component';
 import { VistaRapidaComponent } from './vista-rapida.component';
+import { RecargarDirective } from '../../../compartido/presentacion/recargar/recargar.directive';
+import { SenalRecargarComponent } from '../../../compartido/presentacion/recargar/senal-recargar.component';
 
-/** Cuánto antes de llegar a una página se empieza a descargar (una pantalla y media). */
-export const MARGEN_DESCARGA = '150% 0px';
-/** REV2: cuánto de la página debe verse para que sus botones se desplieguen en «Pedir». */
-const VISTA_PARA_DESPLEGAR = 0.25;
+/** Celular parado: la revista se gira para verla acostada (D-177). */
+const CELULAR_PARADO = '(orientation: portrait) and (max-width: 767px)';
+/** Páginas antes y después de las que se ven que se van descargando (las hojas de al lado). */
+const PAGINAS_CERCA = 3;
 
 /**
- * Revista interactiva del Cliente (D-119; REV2, D-132): como la revista digital de las marcas en el
- * celular, las páginas van una debajo de otra. Arriba, «Catálogos de <Mi negocio>» y una pestaña por
- * marca; abajo, un contador flotante que abre todas las páginas, «Ir a página» y la búsqueda por
- * código. Sobre la foto de cada producto hay un solo botón con la manito que se despliega en «Pedir»
- * (nunca uno encima de otro) y debajo de cada página, los productos de esa página. Ambos abren la
+ * Revista interactiva del Cliente (D-119; REV2; D-177): una revista abierta a dos páginas cuyas hojas
+ * se pasan con el dedo; con el celular parado se gira sola para verse acostada. Arriba van una pestaña
+ * por marca, los productos de las páginas que se ven y el contador (abre todas las páginas, «Ir a la
+ * página» y la búsqueda por código). Sobre la foto de cada producto hay un solo botón con la manito que
+ * se despliega en «Pedir» (nunca uno encima de otro). El botón y la lista de productos abren la
  * tarjeta flotante del producto; «Ver detalle» abre la ficha completa (tonos, SET, cantidad). Al
  * agregar aparece «¡Agregado con éxito!».
  */
@@ -60,6 +61,9 @@ const VISTA_PARA_DESPLEGAR = 0.25;
   selector: 'app-revista',
   imports: [
     IonContent,
+    IonRefresher,
+    RecargarDirective,
+    SenalRecargarComponent,
     FormsModule,
     RouterLink,
     Badge,
@@ -70,8 +74,8 @@ const VISTA_PARA_DESPLEGAR = 0.25;
     Message,
     Skeleton,
     LaminaRevistaComponent,
+    LibroRevistaComponent,
     MarcasRevistaComponent,
-    ObservarVisibleDirective,
     ProductosPaginaComponent,
     TarjetaPedirComponent,
     VistaRapidaComponent,
@@ -88,18 +92,27 @@ export class RevistaPage implements OnInit {
   private readonly router = inject(Router);
   private readonly mensajes = inject(MessageService);
   private readonly carrito = inject(CarritoEnPantalla);
-  private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly compartidor: CompartirPagina = inject(CompartirPaginaCapacitor);
 
-  private readonly feed = viewChild<ElementRef<HTMLElement>>('listaPaginas');
+  private readonly recarga = viewChild(RecargarDirective);
 
   protected readonly id = toSignal(this.ruta.paramMap.pipe(map((p) => p.get('id') ?? '')), {
     initialValue: '',
   });
 
-  /** La página que más se ve en pantalla (la del contador). */
+  /** Una de las páginas que se ven: la que se buscó o la de la izquierda. */
   protected readonly pagina = signal(1);
+  protected readonly aLaVista = computed(() => paginasDelPliego(pliegoDe(this.pagina()), this.estado.total()));
+  protected readonly cuantosProductos = computed(() =>
+    this.aLaVista().reduce((suma, numero) => suma + this.estado.colocados(numero).length, 0),
+  );
+  protected readonly verProductos = signal(false);
+  protected readonly acercada = signal(false);
+  protected readonly actualizando = signal(false);
+  private readonly celularParado = signal(false);
+  /** D-177: Safari del iPhone no deja que una página gire la pantalla; se gira el contenido. */
+  protected readonly girada = computed(() => this.celularParado() && this.estado.carga() === 'lista');
   protected readonly verPaginas = signal(false);
   protected irA = '';
   protected codigo = '';
@@ -114,13 +127,18 @@ export class RevistaPage implements OnInit {
   /** REV2: páginas que ya se vieron: sus botones ya se desplegaron en «Pedir». */
   protected readonly vistas = signal<ReadonlySet<number>>(new Set());
   protected readonly contadorCarrito = this.carrito.contador;
-  protected readonly contador = computed(() => `${this.pagina()} / ${this.estado.total()}`);
-  protected readonly margenDescarga = MARGEN_DESCARGA;
-
-  /** Cuánto se ve de cada página, para elegir la del contador. */
-  private readonly visibles = new Map<number, number>();
+  protected readonly contador = computed(() => `${textoPliego(this.pagina(), this.estado.total())} / ${this.estado.total()}`);
 
   constructor() {
+    this.vigilarGiro();
+    // Se descargan las páginas que se ven y las de al lado, y se despliegan los «Pedir» de las que se ven.
+    effect(() => {
+      if (this.estado.carga() !== 'lista') return;
+      const visibles = this.aLaVista();
+      // Los códigos llegan después que las páginas: al llegar se piden las fotos que salen de otra página.
+      this.estado.codigos();
+      untracked(() => this.prepararPaginas(visibles));
+    });
     // Recuerda la página en la dirección, para volver a ella (y para saltar desde otra pantalla).
     effect(() => {
       if (this.estado.carga() !== 'lista') return;
@@ -137,12 +155,10 @@ export class RevistaPage implements OnInit {
       const id = parametros.get('id') ?? '';
       const desde = primera ? inicial : 1;
       primera = false;
-      this.visibles.clear();
       this.vistas.set(new Set());
       this.pagina.set(1);
       void this.estado.cargar(id).then(() => {
-        const pagina = limitarPagina(desde, this.estado.total());
-        afterNextRender(() => this.irAPaginaNumero(pagina, false), { injector: this.injector });
+        this.pagina.set(limitarPagina(desde, this.estado.total()));
       });
     });
   }
@@ -151,12 +167,40 @@ export class RevistaPage implements OnInit {
     void this.estado.cargar(this.id());
   }
 
-  /** La página está cerca de la pantalla: se descarga (o se vuelve a descargar si se liberó). */
-  protected alAcercar(numero: number, proporcion: number): void {
-    if (proporcion <= 0) return;
-    void this.estado.pedir(numero, 'grande');
+  /** Los avisos (`p-toast`) viven fuera de esta pantalla: se giran con una clase en `body`. */
+  private vigilarGiro(): void {
+    const consulta = globalThis.matchMedia?.(CELULAR_PARADO);
+    if (consulta === undefined) return;
+    const revisar = () => {
+      // El teclado achica la pantalla y puede parecer que el celular se acostó.
+      if (document.activeElement instanceof HTMLInputElement) return;
+      this.celularParado.set(consulta.matches);
+    };
+    // Al salir de un campo, el foco cambia después del evento.
+    const alSalirDeCampo = () => setTimeout(revisar);
+    revisar();
+    consulta.addEventListener('change', revisar);
+    document.addEventListener('focusout', alSalirDeCampo);
+    effect(() => {
+      document.body.classList.toggle('revista-girada', this.girada());
+    });
+    this.destroyRef.onDestroy(() => {
+      consulta.removeEventListener('change', revisar);
+      document.removeEventListener('focusout', alSalirDeCampo);
+      document.body.classList.remove('revista-girada');
+    });
+  }
+
+  private prepararPaginas(visibles: readonly number[]): void {
+    this.vistas.update((vistas) => new Set([...vistas, ...visibles]));
+    const [primera = 1] = visibles;
+    const ultima = visibles[visibles.length - 1] ?? primera;
+    const cerca = Array.from({ length: PAGINAS_CERCA }, (_, i) => [ultima + 1 + i, primera - 1 - i]).flat();
+    for (const numero of [...visibles, ...cerca]) void this.estado.pedir(numero, 'grande');
     // D-169: la página de donde sale la foto de un producto repetido (la bolsa de regalo).
-    for (const boton of this.estado.botones(numero)) this.pedirFoto(boton);
+    for (const numero of visibles) {
+      for (const boton of this.estado.botones(numero)) this.pedirFoto(boton);
+    }
   }
 
   /** D-169: la foto de la ficha puede salir de otra página: se descarga si no está. */
@@ -170,24 +214,6 @@ export class RevistaPage implements OnInit {
   /** D-169: la imagen grande de cualquier página (para las fotos que salen de otra). */
   protected readonly imagenGrande = (pagina: number): string | null => this.estado.imagen(pagina, 'grande');
 
-  /** Cambia el contador a la página que más se ve. */
-  protected alVer(numero: number, proporcion: number): void {
-    if (proporcion >= VISTA_PARA_DESPLEGAR && !this.vistas().has(numero)) {
-      this.vistas.update((vistas) => new Set(vistas).add(numero));
-    }
-    if (proporcion > 0) this.visibles.set(numero, proporcion);
-    else this.visibles.delete(numero);
-    let mejor: number | null = null;
-    let maximo = 0;
-    for (const [n, p] of this.visibles) {
-      if (p > maximo || (p === maximo && mejor !== null && n < mejor)) {
-        mejor = n;
-        maximo = p;
-      }
-    }
-    if (mejor !== null) this.pagina.set(mejor);
-  }
-
   protected abrirPaginas(): void {
     this.verPaginas.set(true);
     void this.estado.pedirMiniaturas(this.pagina());
@@ -195,11 +221,16 @@ export class RevistaPage implements OnInit {
 
   protected elegirMiniatura(numero: number): void {
     this.verPaginas.set(false);
-    this.irAPaginaNumero(numero, true);
+    this.pagina.set(numero);
   }
 
-  protected arriba(): void {
-    this.feed()?.nativeElement.scrollTo({ top: 0, behavior: 'smooth' });
+  protected async actualizar(): Promise<void> {
+    this.actualizando.set(true);
+    try {
+      await this.recarga()?.ejecutar();
+    } finally {
+      this.actualizando.set(false);
+    }
   }
 
   protected irAPagina(): void {
@@ -257,6 +288,7 @@ export class RevistaPage implements OnInit {
   /** REV2: «Pedir» o un producto de la página abren la tarjeta flotante. */
   protected abrirTarjeta(boton: BotonPedir): void {
     this.pedirFoto(boton);
+    this.verProductos.set(false);
     this.rapida.set(boton);
   }
 
@@ -317,9 +349,6 @@ export class RevistaPage implements OnInit {
     this.tarjeta.set(null);
   }
 
-  private irAPaginaNumero(numero: number, suave: boolean): void {
-    const destino = this.feed()?.nativeElement.querySelector<HTMLElement>(`#revista-pagina-${numero}`);
-    destino?.scrollIntoView?.({ behavior: suave ? 'smooth' : 'auto', block: 'start' });
-    this.pagina.set(numero);
-  }
+  /** D-176: deslizar hacia abajo recarga la pantalla. */
+  protected readonly recargarPantalla = (): Promise<boolean> => this.estado.refrescar();
 }

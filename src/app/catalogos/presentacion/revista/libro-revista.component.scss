@@ -1,0 +1,135 @@
+/* D-177: la revista abierta. El tamaño sale del espacio que haya (unidades del contenedor). */
+:host {
+  --libro-paso: 550ms;
+
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+
+.libro__mesa {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  cursor: zoom-in;
+  /* Los gestos los maneja el componente; recargar (D-176) usa los suyos. */
+  touch-action: none;
+  user-select: none;
+}
+
+.libro__mesa--cerca {
+  cursor: zoom-out;
+}
+
+.libro__zoom {
+  transition: transform 260ms var(--cs-curva);
+}
+
+/* En el celular acostado la página es pequeña: «Pedir» y WhatsApp se achican con ella. */
+@container (max-height: 450px) {
+  .libro__zoom {
+    --lamina-escala: 0.62;
+  }
+}
+
+.libro__mesa--cerca .libro__zoom {
+  --lamina-escala: 0.5;
+}
+
+.libro__zoom--quieto {
+  transition: none;
+}
+
+.libro {
+  --alto: min(100cqh - 0.75rem, (100cqw - 6rem) / 2 / var(--proporcion));
+
+  position: relative;
+  width: calc(var(--alto) * var(--proporcion) * 2);
+  height: var(--alto);
+  perspective: 1800px;
+  transition: transform var(--libro-paso) var(--cs-curva);
+}
+
+.libro__hoja {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 50%;
+  height: 100%;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+  transition: transform var(--libro-paso) ease-in-out;
+}
+
+.libro__hoja--dedo {
+  transition: none;
+}
+
+.libro__cara {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--cs-superficie);
+  border-radius: 2px 6px 6px 2px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 28%);
+  backface-visibility: hidden;
+
+  /* La sombra del lomo: es lo que hace que se vea como papel doblado. */
+  &::after {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    content: '';
+    background: linear-gradient(90deg, rgb(0 0 0 / 32%), transparent 8%);
+  }
+}
+
+.libro__cara--detras {
+  border-radius: 6px 2px 2px 6px;
+  transform: rotateY(180deg);
+
+  &::after {
+    background: linear-gradient(270deg, rgb(0 0 0 / 32%), transparent 8%);
+  }
+}
+
+.libro__flecha {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: var(--cs-tactil-minimo);
+  height: 4.5rem;
+  color: var(--cs-texto);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  transform: translateY(-50%);
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.25;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--cs-pri);
+    outline-offset: -3px;
+  }
+}
+
+.libro__flecha--siguiente {
+  right: 0;
+  left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .libro,
+  .libro__zoom,
+  .libro__hoja {
+    transition-duration: 1ms;
+  }
+}

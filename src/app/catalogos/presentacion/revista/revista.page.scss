@@ -1,13 +1,32 @@
 /* D-119 y REV2: visor de la revista. Ocupa toda la pantalla: encabezado, marcas y páginas. */
 .revista {
-  display: flex;
-  flex-direction: column;
   position: relative;
+  container-type: size;
   height: 100%;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
   color: var(--cs-texto);
   background: var(--cs-fondo);
+}
+
+/* Contenedor de medidas: las tarjetas usan `cqw`/`cqh` y así valen igual con el marco girado. */
+.revista__marco {
+  display: flex;
+  flex-direction: column;
+  width: 100cqw;
+  height: 100cqh;
+  container-type: size;
+}
+
+/* D-177: el alto de la pantalla pasa a ser el ancho; la franja de la cámara queda a la izquierda. */
+.revista__marco--girado {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100cqh;
+  height: 100cqw;
+  transform: translateX(100cqw) rotate(90deg);
+  transform-origin: 0 0;
 }
 
 .revista__encabezado {
@@ -26,6 +45,9 @@
   width: var(--cs-tactil-minimo);
   height: var(--cs-tactil-minimo);
   color: var(--cs-pri-t);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
   border-radius: var(--cs-radio-pildora);
 }
 
@@ -50,8 +72,13 @@
   right: -0.8rem;
 }
 
+app-marcas-revista {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 /* En pantallas angostas solo se ve el ícono con su contador. */
-@media (max-width: 420px) {
+@container (max-width: 1000px) {
   .revista__texto-pedido {
     display: none;
   }
@@ -87,75 +114,75 @@
   --p-message-error-color: var(--cs-texto);
 }
 
-/* REV2: las páginas van una debajo de otra; el dedo solo desplaza hacia abajo. */
+/* D-177: la mesa donde está abierta la revista. */
 .revista__feed {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   background: var(--cs-sup2);
-  scroll-padding-top: var(--cs-espacio-2);
 }
 
-.revista__hoja-pagina {
-  max-width: 48rem;
-  margin: 0 auto var(--cs-espacio-3);
-  background: var(--cs-superficie);
-  box-shadow: var(--cs-sombra);
-}
-
-/* Contador flotante y «volver arriba», sobre las páginas. */
-.revista__flotantes {
-  position: absolute;
-  right: 0;
-  bottom: calc(var(--cs-espacio-4) + env(safe-area-inset-bottom));
-  left: 0;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.revista__contador,
-.revista__arriba {
+.revista__pastilla {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--cs-espacio-2);
   min-height: var(--cs-tactil-minimo);
+  padding: 0 var(--cs-espacio-3);
   font: inherit;
+  font-size: var(--cs-texto-sm);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--cs-sobre-pedir);
+  color: var(--cs-texto);
+  white-space: nowrap;
   cursor: pointer;
-  pointer-events: auto;
-  background: var(--cs-pedir);
-  border: 1px solid var(--cs-borde-pedir);
+  background: var(--cs-superficie);
+  border: 1px solid var(--cs-borde);
   border-radius: var(--cs-radio-pildora);
-  box-shadow: var(--cs-sombra-alta);
 
   &:focus-visible {
     outline: 3px solid var(--cs-sec);
-    outline-offset: 2px;
   }
 }
 
-.revista__contador {
-  padding: 0 var(--cs-espacio-4);
+/* Celular acostado: todo el alto posible para las páginas. */
+@container (max-height: 500px) {
+  .revista__encabezado {
+    padding-block: 0;
+  }
+
+  .revista__tienda {
+    display: none;
+  }
+
+  :host ::ng-deep .revista__flotante {
+    --rapida-ancho: min(36rem, 90cqw);
+  }
 }
 
-.revista__arriba {
-  position: absolute;
-  right: var(--cs-espacio-4);
-  justify-content: center;
-  width: var(--cs-tactil-minimo);
+/* Celulares pequeños: sin el nombre ni palabras que se pueden deducir del ícono. */
+@container (max-width: 760px) {
+  .revista__palabra {
+    display: none;
+  }
+}
+
+@container (max-width: 620px) {
+  .revista__encabezado {
+    gap: var(--cs-espacio-1);
+    padding-inline: var(--cs-espacio-1);
+  }
+
+  .revista__nombre {
+    display: none;
+  }
 }
 
 :host ::ng-deep .revista__hoja--tarjeta {
   height: auto;
-  max-height: min(90vh, 46rem);
+  max-height: min(90cqh, 46rem);
 }
 
 :host ::ng-deep .revista__hoja {
-  height: min(85vh, 40rem);
+  height: min(85cqh, 40rem);
   border-radius: var(--cs-radio-hoja) var(--cs-radio-hoja) 0 0;
 }
 

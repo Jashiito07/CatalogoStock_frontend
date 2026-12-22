@@ -6,6 +6,7 @@ import { MessageService } from 'primeng/api';
 import { Mocked, vi } from 'vitest';
 
 import { CarritoEnPantalla } from '../../../carrito/presentacion/carrito-en-pantalla';
+import { CONECTIVIDAD } from '../../../compartido/compartido.providers';
 import { ErrorSinConexion } from '../../../compartido/dominio/error-api';
 import { ApiTienda } from '../../../usuarios/aplicacion/puertos/api-tienda.puerto';
 import { ConectividadFalsa } from '../../../usuarios/pruebas/dobles';
@@ -32,7 +33,7 @@ import { RevistaPage } from './revista.page';
 const esperar = () => new Promise((resolver) => setTimeout(resolver, 0));
 
 // El primer test compila los componentes de PrimeNG: con la máquina cargada supera los 5 s.
-describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () => {
+describe('RevistaPage (D-119; D-177: revista abierta)', { timeout: 30000 }, () => {
   let api: Mocked<ApiCatalogos>;
   let tienda: Mocked<ApiTienda>;
   let urls: string[];
@@ -91,6 +92,7 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
       providers: [
         provideRouter([{ path: 'catalogos/:id/revista', component: RevistaPage }]),
         MessageService,
+        { provide: CONECTIVIDAD, useValue: new ConectividadFalsa(true) },
         { provide: API_CATALOGOS, useValue: api },
         { provide: API_TIENDA, useValue: tienda },
         { provide: IndiceEncargo, useValue: new IndiceEncargo(api, local, new ConectividadFalsa(true)) },
@@ -111,7 +113,7 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
     }
   }
 
-  /** Las páginas ya descargadas, una debajo de otra (sin IntersectionObserver en las pruebas, todas). */
+  /** Las páginas ya descargadas: las que se ven y las de las hojas de al lado. */
   const paginasVisibles = (elemento: HTMLElement) =>
     Array.from(elemento.querySelectorAll<HTMLImageElement>('img.lamina__imagen')).map((i) => i.alt);
   const contador = (elemento: HTMLElement) =>
@@ -121,8 +123,8 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
     const { elemento } = await abrir();
     expect(elemento.querySelector('.revista__tienda')?.textContent).toContain('Catálogos de CARINA QUINTERO');
     expect(elemento.querySelector('h1')?.textContent).toContain(CAMPANIA_YANBAL.nombre);
-    // REV2: las páginas van una debajo de otra; el contador flotante dice cuál se ve.
-    expect(paginasVisibles(elemento)).toEqual(['Página 1', 'Página 2', 'Página 3', 'Página 4', 'Página 5']);
+    // D-177: la portada y las hojas de al lado, listas para pasar; el contador dice cuáles se ven.
+    expect(paginasVisibles(elemento)).toEqual(['Página 1', 'Página 2', 'Página 3', 'Página 4']);
     expect(contador(elemento)).toContain('1 / 5');
     // Las imágenes llevan la sesión (blob:).
     expect(api.imagenPagina).toHaveBeenCalledWith(`/api/v1/catalogos/${ID_YANBAL}/paginas/1`);
@@ -140,6 +142,87 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
     const pestanas = Array.from(elemento.querySelectorAll<HTMLAnchorElement>('.marca'));
     expect(pestanas.map((a) => a.textContent?.trim())).toEqual(['Yanbal', 'Leonisa']);
     expect(pestanas[0]?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('D-177: las hojas se pasan con las flechas y solo se tocan las páginas que se ven', async () => {
+    const { harness, elemento } = await abrir();
+    const flecha = (nombre: string) => elemento.querySelector<HTMLButtonElement>(`[aria-label="${nombre}"]`);
+    const activas = () => Array.from(elemento.querySelectorAll('.libro__cara:not([inert])')).map((p) => p.id);
+    expect(flecha('Páginas anteriores')?.disabled).toBe(true);
+    expect(activas()).toEqual(['revista-pagina-1']);
+
+    flecha('Páginas siguientes')?.click();
+    await refrescar(harness);
+    expect(contador(elemento)).toContain('2 – 3 / 5');
+    expect(activas().sort()).toEqual(['revista-pagina-2', 'revista-pagina-3']);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    await refrescar(harness);
+    expect(contador(elemento)).toContain('4 – 5 / 5');
+    expect(flecha('Páginas siguientes')?.disabled).toBe(true);
+  });
+
+  describe('D-177: con el dedo', () => {
+    const dedo = (elemento: HTMLElement) => {
+      const mesa = elemento.querySelector<HTMLElement>('.libro__mesa');
+      if (!mesa) throw new Error('Falta la revista abierta.');
+      Object.defineProperty(mesa, 'clientWidth', { value: 400 });
+      Object.defineProperty(mesa, 'clientHeight', { value: 300 });
+      return (tipo: string, x: number, y: number) =>
+        mesa.dispatchEvent(new PointerEvent(tipo, { clientX: x, clientY: y, isPrimary: true, bubbles: true }));
+    };
+
+    it('deslizar de lado pasa la hoja; hacia abajo no (eso es recargar)', async () => {
+      const { harness, elemento } = await abrir();
+      const mover = dedo(elemento);
+      mover('pointerdown', 300, 100);
+      mover('pointermove', 200, 100);
+      mover('pointerup', 200, 100);
+      await refrescar(harness);
+      expect(contador(elemento)).toContain('2 – 3 / 5');
+
+      mover('pointerdown', 200, 50);
+      mover('pointermove', 190, 200);
+      mover('pointerup', 100, 200);
+      await refrescar(harness);
+      expect(contador(elemento)).toContain('2 – 3 / 5');
+    });
+
+    it('tocar la página la acerca y otro toque la aleja', async () => {
+      const { harness, elemento } = await abrir();
+      const mover = dedo(elemento);
+      const zoom = () => elemento.querySelector<HTMLElement>('.libro__zoom')?.style.transform;
+      const tocar = async () => {
+        mover('pointerdown', 100, 100);
+        mover('pointerup', 100, 100);
+        await refrescar(harness);
+      };
+      await tocar();
+      expect(zoom()).toContain('scale(2.2)');
+      await tocar();
+      expect(zoom()).toBe('');
+    });
+
+    it('con el celular parado la revista se gira, y el dedo también', async () => {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      const { harness, elemento } = await abrir();
+      expect(elemento.querySelector('.revista__marco--girado')).not.toBeNull();
+      expect(document.body.classList).toContain('revista-girada');
+      expect(elemento.querySelector('[aria-label="Actualizar la revista"]')).not.toBeNull();
+      // De abajo hacia arriba en la pantalla es de derecha a izquierda en la revista.
+      const mover = dedo(elemento);
+      mover('pointerdown', 100, 300);
+      mover('pointermove', 100, 200);
+      mover('pointerup', 100, 200);
+      await refrescar(harness);
+      expect(contador(elemento)).toContain('2 – 3 / 5');
+      harness.fixture.destroy();
+      expect(document.body.classList).not.toContain('revista-girada');
+    });
   });
 
   it('sin nombre en «Mi negocio» dice solo «Catálogos»', async () => {
@@ -170,7 +253,7 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
     irA.dispatchEvent(new Event('input'));
     irA.form?.dispatchEvent(new Event('submit'));
     await refrescar(harness);
-    expect(contador(elemento)).toContain('10 / 130');
+    expect(contador(elemento)).toContain('10 – 11 / 130');
 
     // El código 2037 está en la página 127 del índice guardado en el celular.
     elemento.querySelector<HTMLButtonElement>('.revista__contador')?.click();
@@ -342,7 +425,6 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
       const [boton] = botonesDe(elemento, 1);
       expect(boton?.querySelector('.lamina__manito svg')).not.toBeNull();
       expect(boton?.textContent?.trim()).toBe('Pedir');
-      // Sin IntersectionObserver en las pruebas, todas las páginas cuentan como vistas.
       expect(boton?.classList).toContain('lamina__pedir--abierto');
     });
 
@@ -542,10 +624,12 @@ describe('RevistaPage (D-119; REV2: revista vertical)', { timeout: 30000 }, () =
       expect(exito()?.textContent).toContain('2x1: Base en Polvo – Tono 1 + Base en Polvo – Tono 2');
     });
 
-    it('REV2: debajo de cada página van sus productos; tocar uno abre su tarjeta', async () => {
+    it('REV2: «Productos» muestra los de las páginas que se ven; tocar uno abre su tarjeta', async () => {
       const { harness, elemento } = await abrir();
+      elemento.querySelector<HTMLButtonElement>('#revista-productos')?.click();
+      await refrescar(harness);
       const productos = Array.from(
-        elemento.querySelectorAll<HTMLButtonElement>('#revista-pagina-1 app-productos-pagina .producto'),
+        document.querySelectorAll<HTMLButtonElement>('app-productos-pagina .producto'),
       );
       expect(productos).toHaveLength(1);
       expect(productos[0]?.textContent).toContain('Base en Polvo');

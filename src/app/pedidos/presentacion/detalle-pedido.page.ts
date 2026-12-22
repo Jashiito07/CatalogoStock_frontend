@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, DOCUMENT, inj
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { IonContent, IonFooter } from '@ionic/angular';
+import { IonContent, IonFooter, IonRefresher } from '@ionic/angular';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -18,6 +18,8 @@ import { lineasPorDecidir } from '../dominio/pedido';
 import { enlaceWhatsApp, mensajeDelPedido } from '../dominio/mensaje-whatsapp';
 import { PedidosEnPantalla } from './pedidos-en-pantalla';
 import { aVistaPedido } from './vista-pedido';
+import { RecargarDirective } from '../../compartido/presentacion/recargar/recargar.directive';
+import { SenalRecargarComponent } from '../../compartido/presentacion/recargar/senal-recargar.component';
 
 /** F9: abre un enlace fuera de la app (en el celular, `wa.me` abre WhatsApp). Se reemplaza en las pruebas. */
 export const ABRIR_ENLACE = new InjectionToken<(url: string) => void>('ABRIR_ENLACE', {
@@ -33,6 +35,8 @@ export const ABRIR_ENLACE = new InjectionToken<(url: string) => void>('ABRIR_ENL
   selector: 'app-detalle-pedido',
   imports: [
     IonContent,
+    IonRefresher,
+    RecargarDirective, SenalRecargarComponent,
     IonFooter,
     RouterLink,
     ButtonDirective,
@@ -219,4 +223,7 @@ export class DetallePedidoPage {
       this.cancelando.set(false);
     }
   }
+
+  /** D-176: deslizar hacia abajo recarga la pantalla. */
+  protected readonly recargarPantalla = (): Promise<boolean> => this.pedidos.sincronizar().then((r) => r !== null);
 }
