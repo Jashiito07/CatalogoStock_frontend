@@ -1,0 +1,119 @@
+:host {
+  display: block;
+}
+
+.portada {
+  position: relative;
+  color: var(--cs-sobre-pedir);
+}
+
+.lamina {
+  position: relative;
+  height: clamp(24rem, 62svh, 33rem);
+  overflow: hidden;
+  background: var(--marca-fondo, var(--cs-lat));
+
+  /* RNF-11: velo oscuro arriba (saludo) y abajo (texto) para que se lea sobre cualquier página. */
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: linear-gradient(
+      180deg,
+      var(--cs-lat),
+      var(--cs-pedir) 11%,
+      transparent 26%,
+      transparent 42%,
+      var(--cs-pedir) 66%,
+      var(--cs-lat) 88%,
+      var(--cs-lat)
+    );
+  }
+}
+
+.lamina__imagen {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: cover;
+  animation: acercar 14s ease-in-out infinite alternate;
+}
+
+.lamina__imagen--quieta {
+  animation-play-state: paused;
+}
+
+@keyframes acercar {
+  to {
+    transform: scale(1.1);
+  }
+}
+
+.lamina__texto {
+  position: absolute;
+  z-index: 1;
+  right: var(--cs-espacio-4);
+  bottom: 3.5rem;
+  left: var(--cs-espacio-4);
+  display: grid;
+  gap: var(--cs-espacio-2);
+  justify-items: start;
+
+  h2 {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    font-family: var(--cs-fuente-titulo);
+    font-size: var(--cs-texto-2xl);
+    line-height: 1.12;
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+}
+
+/* Botón claro sobre la foto, igual en modo claro y oscuro. */
+.lamina__boton {
+  --p-button-primary-background: var(--cs-sobre-pedir);
+  --p-button-primary-border-color: var(--cs-sobre-pedir);
+  --p-button-primary-color: var(--cs-lat);
+  --p-button-primary-hover-background: var(--cs-lat-t);
+  --p-button-primary-hover-border-color: var(--cs-lat-t);
+  --p-button-primary-hover-color: var(--cs-lat);
+  --p-button-primary-active-background: var(--cs-lat-t);
+  --p-button-primary-active-border-color: var(--cs-lat-t);
+  --p-button-primary-active-color: var(--cs-lat);
+}
+
+.portada__puntos {
+  --p-carousel-indicator-width: 1.25rem;
+  --p-carousel-indicator-height: 0.4rem;
+  --p-carousel-indicator-border-radius: var(--cs-radio-pildora);
+  --p-carousel-indicator-background: var(--cs-borde-pedir);
+  --p-carousel-indicator-hover-background: var(--cs-lat-t);
+  --p-carousel-indicator-active-background: var(--cs-sobre-pedir);
+
+  position: absolute;
+  z-index: 1;
+  bottom: 1.1rem;
+  left: var(--cs-espacio-4);
+  display: flex;
+  gap: var(--cs-espacio-2);
+}
+
+.portada__pausa {
+  --p-button-text-primary-color: var(--cs-sobre-pedir);
+  --p-button-text-primary-hover-background: var(--cs-borde-pedir);
+  --p-button-text-primary-active-background: var(--cs-borde-pedir);
+
+  position: absolute;
+  z-index: 1;
+  right: 0.5rem;
+  bottom: 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamina__imagen {
+    animation: none;
+  }
+}

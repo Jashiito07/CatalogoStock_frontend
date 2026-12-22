@@ -1,0 +1,77 @@
+<p-carousel
+  class="portada"
+  aria-label="Novedades de tus revistas"
+  [loop]="true"
+  [spacing]="0"
+  (onPageChange)="alCambiar($event.value)"
+>
+  <p-carousel-content>
+    @for (lamina of vistas(); track lamina.id) {
+      <p-carousel-item>
+        <article
+          class="lamina"
+          [style.--marca-fondo]="lamina.catalogo.marca.color"
+          [attr.data-prueba]="lamina.oferta ? 'lamina-oferta' : 'lamina-revista'"
+        >
+          <div
+            class="lamina__imagen"
+            [class.lamina__imagen--quieta]="enPausa()"
+            [style.background-image]="lamina.imagen"
+            [style.background-position]="lamina.foco"
+          ></div>
+          <div class="lamina__texto">
+            @if (lamina.oferta; as oferta) {
+              @if (lamina.descuento) {
+                <span class="cs-descuento">{{ lamina.descuento }}</span>
+              }
+              <h2>{{ oferta.nombre }}</h2>
+              <a
+                pButton
+                class="lamina__boton"
+                [rounded]="true"
+                [routerLink]="['/catalogos', oferta.catalogoId, 'revista']"
+                [queryParams]="{ pagina: oferta.pagina }"
+                >Verlo por {{ lamina.precio }}</a
+              >
+            } @else {
+              <span>{{ lamina.catalogo.marca.nombre }}</span>
+              <h2>{{ lamina.catalogo.nombre }}</h2>
+              <a
+                pButton
+                class="lamina__boton"
+                [rounded]="true"
+                [routerLink]="['/catalogos', lamina.catalogo.id, 'revista']"
+                [attr.aria-label]="'Hojear la revista de ' + lamina.catalogo.marca.nombre"
+                >Hojear la revista</a
+              >
+            }
+          </div>
+        </article>
+      </p-carousel-item>
+    }
+  </p-carousel-content>
+  @if (vistas().length > 1) {
+    <div class="portada__puntos">
+      @for (lamina of vistas(); track lamina.id; let i = $index) {
+        <button
+          type="button"
+          pCarouselIndicator
+          [page]="i"
+          [attr.aria-label]="'Ver ' + (i + 1) + ' de ' + vistas().length + ': ' + (lamina.oferta?.nombre ?? lamina.catalogo.nombre)"
+          [attr.aria-current]="i === actual() ? 'true' : null"
+        ></button>
+      }
+    </div>
+    <button
+      pButton
+      type="button"
+      class="portada__pausa"
+      [rounded]="true"
+      [text]="true"
+      [attr.aria-label]="enPausa() ? 'Mover la portada' : 'Detener la portada'"
+      (click)="alternarPausa()"
+    >
+      <i class="pi" [class.pi-pause]="!enPausa()" [class.pi-play]="enPausa()" aria-hidden="true"></i>
+    </button>
+  }
+</p-carousel>

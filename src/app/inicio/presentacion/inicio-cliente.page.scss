@@ -1,31 +1,53 @@
+.inicio {
+  max-width: 32rem;
+  margin: 0 auto;
+}
+
+.inicio__portada {
+  position: relative;
+}
+
 .inicio__encabezado {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--cs-espacio-3);
+  padding: calc(var(--cs-espacio-2) + env(safe-area-inset-top)) var(--cs-espacio-2) var(--cs-espacio-2)
+    var(--cs-espacio-4);
+
+  h1 {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-family: var(--cs-fuente-titulo);
+    font-size: var(--cs-texto-xl);
+    line-height: 1.2;
+  }
 }
 
-.inicio__titulos {
+/* Sobre la foto de la revista el saludo va en claro, con el velo de la lámina detrás. */
+.inicio__portada--foto .inicio__encabezado {
+  --p-button-text-primary-color: var(--cs-sobre-pedir);
+  --p-button-text-primary-hover-background: var(--cs-borde-pedir);
+  --p-button-text-primary-active-background: var(--cs-borde-pedir);
+
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  color: var(--cs-sobre-pedir);
+  pointer-events: none;
+
+  a {
+    pointer-events: auto;
+  }
+}
+
+.inicio__aviso {
   display: flex;
   flex-direction: column;
-  gap: var(--cs-espacio-1);
-  min-width: 0;
-}
-
-.inicio__logo {
-  --cs-logo-ancho: 8rem;
-  margin-bottom: var(--cs-espacio-2);
-}
-
-.inicio__saludo {
-  overflow-wrap: anywhere;
-}
-
-.inicio__accesos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--cs-espacio-2);
-  margin-top: var(--cs-espacio-1);
+  gap: var(--cs-espacio-3);
+  padding: 0 var(--cs-espacio-4);
 }
 
 /* RNF-11: el texto de los avisos usa el color de texto del tema (4.5:1 sobre su fondo). */
@@ -34,56 +56,54 @@
   --p-message-error-color: var(--cs-texto);
 }
 
-.inicio__circulos {
-  display: flex;
-  gap: var(--cs-espacio-3);
-  padding: var(--cs-espacio-2) var(--cs-espacio-1);
-  overflow-x: auto;
-  scrollbar-width: none;
+.inicio__contenido {
+  padding-top: var(--cs-espacio-4);
 }
 
-.inicio__marca {
-  display: flex;
-  flex-direction: column;
-  gap: var(--cs-espacio-3);
-}
-
-/* Carrusel con ajuste por tarjeta (scroll-snap); «Ver todo» es la alternativa sin gesto. */
-.inicio__carrusel {
+.inicio__stock,
+.inicio__preguntar {
   display: flex;
   gap: var(--cs-espacio-3);
-  margin: 0;
-  padding: var(--cs-espacio-1) var(--cs-espacio-1) var(--cs-espacio-3);
-  overflow-x: auto;
-  list-style: none;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
+  align-items: center;
+  min-height: var(--cs-control-minimo);
+  padding: var(--cs-espacio-3) var(--cs-espacio-4);
+  text-decoration: none;
 }
 
-.inicio__item {
-  flex: none;
-  width: 10.5rem;
-  scroll-snap-align: start;
+.inicio__stock {
+  color: var(--cs-ok);
+  background: var(--cs-ok-bg);
+  border-radius: var(--cs-radio-tarjeta);
+
+  > span:first-of-type {
+    display: grid;
+    flex: 1;
+  }
 }
 
-.inicio__carga {
-  display: flex;
-  flex-direction: column;
-  gap: var(--cs-espacio-3);
+.inicio__ir {
+  font-weight: 600;
+  white-space: nowrap;
+
+  .pi {
+    font-size: 0.75em;
+  }
 }
 
-.inicio__esqueletos {
-  display: flex;
-  gap: var(--cs-espacio-3);
-  overflow: hidden;
+.inicio__preguntar {
+  color: var(--cs-texto2);
+  background: var(--cs-sup);
+  border: 1px solid var(--cs-borde);
+  border-radius: var(--cs-radio-pildora);
+
+  .pi {
+    color: var(--cs-sec-t);
+  }
 }
 
 .inicio__vacio {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--cs-espacio-2);
-  padding: var(--cs-espacio-6) var(--cs-espacio-4);
+  padding-block: var(--cs-espacio-6);
   text-align: center;
 
   > i {
@@ -91,8 +111,12 @@
     color: var(--cs-texto2);
   }
 
-  h2 {
+  h2,
+  p {
     margin: 0;
+  }
+
+  h2 {
     font-size: var(--cs-texto-lg);
   }
 }
