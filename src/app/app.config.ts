@@ -49,6 +49,7 @@ export const appConfig: ApplicationConfig = {
         options: { darkModeSelector: `.${CLASE_TEMA_OSCURO}` },
       },
       ripple: true,
+      translation: { noFileChosenMessage: 'Ningún archivo elegido' },
     }),
     MessageService,
     // N2: el tema se aplica antes de la primera pantalla (sin destello del tema equivocado).

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
@@ -16,13 +17,16 @@ import { GestionPagos, mensajeDeErrorDePago } from '../../aplicacion/gestion-pag
 import {
   ACEPTA_COMPROBANTE,
   CuentaBancaria,
+  detallePago,
   etapaPago,
   etiquetaEstadoPago,
   etiquetaTipoCuenta,
   hoyEnEcuador,
   MENSAJE_MONTO,
+  MetodoPago,
   normalizarMonto,
   PagoServidor,
+  RevisionComprobante,
   TAMANIO_MAXIMO_COMPROBANTE,
   validarComprobante,
   validarFecha,
@@ -57,13 +61,13 @@ function formatear(texto: string): string {
 
 /**
  * Sección «Pago» del detalle del pedido (F7; RF-PAG-01 a RF-PAG-05; contrato pagos.md). Muestra el
- * paso que corresponde al estado oficial: elegir transferencia, ver las cuentas y registrar el
+ * paso que corresponde al estado oficial: elegir transferencia o efectivo (D-191), ver las cuentas y registrar el
  * comprobante, esperar la verificación del Vendedor (RN-01: el comprobante no confirma el pago) o
  * reintentar tras un rechazo (PA-05). Todo requiere conexión.
  */
 @Component({
   selector: 'app-pago-pedido',
-  imports: [FormsModule, ButtonDirective, Card, FileUpload, InputText, Message, Tag],
+  imports: [NgTemplateOutlet, FormsModule, ButtonDirective, Card, FileUpload, InputText, Message, Tag],
   templateUrl: './pago-pedido.component.html',
   styleUrl: './pago-pedido.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,6 +84,8 @@ export class PagoPedidoComponent {
   readonly idPedido = input.required<string | null>();
   readonly estado = input.required<EstadoPedido>();
   readonly enRevision = input(false);
+  /** D-192: lo que es para otra persona solo se paga por transferencia. */
+  readonly paraOtraPersona = input(false);
   /** Avisa que el estado del pedido cambió en el servidor (la pantalla sincroniza). */
   readonly cambiado = output<void>();
 
@@ -87,6 +93,7 @@ export class PagoPedidoComponent {
   protected readonly tamanioMaximo = TAMANIO_MAXIMO_COMPROBANTE;
   protected readonly etiquetaTipo = etiquetaTipoCuenta;
   protected readonly etiquetaEstado = etiquetaEstadoPago;
+  protected readonly detallePago = detallePago;
   protected readonly formatear = formatear;
 
   protected readonly etapa = computed(() => etapaPago(this.estado(), this.enRevision()));
@@ -95,10 +102,15 @@ export class PagoPedidoComponent {
   protected readonly pagos = signal<readonly PagoServidor[]>([]);
   protected readonly ultimo = computed<PagoServidor | null>(() => this.pagos().at(0) ?? null);
 
-  /** El aviso del paso actual (uno solo, que cambia de texto). */
   /** D-189: el pago que quedó por devolver, o ya resuelto, al cancelar el pedido. */
   private readonly devolucion = computed(() => this.pagos().find((p) => p.devolucion) ?? null);
 
+  /** D-191: tras un «Pedir transferencia» del Vendedor ya no se ofrece el efectivo. */
+  protected readonly puedeEfectivo = computed(
+    () => !this.paraOtraPersona() && !(this.etapa() === 'RECHAZADO' && this.ultimo()?.metodo === 'EFECTIVO'),
+  );
+
+  /** El aviso del paso actual (uno solo, que cambia de texto). */
   protected readonly aviso = computed<AvisoPago | null>(() => {
     const ultimo = this.ultimo();
     switch (this.etapa()) {
@@ -111,11 +123,23 @@ export class PagoPedidoComponent {
           detalle: null,
         };
       case 'VERIFICANDO':
+        if (ultimo?.metodo === 'EFECTIVO') {
+          return {
+            severidad: 'info',
+            icono: 'pi pi-hourglass',
+            prueba: 'pago-efectivo-esperando',
+            texto: `Elegiste pagar ${formatear(ultimo.monto)} en efectivo al recibir tu pedido. Esperando que tu vendedor lo acepte.`,
+            detalle: null,
+          };
+        }
         return {
           severidad: 'info',
           icono: 'pi pi-hourglass',
           prueba: 'pago-verificando',
-          texto: 'Recibimos tu comprobante. Tu vendedor confirmará el pago cuando vea la transferencia en su cuenta.',
+          texto:
+            ultimo === null
+              ? 'Tu vendedor está revisando el pago de este pedido.'
+              : 'Recibimos tu comprobante. Tu vendedor confirmará el pago cuando vea la transferencia en su cuenta.',
           // D-123: el monto distinto se acepta, pero se avisa.
           detalle:
             ultimo !== null && !ultimo.montoCoincide
@@ -127,17 +151,11 @@ export class PagoPedidoComponent {
           severidad: 'error',
           icono: 'pi pi-times-circle',
           prueba: 'pago-rechazado',
-          texto: `Tu vendedor rechazó el pago${ultimo?.motivoRechazo ? `: «${ultimo.motivoRechazo}».` : '.'} Puedes volver a pagar o cancelar el pedido.`,
+          texto: `${ultimo?.metodo === 'EFECTIVO' ? 'Tu vendedor prefiere que pagues por transferencia' : 'Tu vendedor rechazó el pago'}${ultimo?.motivoRechazo ? `: «${ultimo.motivoRechazo}».` : '.'} Puedes volver a pagar o cancelar el pedido.`,
           detalle: null,
         };
       case 'PAGADO':
-        return {
-          severidad: 'success',
-          icono: 'pi pi-check-circle',
-          prueba: 'pago-confirmado',
-          texto: 'Tu vendedor confirmó el pago.',
-          detalle: null,
-        };
+        return this.avisoPagado(ultimo);
       case 'CANCELADO':
         return this.avisoDevolucion();
       default:
@@ -146,6 +164,7 @@ export class PagoPedidoComponent {
   });
   protected readonly cargando = signal(false);
   protected readonly enviando = signal(false);
+  protected readonly eligiendo = signal<MetodoPago | null>(null);
   protected readonly error = signal<string | null>(null);
 
   protected readonly monto = signal('');
@@ -154,17 +173,43 @@ export class PagoPedidoComponent {
   protected readonly referencia = signal('');
   protected readonly archivo = signal<File | null>(null);
   protected readonly errores = signal<ErroresFormulario>(SIN_ERRORES);
+  /** D-194: lo que dijo el servidor de la imagen elegida. */
+  private readonly revision = signal<RevisionComprobante | null>(null);
+  protected readonly avisoComprobante = computed<string | null>(() => {
+    const revision = this.revision();
+    if (revision?.repetido) return 'Ya usaste esta imagen en otro pedido. Revisa que sea la correcta.';
+    if (revision?.lectura !== 'NO_PARECE') return null;
+    return 'Esta imagen no parece un comprobante de transferencia. Puedes cambiarla o enviarla así; tu vendedor la revisará.';
+  });
 
   constructor() {
     effect(() => {
       const id = this.idPedido();
       const etapa = this.etapa();
+      // D-191: también al pasar a Entregado, porque ya se cobró el efectivo.
+      this.estado();
       untracked(() => {
         if (id !== null && etapa !== 'SIN_PAGO' && etapa !== 'ESPERA_REVISION' && etapa !== 'ELEGIR') {
           void this.cargar(id);
         }
       });
     });
+  }
+
+  private avisoPagado(pago: PagoServidor | null): AvisoPago {
+    const base = { severidad: 'success', icono: 'pi pi-check-circle', prueba: 'pago-confirmado', detalle: null } as const;
+    if (pago?.metodo !== 'EFECTIVO') {
+      return { ...base, texto: pago === null ? 'Tu vendedor ya aceptó el pago de este pedido.' : 'Tu vendedor confirmó el pago.' };
+    }
+    const monto = formatear(pago.monto);
+    return pago.porCobrar === true
+      ? {
+          ...base,
+          icono: 'pi pi-money-bill',
+          prueba: 'pago-efectivo-aceptado',
+          texto: `Tu vendedor aceptó el pago en efectivo. Ten listos ${monto} al recibir tu pedido.`,
+        }
+      : { ...base, texto: `Tu vendedor recibió tus ${monto} en efectivo.` };
   }
 
   private avisoDevolucion(): AvisoPago | null {
@@ -178,7 +223,10 @@ export class PagoPedidoComponent {
           ...base,
           severidad: 'info',
           icono: 'pi pi-hourglass',
-          texto: `Tu pedido se canceló. Tu vendedor revisará tu pago de ${monto} y, si el dinero llegó, te lo devolverá.`,
+          texto:
+            pago.metodo === 'EFECTIVO'
+              ? `Tu pedido se canceló. Tu vendedor te devolverá los ${monto} que pagaste en efectivo.`
+              : `Tu pedido se canceló. Tu vendedor revisará tu pago de ${monto} y, si el dinero llegó, te lo devolverá.`,
         };
       case 'DEVUELTO':
         return {
@@ -219,19 +267,38 @@ export class PagoPedidoComponent {
   }
 
   /** RF-PAG-01 / CA-24 (y PA-05 al reintentar): Pendiente de pago con las cuentas del Vendedor. */
-  protected async pagarPorTransferencia(): Promise<void> {
-    const id = this.idPedido();
-    if (id === null || this.enviando()) return;
-    this.enviando.set(true);
-    this.error.set(null);
-    try {
+  protected pagarPorTransferencia(): Promise<void> {
+    return this.elegir('TRANSFERENCIA', async (id) => {
       this.cuentas.set(await this.gestion.elegirTransferencia(id));
       this.monto.set('');
+    });
+  }
+
+  /** D-191: el Vendedor debe aceptarlo antes de preparar el pedido. */
+  protected pagarEnEfectivo(): Promise<void> {
+    return this.elegir('EFECTIVO', async (id) => {
+      await this.gestion.elegirEfectivo(id);
+      this.mensajes.add({
+        severity: 'success',
+        summary: 'Pago en efectivo',
+        detail: 'Tu vendedor debe aceptarlo. Te lo mostraremos aquí.',
+        life: 4000,
+      });
+    });
+  }
+
+  private async elegir(metodo: MetodoPago, enviar: (idPedido: string) => Promise<void>): Promise<void> {
+    const id = this.idPedido();
+    if (id === null || this.enviando() || this.eligiendo() !== null) return;
+    this.eligiendo.set(metodo);
+    this.error.set(null);
+    try {
+      await enviar(id);
       this.cambiado.emit();
     } catch (error) {
       this.error.set(mensajeDeErrorDePago(error));
     } finally {
-      this.enviando.set(false);
+      this.eligiendo.set(null);
     }
   }
 
@@ -254,11 +321,23 @@ export class PagoPedidoComponent {
     }
     const problema = validarComprobante(archivo ?? null);
     this.errores.update((e) => ({ ...e, comprobante: problema }));
-    this.archivo.set(problema === null ? (archivo ?? null) : null);
+    const valido = problema === null ? (archivo ?? null) : null;
+    this.archivo.set(valido);
+    this.revision.set(null);
+    if (valido !== null) await this.revisar(valido);
+  }
+
+  /** D-194: avisa si la imagen no parece un comprobante, sin impedir enviarla. */
+  private async revisar(archivo: File): Promise<void> {
+    const id = this.idPedido();
+    if (id === null) return;
+    const revision = await this.gestion.revisarComprobante(id, archivo);
+    if (this.archivo() === archivo) this.revision.set(revision);
   }
 
   protected quitarArchivo(): void {
     this.archivo.set(null);
+    this.revision.set(null);
   }
 
   /** RF-PAG-03 / RF-PAG-04 / CA-25: queda en revisión; nunca confirma el pago (RN-01). */
@@ -286,7 +365,7 @@ export class PagoPedidoComponent {
         nombreComprobante: archivo.name,
       });
       this.pagos.update((pagos) => [pago, ...pagos.filter((p) => p.id !== pago.id)]);
-      this.archivo.set(null);
+      this.quitarArchivo();
       this.referencia.set('');
       this.mensajes.add({
         severity: 'success',

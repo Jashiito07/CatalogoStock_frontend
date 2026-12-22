@@ -1,5 +1,5 @@
 import { ApiPagos } from '../aplicacion/puertos/pagos.puertos';
-import { CuentaBancaria, DatosRegistroPago, DatosTransferencia, PagoServidor } from '../dominio/pago';
+import { CuentaBancaria, DatosRegistroPago, DatosTransferencia, PagoServidor, RevisionComprobante } from '../dominio/pago';
 
 export const ID_PEDIDO = 'c0a10000-0000-4000-8000-000000000001';
 
@@ -31,6 +31,10 @@ export function pagoServidor(parcial: Partial<PagoServidor> = {}): PagoServidor 
   };
 }
 
+export function pagoEfectivo(parcial: Partial<PagoServidor> = {}): PagoServidor {
+  return pagoServidor({ metodo: 'EFECTIVO', referencia: null, comprobante: null, porCobrar: false, ...parcial });
+}
+
 /** Doble de la API de pagos: guarda las llamadas para comprobarlas. */
 export class ApiPagosFalsa implements ApiPagos {
   cuentas: readonly CuentaBancaria[] = [CUENTA];
@@ -49,6 +53,19 @@ export class ApiPagosFalsa implements ApiPagos {
     return this.cuentas;
   }
 
+  revision: RevisionComprobante = { lectura: 'PARECE', repetido: false };
+
+  async elegirEfectivo(idPedido: string, idCambio: string): Promise<void> {
+    this.llamadas.push({ metodo: 'efectivo', idPedido, idCambio });
+    this.fallar();
+  }
+
+  async revisarComprobante(idPedido: string): Promise<RevisionComprobante> {
+    this.llamadas.push({ metodo: 'revisar', idPedido });
+    this.fallar();
+    return this.revision;
+  }
+
   async transferencia(idPedido: string): Promise<DatosTransferencia> {
     this.llamadas.push({ metodo: 'transferencia', idPedido });
     this.fallar();
@@ -58,7 +75,7 @@ export class ApiPagosFalsa implements ApiPagos {
   async registrar(idPedido: string, idCambio: string, datos: DatosRegistroPago): Promise<PagoServidor> {
     this.llamadas.push({ metodo: 'registrar', idPedido, idCambio, datos });
     this.fallar();
-    const pago = pagoServidor({ monto: datos.monto, referencia: datos.referencia, fecha: datos.fecha });
+    const pago = pagoServidor({ monto: datos.monto, referencia: datos.referencia || null, fecha: datos.fecha });
     this.pagos.unshift(pago);
     return pago;
   }

@@ -121,6 +121,7 @@
               [idPedido]="oficial.idServidor"
               [estado]="oficial.estado"
               [enRevision]="oficial.enRevision"
+              [paraOtraPersona]="oficial.destinatario !== undefined && oficial.destinatario !== null"
               (cambiado)="alCambiarPago()"
             />
           </section>

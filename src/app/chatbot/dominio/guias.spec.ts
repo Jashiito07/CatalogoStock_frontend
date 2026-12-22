@@ -23,7 +23,7 @@ describe('guías para usar la app (D-180)', () => {
     ['¿dónde veo la revista?', 'Ver revista'],
     ['Lo estoy pensando', 'tu carrito sigue guardado'],
     ['necesito asesoría', 'escríbele a tu vendedor'],
-    ['¿aceptan efectivo?', 'transferencia bancaria'],
+    ['¿aceptan efectivo?', 'Pagar en efectivo al recibir'],
     ['¿hacen envíos a Manta?', 'coordinas con tu vendedor'],
     ['sí, necesito ayuda para comprar', 'Crear pedido'],
     ['tengo un problema', 'dime cuál'],

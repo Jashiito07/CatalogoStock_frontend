@@ -1,6 +1,6 @@
 import type { Conectividad } from '../../compartido/aplicacion/puertos/conectividad.puerto';
 import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
-import { CuentaBancaria, DatosRegistroPago, DatosTransferencia, PagoServidor } from '../dominio/pago';
+import { CuentaBancaria, DatosRegistroPago, DatosTransferencia, PagoServidor, RevisionComprobante } from '../dominio/pago';
 import { ApiPagos } from './puertos/pagos.puertos';
 
 export const MENSAJE_SIN_CONEXION = 'Necesitas conexión a internet para pagar.';
@@ -21,6 +21,7 @@ const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   TRANSICION_NO_PERMITIDA: 'El estado de tu pedido cambió. Actualiza para ver lo nuevo.',
   TIPO_NO_ADMITIDO: 'El comprobante debe ser una foto JPG o PNG, o un PDF.',
   ARCHIVO_DEMASIADO_GRANDE: 'El comprobante no puede superar los 5 MB.',
+  EFECTIVO_OTRA_PERSONA: 'Este pedido es para otra persona: solo se paga por transferencia.',
   PEDIDO_NO_ENCONTRADO: 'No encontramos este pedido. Actualiza tus pedidos.',
   DEMASIADAS_SOLICITUDES: 'Hiciste muchos intentos. Espera un momento y vuelve a intentar.',
 };
@@ -39,7 +40,7 @@ export function mensajeDeErrorDePago(error: unknown): string {
 }
 
 /**
- * Pagos por transferencia del Cliente (F7, RF-PAG-01 a RF-PAG-05). Todo requiere conexión (AGENTS:
+ * Pagos del Cliente, por transferencia o en efectivo (F7, RF-PAG-01 a RF-PAG-05, D-191). Todo requiere conexión (AGENTS:
  * subir comprobantes). Registrar reutiliza el mismo UUID en cada reintento del mismo pedido hasta
  * que el servidor lo recibe, así un doble envío no crea dos pagos (RNF-07).
  */
@@ -57,6 +58,21 @@ export class GestionPagos {
     return this.api.elegirTransferencia(idPedido, this.generarId());
   }
 
+  /** D-191: pide pagar en efectivo al recibir; el Vendedor debe aceptarlo. */
+  async elegirEfectivo(idPedido: string): Promise<void> {
+    await this.exigirConexion();
+    await this.conMismoCambio(`efectivo:${idPedido}`, (idCambio) => this.api.elegirEfectivo(idPedido, idCambio));
+  }
+
+  /** D-194: `null` si no se pudo revisar; es solo un aviso y nunca impide enviar el comprobante. */
+  async revisarComprobante(idPedido: string, comprobante: File): Promise<RevisionComprobante | null> {
+    try {
+      return await this.api.revisarComprobante(idPedido, comprobante, comprobante.name);
+    } catch {
+      return null;
+    }
+  }
+
   async transferencia(idPedido: string): Promise<DatosTransferencia> {
     await this.exigirConexion();
     return this.api.transferencia(idPedido);
@@ -69,18 +85,20 @@ export class GestionPagos {
 
   async registrar(idPedido: string, datos: DatosRegistroPago): Promise<PagoServidor> {
     await this.exigirConexion();
-    let idCambio = this.idsPendientes.get(idPedido);
-    if (idCambio === undefined) {
-      idCambio = this.generarId();
-      this.idsPendientes.set(idPedido, idCambio);
-    }
+    return this.conMismoCambio(idPedido, (idCambio) => this.api.registrar(idPedido, idCambio, datos));
+  }
+
+  /** RNF-07: el mismo UUID en cada reintento, hasta que el servidor responda. */
+  private async conMismoCambio<T>(clave: string, enviar: (idCambio: string) => Promise<T>): Promise<T> {
+    const idCambio = this.idsPendientes.get(clave) ?? this.generarId();
+    this.idsPendientes.set(clave, idCambio);
     try {
-      const pago = await this.api.registrar(idPedido, idCambio, datos);
-      this.idsPendientes.delete(idPedido);
-      return pago;
+      const resultado = await enviar(idCambio);
+      this.idsPendientes.delete(clave);
+      return resultado;
     } catch (error) {
       // Si el servidor rechazó los datos, el próximo intento es otro cambio.
-      if (error instanceof ErrorApi && error.estado < 500) this.idsPendientes.delete(idPedido);
+      if (error instanceof ErrorApi && error.estado < 500) this.idsPendientes.delete(clave);
       throw error;
     }
   }

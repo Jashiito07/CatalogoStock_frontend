@@ -12,7 +12,9 @@ import {
   DatosTransferencia,
   esCuentaBancaria,
   esPagoServidor,
+  esRevisionComprobante,
   PagoServidor,
+  RevisionComprobante,
 } from '../dominio/pago';
 
 const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -42,6 +44,22 @@ export class ApiPagosHttp implements ApiPagos {
       this.http.post<unknown>(`${this.rutaPedido(idPedido)}/metodo-pago`, { idCambio, metodo: 'TRANSFERENCIA' }),
     )) as Record<string, unknown> | null;
     return cuentasDe(cuerpo?.['cuentas']);
+  }
+
+  async elegirEfectivo(idPedido: string, idCambio: string): Promise<void> {
+    await this.solicitar(
+      this.http.post<unknown>(`${this.rutaPedido(idPedido)}/metodo-pago`, { idCambio, metodo: 'EFECTIVO' }),
+    );
+  }
+
+  async revisarComprobante(idPedido: string, comprobante: Blob, nombre: string): Promise<RevisionComprobante> {
+    const formulario = new FormData();
+    formulario.append('comprobante', comprobante, nombre);
+    const revision = await this.solicitar(
+      this.http.post<unknown>(`${this.rutaPedido(idPedido)}/comprobante/revision`, formulario),
+    );
+    if (!esRevisionComprobante(revision)) throw respuestaInvalida();
+    return revision;
   }
 
   async transferencia(idPedido: string): Promise<DatosTransferencia> {

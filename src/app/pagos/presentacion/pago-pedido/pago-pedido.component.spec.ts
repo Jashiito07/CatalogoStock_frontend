@@ -7,7 +7,7 @@ import { EstadoPedido } from '../../../pedidos/dominio/pedido';
 import { ConectividadFalsa } from '../../../usuarios/pruebas/dobles';
 import { GestionPagos } from '../../aplicacion/gestion-pagos';
 import { MENSAJE_COMPROBANTE_FALTA, MENSAJE_COMPROBANTE_TIPO, MENSAJE_MONTO, MENSAJE_REFERENCIA } from '../../dominio/pago';
-import { ApiPagosFalsa, ID_PEDIDO, pagoServidor } from '../../pruebas/dobles';
+import { ApiPagosFalsa, ID_PEDIDO, pagoEfectivo, pagoServidor } from '../../pruebas/dobles';
 import { PagoPedidoComponent } from './pago-pedido.component';
 
 const esperar = () => new Promise((resolver) => setTimeout(resolver, 0));
@@ -26,7 +26,7 @@ describe('PagoPedidoComponent (F7: CA-24, CA-25, RN-01, PA-05)', () => {
     }),
   };
 
-  async function crear(estado: EstadoPedido, enRevision = false): Promise<void> {
+  async function crear(estado: EstadoPedido, enRevision = false, paraOtraPersona = false): Promise<void> {
     avisos = { add: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
@@ -39,6 +39,7 @@ describe('PagoPedidoComponent (F7: CA-24, CA-25, RN-01, PA-05)', () => {
     fixture.componentRef.setInput('idPedido', ID_PEDIDO);
     fixture.componentRef.setInput('estado', estado);
     fixture.componentRef.setInput('enRevision', enRevision);
+    fixture.componentRef.setInput('paraOtraPersona', paraOtraPersona);
     cambios = 0;
     fixture.componentInstance.cambiado.subscribe(() => cambios++);
     elemento = fixture.nativeElement as HTMLElement;
@@ -188,10 +189,62 @@ describe('PagoPedidoComponent (F7: CA-24, CA-25, RN-01, PA-05)', () => {
     api.pagos = [pagoServidor({ estado: 'RECHAZADO', motivoRechazo: 'No llegó a mi cuenta' })];
     await crear('PAGO_RECHAZADO');
     expect(prueba('pago-rechazado')?.textContent).toContain('No llegó a mi cuenta');
-    elemento.querySelector<HTMLButtonElement>('#pago-reintentar')?.click();
+    elemento.querySelector<HTMLButtonElement>('#pago-transferencia')?.click();
     await refrescar();
     expect(api.llamadas.some((l) => l.metodo === 'elegir')).toBe(true);
     expect(cambios).toBe(1);
+  });
+
+  it('D-191: pedir efectivo avisa a la pantalla y queda esperando al Vendedor', async () => {
+    await crear('RECIBIDO');
+    elemento.querySelector<HTMLButtonElement>('#pago-efectivo')?.click();
+    await refrescar();
+    expect(api.llamadas[0]).toMatchObject({ metodo: 'efectivo', idPedido: ID_PEDIDO });
+    expect(cambios).toBe(1);
+    api.pagos = [pagoEfectivo()];
+    fixture.componentRef.setInput('estado', 'PAGO_EN_REVISION');
+    await refrescar();
+    expect(prueba('pago-efectivo-esperando')?.textContent).toContain('Esperando que tu vendedor lo acepte');
+    expect(prueba('pago-historial')?.textContent).toContain('En efectivo');
+  });
+
+  it('D-191: aceptado dice cuánto tener listo; cobrado, que ya lo recibió', async () => {
+    api.pagos = [pagoEfectivo({ estado: 'CONFIRMADO', porCobrar: true })];
+    await crear('CONFIRMADO');
+    expect(prueba('pago-efectivo-aceptado')?.textContent).toContain('Ten listos $25.00');
+    api.pagos = [pagoEfectivo({ estado: 'CONFIRMADO' })];
+    fixture.componentRef.setInput('estado', 'ENTREGADO');
+    await refrescar();
+    expect(prueba('pago-confirmado')?.textContent).toContain('recibió tus $25.00 en efectivo');
+  });
+
+  it('D-191: si el Vendedor pidió transferencia, ya no ofrece el efectivo', async () => {
+    api.pagos = [pagoEfectivo({ estado: 'RECHAZADO', motivoRechazo: 'Prefiero transferencia' })];
+    await crear('PAGO_RECHAZADO');
+    expect(prueba('pago-rechazado')?.textContent).toContain('prefiere que pagues por transferencia');
+    expect(elemento.querySelector('#pago-transferencia')).not.toBeNull();
+    expect(elemento.querySelector('#pago-efectivo')).toBeNull();
+  });
+
+  it('D-192: un pedido para otra persona solo ofrece la transferencia y dice por qué', async () => {
+    await crear('RECIBIDO', false, true);
+    expect(elemento.querySelector('#pago-transferencia')).not.toBeNull();
+    expect(elemento.querySelector('#pago-efectivo')).toBeNull();
+    expect(prueba('pago-solo-transferencia')).not.toBeNull();
+  });
+
+  it.each([
+    [{ lectura: 'NO_PARECE', repetido: false }, 'no parece un comprobante'],
+    [{ lectura: 'PARECE', repetido: true }, 'Ya usaste esta imagen'],
+  ] as const)('D-193 / D-194: avisa, pero deja enviar sin referencia (%o)', async (revision, texto) => {
+    api.revision = revision;
+    await crear('PENDIENTE_PAGO');
+    elegirArchivo(new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
+    await refrescar();
+    expect(prueba('pago-aviso-comprobante')?.textContent).toContain(texto);
+    elemento.querySelector<HTMLButtonElement>('#pago-enviar')?.click();
+    await refrescar();
+    expect(api.llamadas.find((l) => l.metodo === 'registrar')?.datos).toMatchObject({ referencia: '' });
   });
 
   it('al cambiar de paso queda un solo aviso, el del estado nuevo', async () => {
