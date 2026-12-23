@@ -12,6 +12,14 @@ import https from 'node:https';
 import net from 'node:net';
 import path from 'node:path';
 
+import {
+  MINIMO_BYTES,
+  compresorRespuesta,
+  crearCacheComprimidos,
+  elegirCodificacion,
+  esComprimible,
+} from './compresion.mjs';
+
 export const DIRECCION_POR_DEFECTO = '127.0.0.1';
 
 /**
@@ -141,7 +149,7 @@ async function esArchivo(ruta) {
   }
 }
 
-async function servirEstatico(req, res, raiz, pathname) {
+async function servirEstatico(req, res, raiz, pathname, comprimirArchivo) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
     responderTexto(res, 405, 'Método no permitido', 'text/plain; charset=utf-8');
@@ -171,12 +179,26 @@ async function servirEstatico(req, res, raiz, pathname) {
     }
   }
   const info = await stat(archivo);
-  res.writeHead(200, {
-    'Content-Type': tipoMime(archivo),
+  const tipo = tipoMime(archivo);
+  const cabeceras = {
+    'Content-Type': tipo,
     'Content-Length': info.size,
     'Cache-Control': cacheControl(archivo),
     'Last-Modified': info.mtime.toUTCString(),
-  });
+  };
+  if (esComprimible(tipo) && info.size >= MINIMO_BYTES) {
+    cabeceras.Vary = 'Accept-Encoding';
+    const codificacion = elegirCodificacion(req.headers['accept-encoding']);
+    if (codificacion !== null) {
+      const contenido = await comprimirArchivo(archivo, info, codificacion);
+      cabeceras['Content-Encoding'] = codificacion;
+      cabeceras['Content-Length'] = contenido.length;
+      res.writeHead(200, cabeceras);
+      res.end(req.method === 'HEAD' ? undefined : contenido);
+      return;
+    }
+  }
+  res.writeHead(200, cabeceras);
   if (req.method === 'HEAD') {
     res.end();
     return;
@@ -218,9 +240,22 @@ function reenviarAlBackend(req, res, destino, timeoutMs) {
       for (const [nombre, valor] of Object.entries(respuesta.headers)) {
         if (!POR_SALTO.has(nombre)) cabeceras[nombre] = valor;
       }
-      res.writeHead(respuesta.statusCode ?? 502, respuesta.statusMessage, cabeceras);
-      respuesta.pipe(res);
+      const estado = respuesta.statusCode ?? 502;
+      const compresor = compresorRespuesta({
+        metodo: req.method,
+        estado,
+        cabeceras,
+        aceptadas: req.headers['accept-encoding'],
+      });
+      res.writeHead(estado, respuesta.statusMessage, cabeceras);
       respuesta.on('error', () => res.destroy());
+      if (compresor === null) {
+        respuesta.pipe(res);
+        return;
+      }
+      compresor.on('error', () => res.destroy());
+      res.on('close', () => compresor.destroy());
+      respuesta.pipe(compresor).pipe(res);
     },
   );
   proxy.on('timeout', () => proxy.destroy(new Error('TIMEOUT')));
@@ -257,6 +292,7 @@ export function crearServidor({
   if (destino.protocol !== 'http:' && destino.protocol !== 'https:') {
     throw new Error('BACKEND_URL debe ser una URL http o https.');
   }
+  const comprimirArchivo = crearCacheComprimidos();
   return http.createServer((req, res) => {
     for (const [nombre, valor] of Object.entries(CABECERAS_SEGURIDAD)) res.setHeader(nombre, valor);
     // Solo método, ruta sin parámetros y estado.
@@ -269,7 +305,7 @@ export function crearServidor({
     res.on('close', () => registrar(`${req.method} ${pathname} ${res.statusCode}`));
     const atender = esRutaApi(pathname)
       ? Promise.resolve(reenviarAlBackend(req, res, destino, timeoutMs))
-      : servirEstatico(req, res, raiz, pathname);
+      : servirEstatico(req, res, raiz, pathname, comprimirArchivo);
     atender.catch(() => responderJson(res, 500, 'ERROR_INTERNO', 'Error interno del servidor de demostración.'));
   });
 }
