@@ -39,6 +39,8 @@ if (!existsSync(path.join(raiz, 'index.html'))) {
 const servidor = crearServidor({
   raiz,
   backendUrl,
+  // D-204: salida rápida si la política bloqueara algo legítimo, sin volver a publicar código.
+  cspSoloAviso: process.env.CSP_SOLO_AVISO === '1',
   // Solo método, ruta sin parámetros y estado (nunca cuerpos, cabeceras ni datos personales).
   registrar: (linea) => console.log(linea),
 });

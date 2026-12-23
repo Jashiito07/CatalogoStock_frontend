@@ -12,6 +12,7 @@ import https from 'node:https';
 import net from 'node:net';
 import path from 'node:path';
 
+import { cabecerasSeguridad } from './cabeceras-seguridad.mjs';
 import {
   MINIMO_BYTES,
   compresorRespuesta,
@@ -70,12 +71,6 @@ export const TIPOS_MIME = {
 
 export const CACHE_CON_HASH = 'public, max-age=31536000, immutable';
 export const CACHE_SIN_CACHE = 'no-cache';
-
-const CABECERAS_SEGURIDAD = {
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
-  'X-Frame-Options': 'DENY',
-};
 
 // Cabeceras que no se reenvían entre saltos (RFC 9110 §7.6.1).
 const POR_SALTO = new Set([
@@ -280,12 +275,13 @@ function reenviarAlBackend(req, res, destino, timeoutMs) {
 
 /**
  * Crea el servidor (sin escuchar todavía).
- * @param {{ raiz: string, backendUrl?: string, timeoutMs?: number, registrar?: (linea: string) => void }} opciones
+ * @param {{ raiz: string, backendUrl?: string, timeoutMs?: number, cspSoloAviso?: boolean, registrar?: (linea: string) => void }} opciones
  */
 export function crearServidor({
   raiz,
   backendUrl = 'http://127.0.0.1:3100',
   timeoutMs = 30_000,
+  cspSoloAviso = false,
   registrar = () => {},
 }) {
   const destino = new URL(backendUrl);
@@ -293,8 +289,9 @@ export function crearServidor({
     throw new Error('BACKEND_URL debe ser una URL http o https.');
   }
   const comprimirArchivo = crearCacheComprimidos();
+  const seguridad = Object.entries(cabecerasSeguridad({ soloAviso: cspSoloAviso }));
   return http.createServer((req, res) => {
-    for (const [nombre, valor] of Object.entries(CABECERAS_SEGURIDAD)) res.setHeader(nombre, valor);
+    for (const [nombre, valor] of seguridad) res.setHeader(nombre, valor);
     // Solo método, ruta sin parámetros y estado.
     let pathname = '/';
     try {
