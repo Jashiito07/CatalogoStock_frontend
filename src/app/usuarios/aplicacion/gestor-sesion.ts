@@ -13,6 +13,8 @@ export type OyenteSesion = (sesion: Sesion | null) => void;
  *   token de acceso haya vencido (D-10).
  * - `renovar()` rota el token de renovación (D-09). Si varias solicitudes reciben
  *   `TOKEN_VENCIDO` a la vez, comparten una única renovación.
+ * - En el navegador varias pestañas pueden compartir la sesión (D-203): antes de renovar se
+ *   mira si otra ya lo hizo, para no usar un token gastado.
  * - Si la API rechaza la renovación (401 `TOKEN_INVALIDO`), borra solo la sesión; los
  *   datos locales y la futura cola de cambios en SQLite no se tocan.
  */
@@ -29,6 +31,16 @@ export class GestorSesion {
 
   actual(): Sesion | null {
     return this.sesion;
+  }
+
+  /** `true` si el Cliente puede elegir «Mantener mi sesión» (solo en el navegador, D-203). */
+  get eligeDuracion(): boolean {
+    return this.almacen.eligeDuracion;
+  }
+
+  /** D-203: la próxima sesión que se inicie sobrevive (o no) al cerrar la pestaña. */
+  mantenerSesion(valor: boolean): void {
+    this.almacen.mantener(valor);
   }
 
   /** Lee la sesión guardada en el dispositivo (una sola vez por arranque). */
@@ -58,9 +70,16 @@ export class GestorSesion {
 
   /** Borra la sesión del dispositivo. Nunca falla: si el almacén falla, la olvida en memoria. */
   async borrar(): Promise<void> {
+    const idUsuario = this.sesion?.usuario.id;
     this.restauracion = Promise.resolve(null);
     this.cambiar(null);
     try {
+      const guardada = await this.almacen.leer();
+      if (guardada !== null && idUsuario !== undefined && guardada.usuario.id !== idUsuario) {
+        // Otra pestaña ingresó con otra cuenta: su sesión no se toca y se lee la próxima vez.
+        this.restauracion = null;
+        return;
+      }
       await this.almacen.borrar();
     } catch {
       // La sesión ya no está en memoria; el próximo arranque la intentará leer y validar.
@@ -81,9 +100,16 @@ export class GestorSesion {
       return Promise.resolve(sesion);
     }
 
-    this.renovacionEnCurso = (async () => {
+    this.renovacionEnCurso = this.almacen.enExclusiva(async () => {
       try {
-        const nueva = await this.api.renovar(sesion.tokenRenovacion);
+        const vigente = await this.masReciente(sesion);
+        // Otra pestaña acaba de renovar: se usa su sesión si su token de acceso aún sirve.
+        if (vigente !== sesion && Date.parse(vigente.venceAccesoEn) > Date.now()) {
+          this.restauracion = Promise.resolve(vigente);
+          this.cambiar(vigente);
+          return vigente;
+        }
+        const nueva = await this.api.renovar(vigente.tokenRenovacion);
         await this.establecer(nueva);
         return nueva;
       } catch (error) {
@@ -95,7 +121,7 @@ export class GestorSesion {
         // Sin conexión, 429 u otro fallo temporal: se conserva la sesión (D-10).
         throw error;
       }
-    })().finally(() => {
+    }).finally(() => {
       this.renovacionEnCurso = null;
     });
     return this.renovacionEnCurso;
@@ -105,6 +131,17 @@ export class GestorSesion {
   suscribir(oyente: OyenteSesion): () => void {
     this.oyentes.add(oyente);
     return () => this.oyentes.delete(oyente);
+  }
+
+  /**
+   * La sesión guardada, si otra pestaña la renovó después de que esta la leyera; si no, la misma.
+   * Si la guardada es de otra cuenta, la de esta pestaña ya terminó.
+   */
+  private async masReciente(sesion: Sesion): Promise<Sesion> {
+    const guardada = await this.almacen.leer().catch(() => null);
+    if (guardada === null || guardada.tokenRenovacion === sesion.tokenRenovacion) return sesion;
+    if (guardada.usuario.id !== sesion.usuario.id) throw new ErrorSesionExpirada();
+    return guardada;
   }
 
   private cambiar(sesion: Sesion | null): void {

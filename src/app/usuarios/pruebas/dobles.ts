@@ -55,7 +55,19 @@ export function crearApiFalsa(): Mocked<ApiUsuarios> {
 }
 
 export class AlmacenSesionEnMemoria implements AlmacenSesion {
+  readonly eligeDuracion = true;
+  /** Lo último que se pidió con «Mantener mi sesión» (D-203); `null` si no se pidió nada. */
+  mantenida: boolean | null = null;
+
   constructor(public guardada: Sesion | null = null) {}
+
+  mantener(valor: boolean): void {
+    this.mantenida = valor;
+  }
+
+  enExclusiva<T>(tarea: () => Promise<T>): Promise<T> {
+    return tarea();
+  }
 
   async leer(): Promise<Sesion | null> {
     return this.guardada;
