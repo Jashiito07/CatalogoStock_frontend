@@ -1,4 +1,5 @@
 import { Dinero } from '../../compartido/dominio/dinero';
+import { describirEntrega } from './entrega';
 import { PedidoApp } from './pedido';
 
 /**
@@ -26,7 +27,13 @@ export function mensajeDelPedido(pedido: PedidoApp, tienda: string | null): stri
         : `Premio de fidelidad: −${dolares(pedido.descuentoFidelidad)}`,
     );
   }
+  const costoEnvio = Dinero.desdeTexto(pedido.entrega?.costo ?? '0');
+  if (!costoEnvio.esCero()) lineas.push(`Delivery: ${dolares(costoEnvio)}`);
   lineas.push(`Total estimado: ${dolares(pedido.total)}`);
+  if (pedido.entrega) {
+    lineas.push(`Entrega: ${describirEntrega(pedido.entrega)}`);
+    if (pedido.entrega.tipo === 'ENCOMIENDA') lineas.push('(la encomienda se paga aparte)');
+  }
   if (pedido.destinatario) {
     const { nombre, telefono, ciudad } = pedido.destinatario;
     lineas.push(`Es para otra persona: ${nombre}, ${telefono}, ${ciudad} (Ecuador)`);
@@ -34,6 +41,14 @@ export function mensajeDelPedido(pedido: PedidoApp, tienda: string | null): stri
   if (pedido.nota) lineas.push(`Nota: ${pedido.nota}`);
   lineas.push('', '¿Me confirmas disponibilidad y la entrega? Gracias.');
   return lineas.join('\n');
+}
+
+/**
+ * D-195: mensaje para mandar la ubicación del delivery. El enlace de WhatsApp solo lleva texto: la
+ * ubicación la adjunta el Cliente en el chat.
+ */
+export function mensajeDeUbicacion(pedido: PedidoApp): string {
+  return `Hola 👋 Te envío mi ubicación para el delivery de mi pedido ${pedido.numero ?? 'nuevo'} de CatálogoStock:`;
 }
 
 /** Formato E.164 de Ecuador que guarda el servidor (D-14). */

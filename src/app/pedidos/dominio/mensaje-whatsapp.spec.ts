@@ -1,5 +1,5 @@
 import { Dinero } from '../../compartido/dominio/dinero';
-import { enlaceWhatsApp, mensajeDelPedido } from './mensaje-whatsapp';
+import { enlaceWhatsApp, mensajeDelPedido, mensajeDeUbicacion } from './mensaje-whatsapp';
 import { nuevoPedido } from './pedido';
 
 const { pedido } = nuevoPedido(
@@ -35,6 +35,18 @@ describe('Mensaje del pedido por WhatsApp (F9: RF-WAP-01 a RF-WAP-03, CA-29, RN-
     );
     expect(texto).toContain('🎁 Incluye gratis: 2 × Jabón en Barra, 90 g');
     expect(texto).toContain('Es para otra persona: María López, +593991234567, Manta (Ecuador)');
+  });
+
+  it('D-195: dice cómo lo recibe, el delivery y que la encomienda va aparte', () => {
+    const entrega = { tipo: 'DELIVERY', direccion: 'Calle 1', ubicacionPorWhatsapp: false, destino: null, transporte: null } as const;
+    const delivery = mensajeDelPedido({ ...pedido, entrega: { ...entrega, costo: '1.50', costoEncomienda: null } }, null);
+    expect(delivery).toContain('Delivery: $1.50');
+    expect(delivery).toContain('Entrega: Delivery a Calle 1');
+    const encomienda = { ...entrega, tipo: 'ENCOMIENDA', destino: 'Loja', costo: '0.00', costoEncomienda: null } as const;
+    const texto = mensajeDelPedido({ ...pedido, entrega: encomienda }, null);
+    expect(texto).toContain('Encomienda a Loja, por cualquier transporte que llegue');
+    expect(texto).toContain('se paga aparte');
+    expect(mensajeDeUbicacion({ ...pedido, numero: 'P-000123' })).toContain('mi ubicación para el delivery de mi pedido P-000123');
   });
 
   it('con número del servidor y sin tienda configurada también se arma', () => {

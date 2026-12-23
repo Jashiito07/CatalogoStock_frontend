@@ -25,7 +25,20 @@ export class ApiTiendaHttp implements ApiTienda {
     return numero !== null && /^\+593\d{9}$/.test(numero) ? numero : null;
   }
 
+  async delivery(): Promise<{ costo: string; ciudad: string | null } | null> {
+    const tienda = await this.leer();
+    const costo = tienda?.['costoDelivery'];
+    if (typeof costo !== 'string' || !/^\d{1,2}\.\d{2}$/.test(costo)) return null;
+    const ciudad = tienda?.['ciudad'];
+    return { costo, ciudad: typeof ciudad === 'string' && ciudad.trim() !== '' ? ciudad.trim() : null };
+  }
+
   private async campo(nombreCampo: 'nombreComercial' | 'whatsapp'): Promise<string | null> {
+    const valor = (await this.leer())?.[nombreCampo];
+    return typeof valor === 'string' && valor.trim().length > 0 ? valor.trim() : null;
+  }
+
+  private async leer(): Promise<Record<string, unknown> | null> {
     let cuerpo: unknown;
     try {
       cuerpo = await firstValueFrom(this.http.get<unknown>(`${this.urlApi}/tienda`), {
@@ -36,8 +49,6 @@ export class ApiTiendaHttp implements ApiTienda {
       if (convertido instanceof ErrorApi && convertido.estado === 404) return null;
       throw convertido;
     }
-    if (typeof cuerpo !== 'object' || cuerpo === null) return null;
-    const valor = (cuerpo as Record<string, unknown>)[nombreCampo];
-    return typeof valor === 'string' && valor.trim().length > 0 ? valor.trim() : null;
+    return typeof cuerpo === 'object' ? (cuerpo as Record<string, unknown> | null) : null;
   }
 }

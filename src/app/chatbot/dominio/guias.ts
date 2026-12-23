@@ -92,11 +92,12 @@ const TRAMITES: readonly Tramite[] = [
     forma:
       /\b(pago|pagos|pagar|pagarte|pagarle|comprobantes?|transferencias?|transferir|tarjeta|efectivo|deposit\w+|cuentas? bancarias?)\b/,
     parrafos: [
-      'Puedes pagar por transferencia bancaria o en efectivo al recibir. Se elige después de crear el pedido:',
+      'Puedes pagar por transferencia bancaria, en efectivo al recibir o una parte de cada forma. Se elige después de crear el pedido:',
       '1. En «Mis pedidos», abre tu pedido y toca «Pagar por transferencia». Ahí ves las cuentas de tu vendedor.',
       '2. Haz la transferencia en tu banco.',
       '3. Escribe el monto y la fecha, adjunta el comprobante y toca «Enviar comprobante». Tu vendedor lo confirma cuando ve el dinero en su cuenta.',
-      'Si prefieres efectivo, toca «Pagar en efectivo al recibir» y espera a que tu vendedor lo acepte. Si el pedido es para otra persona, solo se paga por transferencia.',
+      'Si prefieres efectivo, toca «Pagar en efectivo al recibir» y espera a que tu vendedor lo acepte. Si el pedido es para otra persona o va por encomienda, no se puede pagar todo en efectivo.',
+      'Para combinar, toca «Una parte por transferencia y otra en efectivo» y escribe cuánto transfieres. Tu vendedor debe aceptar el resto.',
       'Necesitas internet.',
     ],
     acciones: ['PEDIDOS', 'VENDEDOR'],
@@ -107,7 +108,7 @@ const TRAMITES: readonly Tramite[] = [
     parrafos: [
       '1. Abre un producto y toca «Agregar al carrito».',
       '2. Entra al «Carrito» y revisa las cantidades y el total.',
-      '3. Toca «Crear pedido» y confírmalo.',
+      '3. Elige cómo lo recibes (retiro, delivery o encomienda), toca «Crear pedido» y confírmalo.',
       '4. En tu pedido, toca «Enviar mi pedido por WhatsApp» para coordinar la entrega con tu vendedor.',
       'Sin internet, el pedido se guarda en tu celular y se envía solo cuando vuelva la conexión.',
     ],
@@ -117,7 +118,11 @@ const TRAMITES: readonly Tramite[] = [
     forma:
       /\b(domicilio|delivery|envian|envios|retir\w+|recog\w+|recojo)\b|\b(como|donde|cuando) (me |lo |la |los |las )*entreg\w+|\b(demora|tarda|llega|entregan?)\b.*\b(pedido|compra|encargo)\b|\b(pedido|compra|encargo)\b.*\b(demora|tarda|llega|entregan?)\b/,
     parrafos: [
-      'Entregamos únicamente en Ecuador. La entrega la coordinas con tu vendedor: no tengo fechas ni costos de envío.',
+      'Entregamos únicamente en Ecuador. En el carrito, en «¿Cómo recibes tu pedido?», eliges:',
+      '• Retiro: no cuesta nada.',
+      '• Delivery: solo en la ciudad de tu vendedor. Su costo se suma al total y lo ves en el carrito.',
+      '• Encomienda: a otra ciudad. Se paga aparte y tu vendedor te dice cuánto cuesta.',
+      'El día y la hora los coordinas con tu vendedor.',
       'Si vives en otro país, puedes pedir para alguien de aquí: en el carrito, en «¿Quién recibe el pedido?», elige «Otra persona».',
       'Abre tu pedido en «Mis pedidos» para ver su estado y toca «Enviar mi pedido por WhatsApp» para preguntarle.',
     ],

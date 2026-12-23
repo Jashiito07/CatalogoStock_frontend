@@ -73,7 +73,7 @@
   font-weight: 700;
 }
 
-.pedidos__resumen :is(p, button) {
+.pedidos__resumen :is(p, button, p-message) {
   margin-top: var(--cs-espacio-3);
 }
 

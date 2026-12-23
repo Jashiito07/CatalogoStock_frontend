@@ -1,5 +1,6 @@
 import { textoRegalo } from '../../carrito/presentacion/vista-carrito';
 import { Dinero } from '../../compartido/dominio/dinero';
+import { describirEntrega } from '../dominio/entrega';
 import { esCancelable, EstadoPedido, ETIQUETAS_ESTADO, LineaPedido, lineasPorDecidir, PedidoApp } from '../dominio/pedido';
 
 type Severidad = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
@@ -50,6 +51,14 @@ export interface VistaPedido {
   readonly nota: string | null;
   /** D-184: «María López · +593… · Manta»; `null` si lo recibe quien lo hizo. */
   readonly recibe: string | null;
+  /** D-195: `null` en pedidos anteriores. */
+  readonly entrega: {
+    readonly texto: string;
+    readonly delivery: string | null;
+    /** Encomienda: lo que cuesta, aparte del total; `null` en los demás. */
+    readonly encomienda: string | null;
+    readonly faltaUbicacion: boolean;
+  } | null;
   readonly enRevision: boolean;
   readonly notaRevision: string | null;
   /** RN-06 / CA-16: aún no llega al servidor. */
@@ -95,6 +104,24 @@ function linea(pedido: PedidoApp, l: LineaPedido): VistaLineaPedido {
   };
 }
 
+function vistaEntrega(pedido: PedidoApp): VistaPedido['entrega'] {
+  const e = pedido.entrega;
+  if (!e) return null;
+  const costo = Dinero.desdeTexto(e.costo);
+  const terminado = pedido.estado === 'ENTREGADO' || pedido.estado === 'CANCELADO';
+  return {
+    texto: describirEntrega(e),
+    delivery: costo.esCero() ? null : enDolares(costo),
+    encomienda:
+      e.tipo !== 'ENCOMIENDA'
+        ? null
+        : e.costoEncomienda === null
+          ? 'La encomienda se paga aparte. Tu vendedor te dirá cuánto cuesta.'
+          : `La encomienda cuesta $${e.costoEncomienda} y se paga aparte de este total.`,
+    faltaUbicacion: e.ubicacionPorWhatsapp && !terminado,
+  };
+}
+
 export function aVistaPedido(pedido: PedidoApp): VistaPedido {
   const fecha = new Date(pedido.creadoEn);
   const porCancelar = pedido.envio === 'PENDIENTE' && pedido.cancelacionPendiente === true;
@@ -117,6 +144,7 @@ export function aVistaPedido(pedido: PedidoApp): VistaPedido {
     recibe: pedido.destinatario
       ? [pedido.destinatario.nombre, pedido.destinatario.telefono, pedido.destinatario.ciudad].join(' · ')
       : null,
+    entrega: vistaEntrega(pedido),
     enRevision: pedido.enRevision,
     notaRevision: pedido.notaRevision,
     pendienteEnvio: pedido.envio === 'PENDIENTE' && !porCancelar,

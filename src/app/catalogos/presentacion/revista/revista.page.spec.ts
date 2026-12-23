@@ -52,7 +52,7 @@ describe('RevistaPage (D-119; D-177: revista abierta)', { timeout: 30000 }, () =
   beforeEach(() => {
     api = crearApiCatalogosFalsa([CAMPANIA_YANBAL], { [ID_YANBAL]: CODIGOS_YANBAL });
     api.listarPaginas.mockResolvedValue(indicePaginas(ID_YANBAL, 5));
-    tienda = { nombreComercial: vi.fn<ApiTienda['nombreComercial']>(async () => 'Carina Quintero'), whatsapp: vi.fn<ApiTienda['whatsapp']>(async () => null) };
+    tienda = { nombreComercial: vi.fn<ApiTienda['nombreComercial']>(async () => 'Carina Quintero'), whatsapp: vi.fn<ApiTienda['whatsapp']>(async () => null), delivery: vi.fn<ApiTienda['delivery']>(async () => null) };
     urls = [];
     let n = 0;
     URL.createObjectURL = vi.fn(() => {
