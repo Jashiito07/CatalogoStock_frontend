@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
 
-import { CONECTIVIDAD, CONTADOR_CARRITO } from '../../compartido/compartido.providers';
+import { BASE_DATOS_LOCAL, CONECTIVIDAD, CONTADOR_CARRITO } from '../../compartido/compartido.providers';
 import { crearEstadoCatalogoLocalFalso } from '../../productos/pruebas/estado-catalogo-local-falso';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
 import { IndiceEncargo } from '../../catalogos/aplicacion/casos-uso/indice-encargo.caso-uso';
@@ -31,6 +31,8 @@ import { album, proveerFidelidadFalsa } from '../../fidelidad/pruebas/dobles';
 import { ResultadoFidelidad } from '../../fidelidad/aplicacion/gestion-fidelidad';
 import { CarritoEnPantalla } from './carrito-en-pantalla';
 import { CarritoPage } from './carrito.page';
+import { FormularioEntrega } from '../../pedidos/dominio/entrega';
+import { API_TIENDA } from '../../usuarios/usuarios.providers';
 import { GuardadosPage } from './guardados.page';
 
 const esperar = () => new Promise((resolver) => setTimeout(resolver, 0));
@@ -68,6 +70,8 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
         { provide: GestionEncargos, useValue: encargos },
         { provide: GestionPedidos, useValue: pedidos },
         { provide: CONECTIVIDAD, useValue: conectividad },
+        { provide: API_TIENDA, useValue: { delivery: async () => ({ costo: '2.00', ciudad: 'Portoviejo' }) } },
+        { provide: BASE_DATOS_LOCAL, useValue: { ejecutar: async () => undefined, consultar: async () => [] } },
         proveerFidelidadFalsa(fidelidad),
         { provide: CONTADOR_CARRITO, useFactory: () => TestBed.inject(CarritoEnPantalla).contador },
       ],
@@ -81,6 +85,11 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     await esperar();
     fixture.detectChanges();
     return { fixture, elemento: fixture.nativeElement as HTMLElement };
+  }
+
+  /** D-195: la forma de entrega se elige siempre. */
+  function elegirEntrega(fixture: ComponentFixture<CarritoPage>, cambio: Partial<FormularioEntrega>): void {
+    (fixture.componentInstance as unknown as { cambiarEntrega(c: Partial<FormularioEntrega>): void }).cambiarEntrega(cambio);
   }
 
   async function refrescar(fixture: ComponentFixture<unknown>): Promise<void> {
@@ -352,6 +361,7 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     const { fixture, elemento } = await abrir(CarritoPage);
     const aviso = vi.spyOn(TestBed.inject(MessageService), 'add');
 
+    elegirEntrega(fixture, { tipo: 'RETIRO' });
     elemento.querySelector<HTMLButtonElement>('#carrito-crear-pedido')?.click();
     await refrescar(fixture);
     expect(document.body.textContent).toContain('¿Crear el pedido?');
@@ -414,6 +424,49 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     expect(pedido.lineas[0]?.regalo).toBe('Jabón en Barra, 90 g');
   });
 
+  it('D-195: exige elegir la entrega; el delivery suma al total y la encomienda no', async () => {
+    await gestion.agregar(USUARIO, 'crema');
+    const { fixture, elemento } = await abrir(CarritoPage);
+    fixture.componentInstance.ionViewWillEnter();
+    const total = () => elemento.querySelector('[data-prueba="total-carrito"]')?.textContent;
+    const crear = async () => {
+      elemento.querySelector<HTMLButtonElement>('#carrito-crear-pedido')?.click();
+      await refrescar(fixture);
+    };
+    await crear();
+    expect(elemento.querySelector('[data-prueba="forma-entrega"]')?.textContent).toContain('Elige cómo recibes tu pedido');
+
+    elegirEntrega(fixture, { tipo: 'ENCOMIENDA' });
+    await crear();
+    expect(elemento.textContent).toContain('Escribe la ciudad de destino');
+    expect(total()).toContain('$12.50');
+
+    elegirEntrega(fixture, { tipo: 'DELIVERY' });
+    await crear();
+    expect(elemento.textContent).toContain('Escribe la dirección o elige enviar tu ubicación');
+    expect(elemento.querySelector('[data-prueba="costo-delivery"]')?.textContent).toContain('$2.00');
+    expect(total()).toContain('$14.50');
+    expect(document.body.textContent).not.toContain('¿Crear el pedido?');
+
+    elegirEntrega(fixture, { ubicacionPorWhatsapp: true });
+    await crear();
+    Array.from(document.body.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button'))
+      .find((b) => b.textContent?.includes('Crear pedido'))
+      ?.click();
+    await refrescar(fixture);
+    await refrescar(fixture);
+    const [pedido] = await repositorioPedidos.listar(USUARIO);
+    expect([pedido?.entrega?.costo, pedido?.total.aTexto()]).toEqual(['2.00', '14.50']);
+    // RN-07: el costo no se envía; lo pone el servidor.
+    expect((await repositorioPedidos.pendientes(USUARIO))[0]?.solicitud.entrega).toEqual({
+      tipo: 'DELIVERY',
+      direccion: null,
+      ubicacionPorWhatsapp: true,
+      destino: null,
+      transporte: null,
+    });
+  });
+
   it('D-184: para otra persona exige sus datos de Ecuador y los manda en el pedido', async () => {
     await gestion.agregar(USUARIO, 'crema');
     const { fixture, elemento } = await abrir(CarritoPage);
@@ -431,6 +484,7 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     expect(elemento.textContent).toContain('Escribe un celular de Ecuador');
 
     pagina.cambiarRecibe({ nombre: ' María  López ', telefono: '099 123 4567', ciudad: 'Manta' });
+    elegirEntrega(fixture, { tipo: 'RETIRO' });
     crear();
     await refrescar(fixture);
     Array.from(document.body.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button'))
@@ -453,7 +507,8 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     expect(enlaces).toContain('/guardados');
   });
   describe('premio de fidelidad (FID, D-99 a D-101)', () => {
-    async function crearPedidoDesde(elemento: HTMLElement, fixture: ComponentFixture<unknown>): Promise<void> {
+    async function crearPedidoDesde(elemento: HTMLElement, fixture: ComponentFixture<CarritoPage>): Promise<void> {
+      elegirEntrega(fixture, { tipo: 'RETIRO' });
       elemento.querySelector<HTMLButtonElement>('#carrito-crear-pedido')?.click();
       await refrescar(fixture);
       Array.from(document.body.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button'))

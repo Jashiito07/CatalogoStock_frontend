@@ -1,5 +1,6 @@
 import { Dinero } from '../../compartido/dominio/dinero';
 import { descuentoPromociones, origenDeEncargo } from '../../carrito/dominio/promociones';
+import { EntregaElegida, EntregaPedido, esEntregaServidor } from './entrega';
 
 /**
  * Pedidos del Cliente en la app (F6; contrato pedidos.md; D-95, D-113 a D-117). Dominio puro: sin
@@ -120,6 +121,8 @@ export interface PedidoApp {
   readonly nota: string | null;
   /** D-184: `null` o ausente si lo recibe quien lo hizo. */
   readonly destinatario?: Destinatario | null;
+  /** D-195: `null` o ausente en pedidos anteriores. */
+  readonly entrega?: EntregaPedido | null;
   /** RF-PED-08: la alternativa o fecha que propuso el Vendedor. */
   readonly notaRevision: string | null;
   readonly subtotalInmediata: Dinero;
@@ -136,7 +139,7 @@ export interface PedidoApp {
    * del carrito; después, la que aplicó el servidor (RN-07).
    */
   readonly descuentoPromociones: Dinero;
-  /** Lo que se paga: subtotal, menos la promoción (D-137) y el descuento de fidelidad. */
+  /** Lo que se paga: subtotal, menos la promoción (D-137) y el descuento de fidelidad, más el delivery (D-195). */
   readonly total: Dinero;
   readonly creadoEn: string;
   readonly cancelado: { readonly por: string; readonly motivo: string | null } | null;
@@ -175,6 +178,7 @@ export interface SolicitudPedido {
   readonly creadoEnDispositivo: string;
   readonly nota?: string;
   readonly destinatario?: Destinatario;
+  readonly entrega?: EntregaElegida;
   /** FID (D-99): usar el premio de fidelidad; el servidor decide si hay uno disponible. */
   readonly usarPremio?: boolean;
   readonly lineas: readonly (
@@ -205,6 +209,8 @@ export function nuevoPedido(
   ahora: Date,
   usarPremio = false,
   destinatario: Destinatario | null = null,
+  /** D-195: `costo` es el último conocido del delivery; el servidor pone el definitivo. */
+  entrega: { readonly elegida: EntregaElegida; readonly costo: Dinero } | null = null,
 ): { pedido: PedidoApp; solicitud: SolicitudPedido } {
   if (lineas.length === 0) {
     throw new Error('El carrito no tiene productos disponibles para pedir.');
@@ -234,13 +240,17 @@ export function nuevoPedido(
       enRevision: false,
       nota,
       destinatario,
+      entrega: entrega === null ? null : { ...entrega.elegida, costo: entrega.costo.aTexto(), costoEncomienda: null },
       notaRevision: null,
       subtotalInmediata,
       subtotalEncargo,
       premioFidelidad: usarPremio,
       descuentoFidelidad: Dinero.cero(),
       descuentoPromociones: promocion,
-      total: subtotalInmediata.sumar(subtotalEncargo).restarHastaCero(promocion),
+      total: subtotalInmediata
+        .sumar(subtotalEncargo)
+        .restarHastaCero(promocion)
+        .sumar(entrega?.costo ?? Dinero.cero()),
       creadoEn,
       cancelado: null,
       envio: 'PENDIENTE',
@@ -263,6 +273,7 @@ export function nuevoPedido(
       creadoEnDispositivo: creadoEn,
       ...(nota === null ? {} : { nota }),
       ...(destinatario === null ? {} : { destinatario }),
+      ...(entrega === null ? {} : { entrega: entrega.elegida }),
       ...(usarPremio ? { usarPremio: true } : {}),
       lineas: lineas.map((l) =>
         l.tipo === 'INMEDIATA'
@@ -288,6 +299,9 @@ export interface PedidoServidor {
   readonly nota: string | null;
   /** D-184: opcional para tolerar un servidor anterior. */
   readonly destinatario?: Destinatario | null;
+  /** D-195: opcionales para tolerar un servidor anterior. */
+  readonly entrega?: Omit<EntregaPedido, 'costo'> | null;
+  readonly costoEnvio?: string;
   readonly notaRevision: string | null;
   readonly subtotalInmediata: string;
   readonly subtotalEncargo: string;
@@ -326,6 +340,7 @@ export function desdeServidor(servidor: PedidoServidor, clave: string): PedidoAp
     enRevision: servidor.enRevision,
     nota: servidor.nota,
     destinatario: servidor.destinatario ?? null,
+    entrega: servidor.entrega ? { ...servidor.entrega, costo: servidor.costoEnvio ?? '0.00' } : null,
     notaRevision: servidor.notaRevision,
     subtotalInmediata: Dinero.desdeTexto(servidor.subtotalInmediata),
     subtotalEncargo: Dinero.desdeTexto(servidor.subtotalEncargo),
@@ -393,6 +408,8 @@ export function esPedidoServidor(valor: unknown): valor is PedidoServidor {
     typeof p['enRevision'] === 'boolean' &&
     (p['nota'] === null || esTexto(p['nota'])) &&
     esDestinatarioONulo(p['destinatario']) &&
+    esEntregaServidor(p['entrega']) &&
+    (p['costoEnvio'] === undefined || esDineroTexto(p['costoEnvio'])) &&
     (p['notaRevision'] === null || esTexto(p['notaRevision'])) &&
     esDineroTexto(p['subtotalInmediata']) &&
     esDineroTexto(p['subtotalEncargo']) &&

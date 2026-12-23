@@ -4,6 +4,8 @@ import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { CarritoEnPantalla } from '../../carrito/presentacion/carrito-en-pantalla';
 import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
 import { GestionPedidos, ResultadoSincronizacion } from '../aplicacion/gestion-pedidos';
+import { Dinero } from '../../compartido/dominio/dinero';
+import { EntregaElegida } from '../dominio/entrega';
 import { Destinatario, PedidoApp } from '../dominio/pedido';
 
 /**
@@ -85,10 +87,15 @@ export class PedidosEnPantalla {
   }
 
   /** RF-PED-01: crea el pedido (también sin conexión) e intenta enviarlo enseguida. */
-  async crear(nota: string, usarPremio = false, destinatario: Destinatario | null = null): Promise<PedidoApp> {
+  async crear(
+    nota: string,
+    usarPremio = false,
+    destinatario: Destinatario | null = null,
+    entrega: { readonly elegida: EntregaElegida; readonly costo: Dinero } | null = null,
+  ): Promise<PedidoApp> {
     const usuarioId = this.usuarioId();
     if (usuarioId === null) throw new Error('No hay una sesión iniciada.');
-    const pedido = await this.gestion.crearDesdeCarrito(usuarioId, nota, usarPremio, destinatario);
+    const pedido = await this.gestion.crearDesdeCarrito(usuarioId, nota, usarPremio, destinatario, entrega);
     await this.carrito.recargar();
     await this.recargar();
     void this.sincronizar();

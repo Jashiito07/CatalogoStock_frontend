@@ -250,6 +250,13 @@
             </span>
             <strong class="cs-cifra carrito__monto-promo" data-prueba="descuento-promociones">−{{ descuentoPromo() }}</strong>
           </div>
+          @if (!costoEntrega().esCero()) {
+            <!-- D-195: los descuentos no se aplican al delivery. -->
+            <div class="carrito__subtotal">
+              <span>Delivery</span>
+              <strong class="cs-cifra" data-prueba="costo-delivery">{{ costoDelivery() }}</strong>
+            </div>
+          }
           <div class="carrito__subtotal carrito__subtotal--total">
             <span>Total</span>
             <strong class="cs-cifra" data-prueba="total-carrito">{{ total() }}</strong>
@@ -303,7 +310,7 @@
           </p-message>
           <span id="carrito-para-quien" class="carrito__etiqueta">¿Quién recibe el pedido?</span>
           <p-selectbutton
-            [options]="opcionesEntrega"
+            [options]="opcionesQuienRecibe"
             optionLabel="etiqueta"
             optionValue="valor"
             [allowEmpty]="false"
@@ -358,7 +365,101 @@
             @if (errorRecibe()?.ciudad; as mensaje) {
               <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
             }
-            <p class="cs-ayuda">Tu vendedor usará estos datos solo para entregar este pedido. Se paga por transferencia.</p>
+            <p class="cs-ayuda">Tu vendedor usará estos datos solo para entregar este pedido. Se paga todo o una parte por transferencia.</p>
+          }
+        </div>
+        <!-- D-195: retiro, delivery (suma al total) o encomienda (se paga aparte). -->
+        <div class="carrito__nota" data-prueba="forma-entrega">
+          <span id="carrito-forma-entrega" class="carrito__etiqueta">¿Cómo recibes tu pedido?</span>
+          <p-selectbutton
+            class="carrito__opciones"
+            [options]="opcionesEntrega"
+            optionLabel="etiqueta"
+            optionValue="valor"
+            [allowEmpty]="false"
+            [ngModel]="entrega().tipo"
+            (ngModelChange)="elegirEntrega($event)"
+            ariaLabelledBy="carrito-forma-entrega"
+          />
+          @if (errorEntrega()?.tipo; as mensaje) {
+            <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+          }
+          @switch (entrega().tipo) {
+            @case ('RETIRO') {
+              <p class="cs-ayuda">No cuesta nada. Acuerdas con tu vendedor dónde y cuándo lo retiras.</p>
+            }
+            @case ('DELIVERY') {
+              <p class="cs-ayuda">
+                Cuesta {{ costoDelivery() }} y se suma al total. Solo
+                {{ ciudadDelivery() ? 'en ' + ciudadDelivery() : 'en la ciudad de tu vendedor' }}.
+              </p>
+              <p-selectbutton
+                class="carrito__opciones"
+                [options]="opcionesDireccion"
+                optionLabel="etiqueta"
+                optionValue="valor"
+                [allowEmpty]="false"
+                [ngModel]="entrega().ubicacionPorWhatsapp"
+                (ngModelChange)="cambiarEntrega({ ubicacionPorWhatsapp: $event })"
+                ariaLabel="Cómo indicas dónde entregar"
+              />
+              @if (entrega().ubicacionPorWhatsapp) {
+                <p class="cs-ayuda" data-prueba="ayuda-ubicacion">
+                  Al crear el pedido verás el botón «Enviar mi ubicación por WhatsApp».
+                </p>
+              } @else {
+                <label for="entrega-direccion">Dirección</label>
+                <input
+                  pInputText
+                  id="entrega-direccion"
+                  maxlength="200"
+                  autocomplete="street-address"
+                  placeholder="Calle, número y una referencia"
+                  [fluid]="true"
+                  [ngModel]="entrega().direccion"
+                  (ngModelChange)="cambiarEntrega({ direccion: $event })"
+                  [invalid]="!!errorEntrega()?.direccion"
+                />
+                @if (errorEntrega()?.direccion; as mensaje) {
+                  <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+                }
+              }
+            }
+            @case ('ENCOMIENDA') {
+              <p-message severity="info" icon="pi pi-box" size="small">
+                La encomienda se paga aparte: no está en este total. Tu vendedor te dirá cuánto cuesta.
+              </p-message>
+              <label for="entrega-destino">Ciudad de destino</label>
+              <input
+                pInputText
+                id="entrega-destino"
+                maxlength="80"
+                autocomplete="off"
+                placeholder="Por ejemplo, Loja"
+                [fluid]="true"
+                [ngModel]="entrega().destino"
+                (ngModelChange)="cambiarEntrega({ destino: $event })"
+                [invalid]="!!errorEntrega()?.destino"
+              />
+              @if (errorEntrega()?.destino; as mensaje) {
+                <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+              }
+              <label for="entrega-transporte">Transporte que prefieres (opcional)</label>
+              <input
+                pInputText
+                id="entrega-transporte"
+                maxlength="80"
+                autocomplete="off"
+                placeholder="Vacío: cualquiera que llegue"
+                [fluid]="true"
+                [ngModel]="entrega().transporte"
+                (ngModelChange)="cambiarEntrega({ transporte: $event })"
+                [invalid]="!!errorEntrega()?.transporte"
+              />
+              @if (errorEntrega()?.transporte; as mensaje) {
+                <p-message severity="error" size="small" variant="simple">{{ mensaje }}</p-message>
+              }
+            }
           }
         </div>
         <!-- F6 / RF-PED-01: crear el pedido, también sin conexión (RN-06, CA-16). -->

@@ -196,6 +196,15 @@
   }
 }
 
+/* D-195: las opciones ocupan el ancho por igual. */
+:host ::ng-deep .carrito__opciones.p-selectbutton {
+  display: flex;
+
+  .p-togglebutton {
+    flex: 1 1 0;
+  }
+}
+
 .carrito__premio {
   display: flex;
   flex-direction: column;

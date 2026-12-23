@@ -1,5 +1,7 @@
 import { Conectividad } from '../../compartido/aplicacion/puertos/conectividad.puerto';
 import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
+import { Dinero } from '../../compartido/dominio/dinero';
+import { EntregaElegida } from '../dominio/entrega';
 import { Destinatario, desdeServidor, esCancelable, esModificable, limpiarNota, nuevoPedido, PedidoApp } from '../dominio/pedido';
 import { ApiPedidos, CarritoParaPedidos, PedidoEnCola, RepositorioPedidosLocales } from './puertos/pedidos.puertos';
 
@@ -79,6 +81,7 @@ export class GestionPedidos {
     notaTexto: string,
     usarPremio = false,
     destinatario: Destinatario | null = null,
+    entrega: { readonly elegida: EntregaElegida; readonly costo: Dinero } | null = null,
   ): Promise<PedidoApp> {
     const lineas = await this.carrito.lineasParaPedir(usuarioId);
     const { pedido, solicitud } = nuevoPedido(
@@ -88,6 +91,7 @@ export class GestionPedidos {
       this.reloj(),
       usarPremio,
       destinatario,
+      entrega,
     );
     // APP-05: si la app se cierra aquí, o quedan las dos cosas hechas o ninguna.
     await this.repositorio.guardarNuevo(

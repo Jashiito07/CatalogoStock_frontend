@@ -15,8 +15,8 @@ import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pest
 import { PagoPedidoComponent } from '../../pagos/presentacion/pago-pedido/pago-pedido.component';
 import { API_TIENDA } from '../../usuarios/usuarios.providers';
 import { ErrorCancelacion, ErrorDevolucionAlCarrito, ErrorModificacion } from '../aplicacion/gestion-pedidos';
-import { lineasPorDecidir } from '../dominio/pedido';
-import { enlaceWhatsApp, mensajeDelPedido } from '../dominio/mensaje-whatsapp';
+import { lineasPorDecidir, PedidoApp } from '../dominio/pedido';
+import { enlaceWhatsApp, mensajeDelPedido, mensajeDeUbicacion } from '../dominio/mensaje-whatsapp';
 import { PedidosEnPantalla } from './pedidos-en-pantalla';
 import { aVistaPedido } from './vista-pedido';
 import { RecargarDirective } from '../../compartido/presentacion/recargar/recargar.directive';
@@ -103,7 +103,16 @@ export class DetallePedidoPage {
    * Cliente lo revisa y lo envía. No cambia el estado (RN-05). Sin número de la vendedora, WhatsApp
    * deja elegir el contacto (D-142).
    */
-  protected async enviarPorWhatsapp(): Promise<void> {
+  protected enviarPorWhatsapp(): Promise<void> {
+    return this.abrirWhatsapp(mensajeDelPedido);
+  }
+
+  /** D-195: abre el chat del Vendedor; el Cliente adjunta allí su ubicación. */
+  protected enviarUbicacion(): Promise<void> {
+    return this.abrirWhatsapp(mensajeDeUbicacion);
+  }
+
+  private async abrirWhatsapp(mensaje: (pedido: PedidoApp, tienda: string | null) => string): Promise<void> {
     const pedido = this.pedidoOficial();
     if (pedido === null || this.abriendoWhatsapp()) return;
     this.abriendoWhatsapp.set(true);
@@ -120,7 +129,7 @@ export class DetallePedidoPage {
           life: 6000,
         });
       }
-      this.abrirEnlace(enlaceWhatsApp(numero, mensajeDelPedido(pedido, nombre)));
+      this.abrirEnlace(enlaceWhatsApp(numero, mensaje(pedido, nombre)));
     } finally {
       this.abriendoWhatsapp.set(false);
     }

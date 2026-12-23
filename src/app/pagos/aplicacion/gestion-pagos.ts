@@ -21,7 +21,8 @@ const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   TRANSICION_NO_PERMITIDA: 'El estado de tu pedido cambió. Actualiza para ver lo nuevo.',
   TIPO_NO_ADMITIDO: 'El comprobante debe ser una foto JPG o PNG, o un PDF.',
   ARCHIVO_DEMASIADO_GRANDE: 'El comprobante no puede superar los 5 MB.',
-  EFECTIVO_OTRA_PERSONA: 'Este pedido es para otra persona: solo se paga por transferencia.',
+  EFECTIVO_OTRA_PERSONA: 'Este pedido es para otra persona: paga todo o una parte por transferencia.',
+  EFECTIVO_ENCOMIENDA: 'Este pedido va por encomienda: paga todo o una parte por transferencia.',
   PEDIDO_NO_ENCONTRADO: 'No encontramos este pedido. Actualiza tus pedidos.',
   DEMASIADAS_SOLICITUDES: 'Hiciste muchos intentos. Espera un momento y vuelve a intentar.',
 };
@@ -40,7 +41,7 @@ export function mensajeDeErrorDePago(error: unknown): string {
 }
 
 /**
- * Pagos del Cliente, por transferencia o en efectivo (F7, RF-PAG-01 a RF-PAG-05, D-191). Todo requiere conexión (AGENTS:
+ * Pagos del Cliente, por transferencia, en efectivo o una parte de cada forma (F7, RF-PAG-01 a RF-PAG-05, D-191, D-196). Todo requiere conexión (AGENTS:
  * subir comprobantes). Registrar reutiliza el mismo UUID en cada reintento del mismo pedido hasta
  * que el servidor lo recibe, así un doble envío no crea dos pagos (RNF-07).
  */

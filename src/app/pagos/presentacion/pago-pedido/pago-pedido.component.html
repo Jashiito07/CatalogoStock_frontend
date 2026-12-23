@@ -32,8 +32,26 @@
     <p-card class="pago" data-prueba="pago-registrar">
       <h2 class="pago__titulo">Transfiere a tu vendedor</h2>
       @if (total(); as total) {
-        <p class="pago__monto">Total a transferir: <strong class="cs-cifra" data-prueba="pago-total">{{ formatear(total) }}</strong></p>
+        <p class="pago__monto">Total del pedido: <strong class="cs-cifra" data-prueba="pago-total">{{ formatear(total) }}</strong></p>
       }
+      <!-- D-196: el Cliente decide cuánto transfiere; el Vendedor debe aceptar el resto en efectivo. -->
+      <div class="pago__campo">
+        <span id="pago-cuanto">¿Cuánto vas a transferir?</span>
+        <p-selectbutton
+          [options]="opcionesParte"
+          optionLabel="etiqueta"
+          optionValue="valor"
+          [allowEmpty]="false"
+          [ngModel]="mixto()"
+          (ngModelChange)="elegirParte($event)"
+          ariaLabelledBy="pago-cuanto"
+        />
+        @if (mixto()) {
+          <p class="cs-ayuda" data-prueba="pago-mixto-ayuda">
+            Acuerda con tu vendedor cuánto transfieres. El resto lo pagas en efectivo.
+          </p>
+        }
+      </div>
       <ul class="pago__cuentas">
         @for (cuenta of cuentas(); track cuenta.id) {
           <li class="pago__cuenta" data-prueba="pago-cuenta">
@@ -70,6 +88,11 @@
         />
         @if (errores().monto; as mensaje) {
           <small class="pago__error" role="alert">{{ mensaje }}</small>
+        }
+        @if (mixto() && resto(); as falta) {
+          <p class="pago__monto" role="status">
+            En efectivo: <strong class="cs-cifra" data-prueba="pago-resto">{{ formatear(falta) }}</strong>
+          </p>
         }
       </div>
       <div class="pago__campo">
@@ -197,6 +220,20 @@
       Pagar por transferencia
     </button>
     <p class="cs-ayuda">Verás las cuentas de tu vendedor y luego subes la foto del comprobante.</p>
+    <button
+      pButton
+      type="button"
+      id="pago-mixto"
+      [outlined]="true"
+      [rounded]="true"
+      [fluid]="true"
+      [loading]="eligiendo() === 'MIXTO'"
+      (click)="pagarPorTransferencia(true)"
+    >
+      <i class="pi pi-wallet" aria-hidden="true"></i>
+      Una parte por transferencia y otra en efectivo
+    </button>
+    <p class="cs-ayuda">Tú eliges cuánto transfieres; tu vendedor debe aceptar el resto en efectivo.</p>
     @if (puedeEfectivo()) {
       <button
         pButton
@@ -214,7 +251,11 @@
       <p class="cs-ayuda">Tu vendedor debe aceptarlo antes de preparar tu pedido.</p>
     } @else if (paraOtraPersona()) {
       <p class="cs-ayuda" data-prueba="pago-solo-transferencia">
-        Como este pedido es para otra persona, se paga por transferencia.
+        Como este pedido es para otra persona, no se puede pagar todo en efectivo.
+      </p>
+    } @else if (porEncomienda()) {
+      <p class="cs-ayuda" data-prueba="pago-solo-transferencia">
+        Como este pedido va por encomienda, no se puede pagar todo en efectivo.
       </p>
     }
   </div>
@@ -227,7 +268,7 @@
       @for (pago of pagos(); track pago.id) {
         <li data-prueba="pago-historial">
           <span>{{ pago.fecha }} · {{ detallePago(pago) }}</span>
-          <span class="cs-cifra">{{ formatear(pago.monto) }}</span>
+          <span class="cs-cifra">{{ montosPago(pago) }}</span>
           <!-- D-191: cancelado antes de cobrar, ya no hay nada que pagar. -->
           @if (!pago.porCobrar || etapa() !== 'CANCELADO') {
             <p-tag

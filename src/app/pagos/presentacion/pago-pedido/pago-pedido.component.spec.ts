@@ -6,7 +6,7 @@ import { ErrorApi } from '../../../compartido/dominio/error-api';
 import { EstadoPedido } from '../../../pedidos/dominio/pedido';
 import { ConectividadFalsa } from '../../../usuarios/pruebas/dobles';
 import { GestionPagos } from '../../aplicacion/gestion-pagos';
-import { MENSAJE_COMPROBANTE_FALTA, MENSAJE_COMPROBANTE_TIPO, MENSAJE_MONTO, MENSAJE_REFERENCIA } from '../../dominio/pago';
+import { MENSAJE_COMPROBANTE_FALTA, MENSAJE_COMPROBANTE_TIPO, MENSAJE_MONTO, MENSAJE_PARTE, MENSAJE_REFERENCIA } from '../../dominio/pago';
 import { ApiPagosFalsa, ID_PEDIDO, pagoEfectivo, pagoServidor } from '../../pruebas/dobles';
 import { PagoPedidoComponent } from './pago-pedido.component';
 
@@ -226,7 +226,50 @@ describe('PagoPedidoComponent (F7: CA-24, CA-25, RN-01, PA-05)', () => {
     expect(elemento.querySelector('#pago-efectivo')).toBeNull();
   });
 
-  it('D-192: un pedido para otra persona solo ofrece la transferencia y dice por qué', async () => {
+  it('D-196: transfiere una parte y dice cuánto queda en efectivo', async () => {
+    await crear('RECIBIDO');
+    elemento.querySelector<HTMLButtonElement>('#pago-mixto')?.click();
+    await refrescar();
+    expect(api.llamadas[0]?.metodo).toBe('elegir');
+    fixture.componentRef.setInput('estado', 'PENDIENTE_PAGO');
+    await refrescar();
+    expect(prueba('pago-mixto-ayuda')).not.toBeNull();
+    expect(elemento.querySelector<HTMLInputElement>('#pago-monto')?.value).toBe('');
+    elegirArchivo(new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
+    escribir('pago-monto', '25');
+    elemento.querySelector<HTMLButtonElement>('#pago-enviar')?.click();
+    await refrescar();
+    expect(elemento.textContent).toContain(MENSAJE_PARTE);
+    expect(api.llamadas.some((l) => l.metodo === 'registrar')).toBe(false);
+    escribir('pago-monto', '15,5');
+    await refrescar();
+    expect(prueba('pago-resto')?.textContent).toContain('$9.50');
+    elemento.querySelector<HTMLButtonElement>('#pago-enviar')?.click();
+    await refrescar();
+    expect(api.llamadas.find((l) => l.metodo === 'registrar')?.datos).toMatchObject({ monto: '15.50', mixto: true });
+  });
+
+  it.each([
+    ['PAGO_EN_REVISION', {}, 'los $10.00 que faltan en efectivo'],
+    ['PREPARADO', { estado: 'CONFIRMADO', porCobrar: true }, 'Ten listos $10.00'],
+    ['ENTREGADO', { estado: 'CONFIRMADO' }, '$15.00 por transferencia y $10.00 en efectivo'],
+    ['CANCELADO', { estado: 'CONFIRMADO', devolucion: 'DEVUELTO', montoRecibido: '25.00' }, 'te devolvió $25.00'],
+  ] as const)('D-196: explica el pago mixto en cada paso (%s)', async (estado, parcial, texto) => {
+    api.pagos = [pagoServidor({ metodo: 'MIXTO', monto: '15.00', montoEfectivo: '10.00', ...parcial })];
+    await crear(estado);
+    expect(elemento.textContent).toContain(texto);
+  });
+
+  it('D-198: por encomienda no se paga todo en efectivo, pero sí una parte', async () => {
+    await crear('RECIBIDO');
+    fixture.componentRef.setInput('porEncomienda', true);
+    await refrescar();
+    expect(elemento.querySelector('#pago-efectivo')).toBeNull();
+    expect(elemento.querySelector('#pago-mixto')).not.toBeNull();
+    expect(prueba('pago-solo-transferencia')?.textContent).toContain('encomienda');
+  });
+
+  it('D-192: un pedido para otra persona no ofrece pagar todo en efectivo y dice por qué', async () => {
     await crear('RECIBIDO', false, true);
     expect(elemento.querySelector('#pago-transferencia')).not.toBeNull();
     expect(elemento.querySelector('#pago-efectivo')).toBeNull();
