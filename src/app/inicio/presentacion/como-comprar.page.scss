@@ -1,0 +1,66 @@
+.guia__pasos {
+  display: grid;
+  gap: var(--cs-espacio-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  counter-reset: paso;
+
+  > li {
+    display: flex;
+    flex-direction: row;
+    gap: var(--cs-espacio-3);
+    align-items: flex-start;
+    counter-increment: paso;
+  }
+
+  > li::before {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    font-weight: 700;
+    color: var(--p-primary-contrast-color);
+    content: counter(paso);
+    background: var(--p-primary-color);
+    border-radius: 50%;
+  }
+
+  h2 {
+    margin: 0 0 var(--cs-espacio-1);
+    font-size: 1.0625rem;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.guia .cs-subtitulo {
+  margin-block-end: var(--cs-espacio-3);
+}
+
+.guia__lista {
+  display: grid;
+  gap: var(--cs-espacio-4);
+  margin: 0;
+
+  dt {
+    font-weight: 600;
+
+    .pi {
+      margin-inline-end: var(--cs-espacio-2);
+      color: var(--cs-sec-t);
+    }
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.guia__acciones {
+  display: grid;
+  gap: var(--cs-espacio-3);
+}

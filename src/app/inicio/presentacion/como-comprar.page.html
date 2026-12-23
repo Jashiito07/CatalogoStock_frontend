@@ -1,0 +1,100 @@
+<ion-content>
+  <main class="cs-pagina guia">
+    <header>
+      <p class="cs-kicker">Guía rápida</p>
+      <h1 class="cs-titulo">Cómo comprar</h1>
+      <p class="cs-ayuda">Del catálogo a tus manos en cinco pasos.</p>
+    </header>
+
+    <ol class="guia__pasos">
+      <li class="cs-tarjeta">
+        <div>
+          <h2>Elige tus productos</h2>
+          <p>
+            Abre una revista y toca <strong>Pedir</strong> sobre el producto, o entra a <strong>Explorar</strong> para ver
+            los que hay en stock.
+          </p>
+        </div>
+      </li>
+      <li class="cs-tarjeta">
+        <div>
+          <h2>Revisa tu carrito</h2>
+          <p>Ajusta las cantidades, elige cómo recibes tu pedido y toca <strong>Crear pedido</strong>.</p>
+          <p class="cs-ayuda">Sin internet también puedes: el pedido se envía solo cuando vuelva la conexión.</p>
+        </div>
+      </li>
+      <li class="cs-tarjeta">
+        <div>
+          <h2>Elige cómo pagar</h2>
+          <p>En <strong>Mis pedidos</strong>, abre tu pedido. Si transfieres, sube la foto del comprobante.</p>
+        </div>
+      </li>
+      <li class="cs-tarjeta">
+        <div>
+          <h2>Espera la confirmación</h2>
+          <p>
+            Tu vendedor revisa el pago y que el producto esté disponible. Subir el comprobante no confirma el pedido: lo
+            confirma tu vendedor.
+          </p>
+        </div>
+      </li>
+      <li class="cs-tarjeta">
+        <div>
+          <h2>Recibe tu pedido</h2>
+          <p>Mira en <strong>Mis pedidos</strong> cuando esté preparado y entregado.</p>
+        </div>
+      </li>
+    </ol>
+
+    <section aria-labelledby="guia-entrega">
+      <h2 id="guia-entrega" class="cs-subtitulo">Formas de entrega</h2>
+      <dl class="cs-tarjeta guia__lista">
+        <div>
+          <dt><i class="pi pi-shop" aria-hidden="true"></i> Lo retiras tú</dt>
+          <dd>No cuesta nada. Acuerdas con tu vendedor dónde y cuándo.</dd>
+        </div>
+        <div>
+          <dt><i class="pi pi-truck" aria-hidden="true"></i> Delivery</dt>
+          <dd data-prueba="guia-delivery">Cuesta {{ costoDelivery() }} y se suma al total. Solo {{ dondeDelivery() }}.</dd>
+        </div>
+        <div>
+          <dt><i class="pi pi-box" aria-hidden="true"></i> Encomienda a otra ciudad</dt>
+          <dd>Se paga aparte. Tu vendedor te dice cuánto cuesta según el destino.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="guia-pago">
+      <h2 id="guia-pago" class="cs-subtitulo">Formas de pago</h2>
+      <dl class="cs-tarjeta guia__lista">
+        <div>
+          <dt><i class="pi pi-building-columns" aria-hidden="true"></i> Transferencia</dt>
+          <dd>Verás las cuentas de tu vendedor dentro del pedido.</dd>
+        </div>
+        <div>
+          <dt><i class="pi pi-money-bill" aria-hidden="true"></i> Efectivo al recibir</dt>
+          <dd>Tu vendedor debe aceptarlo. No está disponible en encomiendas ni en pedidos para otra persona.</dd>
+        </div>
+        <div>
+          <dt><i class="pi pi-arrows-h" aria-hidden="true"></i> Una parte y una parte</dt>
+          <dd>Transfieres una parte y el resto lo pagas en efectivo al recibir, si tu vendedor lo acepta.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <div class="guia__acciones">
+      <a pButton routerLink="/catalogos" [rounded]="true" [fluid]="true">
+        <i class="pi pi-book" aria-hidden="true"></i>
+        Ver las revistas
+      </a>
+      <a pButton routerLink="/preguntar" severity="secondary" [outlined]="true" [rounded]="true" [fluid]="true">
+        <i class="pi pi-comments" aria-hidden="true"></i>
+        Pregúntame por un producto
+      </a>
+    </div>
+  </main>
+</ion-content>
+
+<ion-footer>
+  <app-barra-pestanas />
+</ion-footer>
