@@ -124,3 +124,47 @@ describe('GestorSesion (D-09, D-10, D-16)', () => {
     expect(gestor.actual()).toBeNull();
   });
 });
+
+describe('GestorSesion con varias pestañas (D-203)', () => {
+  const enMinutos = (minutos: number) => new Date(Date.now() + minutos * 60_000).toISOString();
+
+  /** Esta pestaña leyó una sesión y otra pestaña guardó después `guardada`. */
+  async function conOtraPestania(guardada: typeof SESION_DE_PRUEBA) {
+    const api = crearApiFalsa();
+    const almacen = new AlmacenSesionEnMemoria(SESION_DE_PRUEBA);
+    const gestor = new GestorSesion(api, almacen);
+    await gestor.restaurar();
+    almacen.guardada = guardada;
+    return { api, almacen, gestor };
+  }
+
+  it('si otra pestaña ya renovó, usa esa sesión sin gastar otra renovación', async () => {
+    const guardada = { ...SESION_RENOVADA, venceAccesoEn: enMinutos(10) };
+    const { api, gestor } = await conOtraPestania(guardada);
+
+    expect(await gestor.renovar('acceso-1')).toEqual(guardada);
+    expect(gestor.actual()).toEqual(guardada);
+    expect(api.renovar).not.toHaveBeenCalled();
+  });
+
+  it('si la de la otra pestaña también venció, renueva con el token más nuevo', async () => {
+    const guardada = { ...SESION_RENOVADA, venceAccesoEn: enMinutos(-1) };
+    const { api, gestor } = await conOtraPestania(guardada);
+
+    await gestor.renovar('acceso-1');
+
+    expect(api.renovar).toHaveBeenCalledWith(guardada.tokenRenovacion);
+  });
+
+  it('si otra pestaña entró con otra cuenta, esta termina y no borra la de ella', async () => {
+    const guardada = { ...SESION_RENOVADA, usuario: { ...SESION_RENOVADA.usuario, id: 'otra-cuenta' } };
+    const { api, almacen, gestor } = await conOtraPestania(guardada);
+
+    await expect(gestor.renovar('acceso-1')).rejects.toBeInstanceOf(ErrorSesionExpirada);
+    await gestor.borrar();
+
+    expect(gestor.actual()).toBeNull();
+    expect(almacen.guardada).toEqual(guardada);
+    expect(api.renovar).not.toHaveBeenCalled();
+  });
+});

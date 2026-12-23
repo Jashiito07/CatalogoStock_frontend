@@ -126,6 +126,13 @@ export const routes: Routes = [
     loadChildren: () => import('./chatbot/chatbot.routes').then((m) => m.rutasChatbot),
   },
   {
+    // RF-CAT-06 (D-206): los pasos para comprar. Funciona sin conexión.
+    path: 'como-comprar',
+    title: 'Cómo comprar · CatálogoStock',
+    canActivate: [conSesionGuard, correoVerificadoGuard],
+    loadComponent: () => import('./inicio/presentacion/como-comprar.page').then((m) => m.ComoComprarPage),
+  },
+  {
     // FID (D-97, D-101): «Mi fidelidad», el álbum de fichas y el premio.
     path: 'fidelidad',
     title: 'Mi fidelidad · CatálogoStock',

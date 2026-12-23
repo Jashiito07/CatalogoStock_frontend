@@ -7,13 +7,14 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular';
 import { MessageService } from 'primeng/api';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
+import { Checkbox } from 'primeng/checkbox';
 import { InputGroup } from 'primeng/inputgroup';
 import { InputPassword } from 'primeng/inputpassword';
 import { InputText } from 'primeng/inputtext';
@@ -25,6 +26,7 @@ import { CODIGOS_ERROR, ErrorApi } from '../../compartido/dominio/error-api';
 import { LogoComponent } from '../../compartido/presentacion/logo/logo.component';
 import { BotonGoogleComponent } from './boton-google.component';
 import { IniciarSesion } from '../aplicacion/casos-uso/iniciar-sesion.caso-uso';
+import { GestorSesion } from '../aplicacion/gestor-sesion';
 import { ErrorDatosFormulario } from '../dominio/errores';
 import { mensajeDeError, MENSAJES_ERROR } from '../dominio/mensajes-error';
 import { primerNombre } from '../dominio/sesion';
@@ -71,6 +73,7 @@ interface AvisoIngreso {
     RouterLink,
     Card,
     ButtonDirective,
+    Checkbox,
     InputText,
     InputPassword,
     InputGroup,
@@ -100,6 +103,12 @@ export class IngresoPage {
     clave: ['', [reglaDominio((v) => v.length > 0, MENSAJES_VALIDACION.claveIngreso)]],
   });
 
+  private readonly gestor = inject(GestorSesion);
+  /** D-203: la casilla solo existe en el navegador; en Android la sesión siempre se mantiene. */
+  protected readonly eligeDuracion = this.gestor.eligeDuracion;
+  /** Fuera del formulario: también vale para «Continuar con Google». Apagada por defecto. */
+  protected readonly mantener = new FormControl(false, { nonNullable: true });
+
   protected readonly enviando = signal(false);
   protected readonly enviado = signal(false);
   protected readonly claveOculta = signal(true);
@@ -119,6 +128,9 @@ export class IngresoPage {
   private readonly google = inject(RegistroGoogleEnCurso);
 
   constructor() {
+    this.mantener.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((valor) => this.gestor.mantenerSesion(valor));
     // D-183: la cuenta de Google tiene clave propia: se escribe su correo y falta la clave.
     effect(() => {
       const correo = this.google.correoConClave();
@@ -129,6 +141,11 @@ export class IngresoPage {
       this.formulario.reset({ correo, clave: '' });
       this.enviado.set(false);
     });
+  }
+
+  /** Ionic conserva la página: al volver, la casilla visible es la que manda (D-203). */
+  ionViewWillEnter(): void {
+    this.gestor.mantenerSesion(this.mantener.value);
   }
 
   protected errorDe(campo: CampoIngreso): string | null {

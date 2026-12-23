@@ -23,6 +23,11 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
+            "optimization": {
+              "scripts": true,
+              "fonts": true,
+              "styles": { "minify": true, "inlineCritical": false }
+            },
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",

@@ -186,6 +186,7 @@ describe('InicioClientePage: Portada viva (D-188, DEC-138)', { timeout: 30000 },
     expect(acceso?.getAttribute('href')).toBe('/catalogo');
     expect(acceso?.textContent).toContain('5 productos en stock');
     expect(enlaces('#inicio-preguntar')).toEqual(['/preguntar']);
+    expect(enlaces('#inicio-como-comprar')).toEqual(['/como-comprar']);
   });
 
   it('sin productos en stock no lo anuncia', async () => {

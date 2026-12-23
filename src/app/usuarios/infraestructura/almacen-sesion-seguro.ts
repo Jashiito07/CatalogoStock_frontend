@@ -15,6 +15,12 @@ export interface AlmacenTexto {
   borrar(clave: string): Promise<void>;
 }
 
+/** Almacén de texto del navegador: además, decide cuánto dura y ordena a las pestañas (D-203). */
+export interface AlmacenTextoConDuracion extends AlmacenTexto {
+  mantener(valor: boolean): void;
+  enExclusiva<T>(tarea: () => Promise<T>): Promise<T>;
+}
+
 /**
  * Android/iOS: `@aparajita/capacitor-secure-storage` (D-16), cifrado con el Keystore de
  * Android. El prefijo se fija una vez antes de usarlo.
@@ -46,34 +52,68 @@ class AlmacenTextoSeguroNativo implements AlmacenTexto {
   }
 }
 
+/** Lo que se usa de `navigator.locks`; no existe en páginas sin HTTPS. */
+export type Candados = Pick<LockManager, 'request'>;
+
+/** Almacenes del navegador: el de la pestaña y el que comparten todas las pestañas del equipo. */
+export interface AlmacenesNavegador {
+  readonly pestania: Storage;
+  readonly equipo: Storage;
+  readonly candados?: Candados;
+}
+
 /**
- * Navegador (solo desarrollo con `ng serve`): el plugin, en web, usaría `localStorage`,
- * que el contrato prohíbe. Se usa `sessionStorage`: la sesión sobrevive a recargar la
- * página y se pierde al cerrar la pestaña. La app real es el APK.
+ * Navegador: la app web publicada (D-161), que es la que se usa en el iPhone (D-203).
+ *
+ * - Por defecto usa `sessionStorage`: la sesión sobrevive a recargar la página y termina al
+ *   cerrar la pestaña.
+ * - Si el Cliente marca «Mantener mi sesión», usa `localStorage`: sigue abierta en ese equipo
+ *   hasta que la cierre o pasen 7 días sin usarla (D-27).
  */
-export class AlmacenTextoSesionNavegador implements AlmacenTexto {
-  constructor(private readonly almacen: Storage) {}
+export class AlmacenTextoNavegador implements AlmacenTextoConDuracion {
+  private mantenida: boolean;
+
+  constructor(private readonly almacenes: AlmacenesNavegador) {
+    this.mantenida = almacenes.equipo.getItem(PREFIJO_ALMACEN_SEGURO + CLAVE_SESION) !== null;
+  }
+
+  mantener(valor: boolean): void {
+    this.mantenida = valor;
+  }
 
   async leer(clave: string): Promise<string | null> {
-    return this.almacen.getItem(PREFIJO_ALMACEN_SEGURO + clave);
+    const { pestania, equipo } = this.almacenes;
+    return pestania.getItem(PREFIJO_ALMACEN_SEGURO + clave) ?? equipo.getItem(PREFIJO_ALMACEN_SEGURO + clave);
   }
 
   async escribir(clave: string, valor: string): Promise<void> {
-    this.almacen.setItem(PREFIJO_ALMACEN_SEGURO + clave, valor);
+    const { pestania, equipo } = this.almacenes;
+    const [destino, otro] = this.mantenida ? [equipo, pestania] : [pestania, equipo];
+    destino.setItem(PREFIJO_ALMACEN_SEGURO + clave, valor);
+    otro.removeItem(PREFIJO_ALMACEN_SEGURO + clave);
   }
 
   async borrar(clave: string): Promise<void> {
-    this.almacen.removeItem(PREFIJO_ALMACEN_SEGURO + clave);
+    this.mantenida = false;
+    this.almacenes.pestania.removeItem(PREFIJO_ALMACEN_SEGURO + clave);
+    this.almacenes.equipo.removeItem(PREFIJO_ALMACEN_SEGURO + clave);
+  }
+
+  async enExclusiva<T>(tarea: () => Promise<T>): Promise<T> {
+    const { candados } = this.almacenes;
+    return candados ? candados.request(PREFIJO_ALMACEN_SEGURO + CLAVE_SESION, tarea) : tarea();
   }
 }
 
 export function crearAlmacenTexto(
   esNativo = Capacitor.isNativePlatform(),
-  almacenNavegador: () => Storage = () => sessionStorage,
-): AlmacenTexto {
-  return esNativo
-    ? new AlmacenTextoSeguroNativo()
-    : new AlmacenTextoSesionNavegador(almacenNavegador());
+  almacenesNavegador: () => AlmacenesNavegador = () => ({
+    pestania: sessionStorage,
+    equipo: localStorage,
+    candados: (navigator as Partial<Navigator>).locks,
+  }),
+): AlmacenTexto | AlmacenTextoConDuracion {
+  return esNativo ? new AlmacenTextoSeguroNativo() : new AlmacenTextoNavegador(almacenesNavegador());
 }
 
 /**
@@ -81,7 +121,21 @@ export function crearAlmacenTexto(
  * está dañada, la descarta.
  */
 export class AlmacenSesionSeguro implements AlmacenSesion {
-  constructor(private readonly almacen: AlmacenTexto = crearAlmacenTexto()) {}
+  private readonly conDuracion: AlmacenTextoConDuracion | null;
+  readonly eligeDuracion: boolean;
+
+  constructor(private readonly almacen: AlmacenTexto | AlmacenTextoConDuracion = crearAlmacenTexto()) {
+    this.conDuracion = 'mantener' in almacen ? almacen : null;
+    this.eligeDuracion = this.conDuracion !== null;
+  }
+
+  mantener(valor: boolean): void {
+    this.conDuracion?.mantener(valor);
+  }
+
+  enExclusiva<T>(tarea: () => Promise<T>): Promise<T> {
+    return this.conDuracion ? this.conDuracion.enExclusiva(tarea) : tarea();
+  }
 
   async leer(): Promise<Sesion | null> {
     const texto = await this.almacen.leer(CLAVE_SESION);

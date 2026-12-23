@@ -72,6 +72,23 @@
           </a>
         </div>
 
+        @if (eligeDuracion) {
+          <!-- D-203: apagada por defecto, para no dejar la cuenta abierta en un equipo prestado. -->
+          <div class="cs-campo">
+            <div class="cs-casilla">
+              <p-checkbox
+                inputId="ingreso-mantener"
+                [formControl]="mantener"
+                [binary]="true"
+              />
+              <label for="ingreso-mantener">Mantener mi sesión</label>
+            </div>
+            <p class="cs-ayuda">
+              Sigues dentro aunque cierres la página. No la marques en un equipo prestado.
+            </p>
+          </div>
+        }
+
         @if (errorGeneral(); as mensaje) {
           <p-message id="ingreso-error" tabindex="-1" severity="error" role="alert">
             <div class="ingreso__error">
