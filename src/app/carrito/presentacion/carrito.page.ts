@@ -16,6 +16,14 @@ import { Textarea } from 'primeng/textarea';
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
 import { Destinatario, erroresDestinatario, limpiarDestinatario, LINEAS_MAXIMAS } from '../../pedidos/dominio/pedido';
+import {
+  costoDeEntrega,
+  ENTREGA_VACIA,
+  erroresEntrega,
+  FormularioEntrega,
+  limpiarEntrega,
+  TipoEntrega,
+} from '../../pedidos/dominio/entrega';
 import { PedidosEnPantalla } from '../../pedidos/presentacion/pedidos-en-pantalla';
 import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
 import { descuentoEstimado, textoPremio, UnidadesConPrecio } from '../../fidelidad/dominio/fidelidad';
@@ -25,6 +33,7 @@ import { descuentoPromociones, LineaParaPromocion, origenDeEncargo } from '../do
 import { PromocionExplicadaComponent } from './promocion-explicada.component';
 import { AgregarPorCodigoComponent } from './agregar-por-codigo.component';
 import { CarritoEnPantalla } from './carrito-en-pantalla';
+import { EstadoDelivery } from './estado-delivery';
 import { recargarAlActualizarCatalogo } from './recargar-al-actualizar-catalogo';
 import { AVISO_POR_ENCARGO, NOTA_DOS_POR_UNO } from '../../catalogos/dominio/codigo-encargo';
 import { aVistaEncargo, aVistaLinea, enDolares, VistaEncargo, VistaLinea } from './vista-carrito';
@@ -127,7 +136,7 @@ export class CarritoPage {
   private readonly totalConPromocion = computed(() =>
     this.carrito.total().restarHastaCero(this.descuentoPromocionEstimado()),
   );
-  protected readonly total = computed(() => enDolares(this.totalConPromocion()));
+  protected readonly total = computed(() => enDolares(this.totalConPromocion().sumar(this.costoEntrega())));
   protected readonly vacio = computed(() => this.lineas().length === 0 && this.encargos().length === 0);
   protected readonly avisoPorEncargo = AVISO_POR_ENCARGO;
   /** APP-02: productos distintos que sobran para el límite del servidor; 0 si cabe todo. */
@@ -149,7 +158,7 @@ export class CarritoPage {
   private readonly gestorSesion = inject(GestorSesion);
   /** D-184: entregas solo en Ecuador. */
   protected readonly celularDeOtroPais = signal(false);
-  protected readonly opcionesEntrega = [
+  protected readonly opcionesQuienRecibe = [
     { etiqueta: 'Yo', valor: false },
     { etiqueta: 'Otra persona', valor: true },
   ];
@@ -159,6 +168,38 @@ export class CarritoPage {
   protected readonly errorRecibe = computed(() =>
     this.paraOtra() && this.revisarRecibe() ? erroresDestinatario(this.recibe()) : null,
   );
+
+  /** D-195: se elige siempre; no hay una marcada para no cobrar un delivery sin querer. */
+  protected readonly estadoDelivery = inject(EstadoDelivery);
+  protected readonly entrega = signal<FormularioEntrega>(ENTREGA_VACIA);
+  protected readonly opcionesEntrega: { etiqueta: string; valor: TipoEntrega }[] = [
+    { etiqueta: 'Retiro', valor: 'RETIRO' },
+    { etiqueta: 'Delivery', valor: 'DELIVERY' },
+    { etiqueta: 'Encomienda', valor: 'ENCOMIENDA' },
+  ];
+  protected readonly opcionesDireccion = [
+    { etiqueta: 'Escribir dirección', valor: false },
+    { etiqueta: 'Enviar ubicación', valor: true },
+  ];
+  protected readonly costoEntrega = computed(() => costoDeEntrega(this.entrega().tipo, this.estadoDelivery.delivery()));
+  protected readonly costoDelivery = computed(() => `$${this.estadoDelivery.delivery().costo}`);
+  protected readonly ciudadDelivery = computed(() => this.estadoDelivery.delivery().ciudad);
+  private readonly revisarEntrega = signal(false);
+  protected readonly errorEntrega = computed(() =>
+    this.revisarEntrega()
+      ? erroresEntrega(this.entrega(), this.estadoDelivery.delivery(), this.paraOtra() ? this.recibe().ciudad : null)
+      : null,
+  );
+
+  protected cambiarEntrega(cambio: Partial<FormularioEntrega>): void {
+    this.entrega.update((actual) => ({ ...actual, ...cambio }));
+  }
+
+  /** Al elegir encomienda para otra persona, el destino empieza con la ciudad que ya escribió. */
+  protected elegirEntrega(tipo: TipoEntrega): void {
+    const destino = this.entrega().destino || (this.paraOtra() ? this.recibe().ciudad : '');
+    this.cambiarEntrega({ tipo, ...(tipo === 'ENCOMIENDA' ? { destino } : {}) });
+  }
 
   protected cambiarRecibe(cambio: Partial<Destinatario>): void {
     this.recibe.update((actual) => ({ ...actual, ...cambio }));
@@ -171,6 +212,7 @@ export class CarritoPage {
     this.celularDeOtroPais.set(!(this.gestorSesion.actual()?.usuario.telefono ?? '+593').startsWith('+593'));
     void this.carrito.recargar();
     void this.fidelidad.cargar();
+    void this.estadoDelivery.cargar();
   }
 
   /** FID (D-99): con un premio disponible, el Cliente elige usarlo o guardarlo para después. */
@@ -199,7 +241,7 @@ export class CarritoPage {
   protected readonly ahorro = computed(() => enDolares(this.ahorroEstimado()));
   protected readonly totalConPremio = computed(() =>
     // D-137: primero la promoción y luego el premio (calculado sobre el precio completo, D-100).
-    enDolares(this.totalConPromocion().restarHastaCero(this.ahorroEstimado())),
+    enDolares(this.totalConPromocion().restarHastaCero(this.ahorroEstimado()).sumar(this.costoEntrega())),
   );
 
   protected textoUnidades(unidades: number): string {
@@ -282,11 +324,21 @@ export class CarritoPage {
   /** RF-PED-01: confirma y crea el pedido con lo disponible del carrito (D-95). */
   protected confirmarCrearPedido(): void {
     this.revisarRecibe.set(true);
+    this.revisarEntrega.set(true);
     if (this.errorRecibe() !== null) {
       this.mensajes.add({
         severity: 'warn',
         summary: 'Faltan datos de quien recibe',
         detail: 'Completa su nombre, su celular de Ecuador y la ciudad.',
+        life: 5000,
+      });
+      return;
+    }
+    if (this.errorEntrega() !== null) {
+      this.mensajes.add({
+        severity: 'warn',
+        summary: 'Falta cómo recibes tu pedido',
+        detail: Object.values(this.errorEntrega() ?? {})[0],
         life: 5000,
       });
       return;
@@ -308,17 +360,21 @@ export class CarritoPage {
   private async crearPedido(): Promise<void> {
     if (this.creando()) return;
     this.creando.set(true);
+    const elegida = limpiarEntrega(this.entrega());
     try {
       const enLinea = await this.conectividad.estaConectado().catch(() => false);
       const pedido = await this.pedidos.crear(
         this.nota(),
         this.aplicaPremio(),
         this.paraOtra() ? limpiarDestinatario(this.recibe()) : null,
+        elegida === null ? null : { elegida, costo: this.costoEntrega() },
       );
       this.nota.set('');
       this.paraOtra.set(false);
       this.recibe.set({ nombre: '', telefono: '', ciudad: '' });
       this.revisarRecibe.set(false);
+      this.entrega.set(ENTREGA_VACIA);
+      this.revisarEntrega.set(false);
       // El premio queda reservado (o no) al llegar al servidor: el álbum se vuelve a consultar.
       void this.fidelidad.cargar();
       this.mensajes.add(

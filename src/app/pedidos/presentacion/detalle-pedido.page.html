@@ -140,6 +140,7 @@
               [estado]="oficial.estado"
               [enRevision]="oficial.enRevision"
               [paraOtraPersona]="oficial.destinatario !== undefined && oficial.destinatario !== null"
+              [porEncomienda]="oficial.entrega?.tipo === 'ENCOMIENDA'"
               (cambiado)="alCambiarPago()"
             />
           </section>
@@ -165,10 +166,40 @@
             }
           </div>
         }
+        @if (pedido.entrega?.delivery; as delivery) {
+          <!-- D-195: el descuento no se aplica al delivery. -->
+          <div class="pedidos__fila" data-prueba="delivery-pedido">
+            <span><i class="pi pi-truck" aria-hidden="true"></i> Delivery</span>
+            <strong class="cs-cifra">{{ delivery }}</strong>
+          </div>
+        }
         <div class="pedidos__fila pedidos__total">
           <span>Total</span>
           <strong class="cs-cifra" data-prueba="total-pedido">{{ pedido.total }}</strong>
         </div>
+        @if (pedido.entrega; as entrega) {
+          <p class="cs-ayuda" data-prueba="entrega-pedido"><i class="pi pi-map-marker" aria-hidden="true"></i> {{ entrega.texto }}</p>
+          @if (entrega.encomienda; as encomienda) {
+            <p-message severity="info" icon="pi pi-box" size="small" data-prueba="encomienda-pedido">{{ encomienda }}</p-message>
+          }
+          @if (entrega.faltaUbicacion) {
+            <button
+              pButton
+              type="button"
+              id="pedido-ubicacion"
+              severity="success"
+              [outlined]="true"
+              [rounded]="true"
+              [fluid]="true"
+              [loading]="abriendoWhatsapp()"
+              (click)="enviarUbicacion()"
+            >
+              <i class="pi pi-map-marker" aria-hidden="true"></i>
+              Enviar mi ubicación por WhatsApp
+            </button>
+            <p class="cs-ayuda">Se abre el chat de tu vendedor. Allí toca «+» o el clip y elige «Ubicación».</p>
+          }
+        }
         @if (pedido.recibe; as recibe) {
           <p class="cs-ayuda" data-prueba="recibe-pedido"><i class="pi pi-gift" aria-hidden="true"></i> Lo recibe: {{ recibe }}</p>
         }

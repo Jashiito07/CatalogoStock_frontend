@@ -86,7 +86,7 @@
 }
 
 .portada__puntos {
-  --p-carousel-indicator-width: 1.25rem;
+  --p-carousel-indicator-width: 1rem;
   --p-carousel-indicator-height: 0.4rem;
   --p-carousel-indicator-border-radius: var(--cs-radio-pildora);
   --p-carousel-indicator-background: var(--cs-borde-pedir);
@@ -98,7 +98,7 @@
   bottom: 1.1rem;
   left: var(--cs-espacio-4);
   display: flex;
-  gap: var(--cs-espacio-2);
+  gap: var(--cs-espacio-1); // 10 puntos y la pausa caben en 320 px
 }
 
 .portada__pausa {

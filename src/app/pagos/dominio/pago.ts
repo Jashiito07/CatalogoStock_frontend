@@ -3,12 +3,14 @@
  * puro. **El servidor decide:** un comprobante nunca confirma un pago (RN-01); estas validaciones
  * solo evitan enviar algo que el servidor va a rechazar.
  */
+import { Dinero } from '../../compartido/dominio/dinero';
 import type { EstadoPedido } from '../../pedidos/dominio/pedido';
 
 export type TipoCuenta = 'AHORROS' | 'CORRIENTE';
 export type EstadoPago = 'EN_REVISION' | 'CONFIRMADO' | 'RECHAZADO';
 
-export type MetodoPago = 'TRANSFERENCIA' | 'EFECTIVO';
+/** D-196: `MIXTO` es una parte por transferencia y el resto en efectivo. */
+export type MetodoPago = 'TRANSFERENCIA' | 'EFECTIVO' | 'MIXTO';
 
 /** D-194: qué parece la imagen según el servidor. Solo sirve para avisar. */
 export type LecturaComprobante = 'PARECE' | 'NO_PARECE' | 'SIN_LEER';
@@ -37,6 +39,10 @@ export interface PagoServidor {
   readonly metodo: MetodoPago;
   readonly estado: EstadoPago;
   readonly monto: string;
+  /** D-196: el resto en efectivo de un pago mixto; `null` o ausente en los demás. */
+  readonly montoEfectivo?: string | null;
+  /** D-196: lo que se devuelve al cancelar; ausente en un servidor anterior. */
+  readonly montoRecibido?: string;
   readonly totalPedido: string;
   readonly montoCoincide: boolean;
   readonly fecha: string;
@@ -67,6 +73,8 @@ export interface DatosRegistroPago {
   readonly referencia: string;
   readonly comprobante: Blob;
   readonly nombreComprobante: string;
+  /** D-196: transfiere `monto` y paga el resto en efectivo. */
+  readonly mixto?: boolean;
 }
 
 /**
@@ -113,6 +121,7 @@ export const MENSAJE_COMPROBANTE_FALTA = 'Adjunta la foto o el PDF del comproban
 export const MENSAJE_COMPROBANTE_TIPO = 'El comprobante debe ser una foto JPG o PNG, o un PDF.';
 export const MENSAJE_COMPROBANTE_TAMANIO = 'El comprobante no puede superar los 5 MB.';
 export const MENSAJE_MONTO = 'Escribe el monto transferido, por ejemplo 25.50.';
+export const MENSAJE_PARTE = 'Escribe menos que el total: el resto lo pagas en efectivo.';
 export const MENSAJE_REFERENCIA = 'La referencia lleva de 3 a 40 letras, números, - o /. Si no la tienes, déjala vacía.';
 export const MENSAJE_FECHA = 'Elige la fecha de la transferencia (no puede ser futura).';
 
@@ -130,6 +139,13 @@ export function normalizarMonto(texto: string): string | null {
   const [enteros = '0', decimales = ''] = limpio.split('.');
   const normalizado = `${Number(enteros)}.${decimales.padEnd(2, '0')}`;
   return normalizado === '0.00' ? null : normalizado;
+}
+
+/** D-196: lo que queda en efectivo («4.00»), o `null` si la parte transferida no es menor que el total. */
+export function restoEnEfectivo(total: string, transferido: string | null): string | null {
+  if (transferido === null) return null;
+  const resto = Dinero.desdeTexto(total).restarHastaCero(Dinero.desdeTexto(transferido));
+  return resto.esCero() ? null : resto.aTexto();
 }
 
 /** D-193: es opcional. */
@@ -150,6 +166,11 @@ export function etiquetaTipoCuenta(tipo: TipoCuenta): string {
   return tipo === 'AHORROS' ? 'Ahorros' : 'Corriente';
 }
 
+/** «$25.00», o «$6.00 + $4.00 en efectivo» en un pago mixto (D-196). */
+export function montosPago(pago: PagoServidor): string {
+  return pago.montoEfectivo ? `$${pago.monto} + $${pago.montoEfectivo} en efectivo` : `$${pago.monto}`;
+}
+
 /** «Ref. 0012345», «Sin referencia» o «En efectivo». */
 export function detallePago(pago: PagoServidor): string {
   if (pago.metodo === 'EFECTIVO') return 'En efectivo';
@@ -163,7 +184,7 @@ const ETIQUETAS_ESTADO_PAGO: Readonly<Record<EstadoPago, string>> = {
 };
 
 export function etiquetaEstadoPago(pago: PagoServidor): string {
-  if (pago.porCobrar === true) return 'Pagas al recibir';
+  if (pago.porCobrar === true) return pago.metodo === 'MIXTO' ? 'Falta el efectivo' : 'Pagas al recibir';
   return ETIQUETAS_ESTADO_PAGO[pago.estado] ?? pago.estado;
 }
 
@@ -192,7 +213,7 @@ export function esPagoServidor(valor: unknown): valor is PagoServidor {
   return (
     esTexto(p['id']) &&
     esTexto(p['pedidoId']) &&
-    (efectivo || p['metodo'] === 'TRANSFERENCIA') &&
+    (efectivo || p['metodo'] === 'TRANSFERENCIA' || (p['metodo'] === 'MIXTO' && esTexto(p['montoEfectivo']))) &&
     (p['estado'] === 'EN_REVISION' || p['estado'] === 'CONFIRMADO' || p['estado'] === 'RECHAZADO') &&
     esTexto(p['monto']) &&
     esTexto(p['totalPedido']) &&

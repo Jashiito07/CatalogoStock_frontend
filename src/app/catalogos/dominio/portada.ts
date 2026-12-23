@@ -76,18 +76,19 @@ function candidatasDe(codigos: readonly CodigoEncargo[]): OfertaPortada[] {
 
 /**
  * Las ofertas de hoy: una por página, de mayor descuento, alternando las revistas en el orden de
- * `catalogos`. Con otro `dia` (número entero) empieza en otra oferta.
+ * `catalogos`. Con otro `dia` (número entero) empieza en otra oferta. `usadas`: las que ya salen en otro sitio.
  */
 export function ofertasDelDia(
   codigos: readonly CodigoEncargo[],
   catalogos: readonly string[],
   dia: number,
   maximo: number,
+  usadas: ReadonlySet<string> = new Set(),
 ): OfertaPortada[] {
   const listas = catalogos.map((id) => {
     const lista = candidatasDe(codigos.filter((c) => c.catalogoId === id));
     const inicio = lista.length === 0 ? 0 : (Math.abs(Math.trunc(dia)) * PASO_DIARIO) % lista.length;
-    return [...lista.slice(inicio), ...lista.slice(0, inicio)];
+    return [...lista.slice(inicio), ...lista.slice(0, inicio)].filter((o) => !usadas.has(o.id));
   });
   const elegidas: OfertaPortada[] = [];
   const mayor = Math.max(0, ...listas.map((l) => l.length));

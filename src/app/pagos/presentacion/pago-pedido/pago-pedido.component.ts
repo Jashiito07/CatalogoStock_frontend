@@ -7,6 +7,7 @@ import { Card } from 'primeng/card';
 import { FileSelectEvent, FileUpload } from 'primeng/fileupload';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
+import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
 
 import { REDUCTOR_IMAGEN } from '../../../compartido/compartido.providers';
@@ -23,9 +24,12 @@ import {
   etiquetaTipoCuenta,
   hoyEnEcuador,
   MENSAJE_MONTO,
+  MENSAJE_PARTE,
   MetodoPago,
+  montosPago,
   normalizarMonto,
   PagoServidor,
+  restoEnEfectivo,
   RevisionComprobante,
   TAMANIO_MAXIMO_COMPROBANTE,
   validarComprobante,
@@ -67,7 +71,7 @@ function formatear(texto: string): string {
  */
 @Component({
   selector: 'app-pago-pedido',
-  imports: [NgTemplateOutlet, FormsModule, ButtonDirective, Card, FileUpload, InputText, Message, Tag],
+  imports: [NgTemplateOutlet, FormsModule, ButtonDirective, Card, FileUpload, InputText, Message, SelectButton, Tag],
   templateUrl: './pago-pedido.component.html',
   styleUrl: './pago-pedido.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -84,8 +88,10 @@ export class PagoPedidoComponent {
   readonly idPedido = input.required<string | null>();
   readonly estado = input.required<EstadoPedido>();
   readonly enRevision = input(false);
-  /** D-192: lo que es para otra persona solo se paga por transferencia. */
+  /** D-192: lo que es para otra persona no se paga todo en efectivo. */
   readonly paraOtraPersona = input(false);
+  /** D-198: tampoco lo que va por encomienda. */
+  readonly porEncomienda = input(false);
   /** Avisa que el estado del pedido cambió en el servidor (la pantalla sincroniza). */
   readonly cambiado = output<void>();
 
@@ -94,6 +100,7 @@ export class PagoPedidoComponent {
   protected readonly etiquetaTipo = etiquetaTipoCuenta;
   protected readonly etiquetaEstado = etiquetaEstadoPago;
   protected readonly detallePago = detallePago;
+  protected readonly montosPago = montosPago;
   protected readonly formatear = formatear;
 
   protected readonly etapa = computed(() => etapaPago(this.estado(), this.enRevision()));
@@ -107,8 +114,26 @@ export class PagoPedidoComponent {
 
   /** D-191: tras un «Pedir transferencia» del Vendedor ya no se ofrece el efectivo. */
   protected readonly puedeEfectivo = computed(
-    () => !this.paraOtraPersona() && !(this.etapa() === 'RECHAZADO' && this.ultimo()?.metodo === 'EFECTIVO'),
+    () => !this.paraOtraPersona() && !this.porEncomienda() && !(this.etapa() === 'RECHAZADO' && this.ultimo()?.metodo === 'EFECTIVO'),
   );
+
+  /** D-196: transfiere una parte y paga el resto en efectivo. */
+  protected readonly mixto = signal(false);
+  protected readonly opcionesParte = [
+    { etiqueta: 'Todo', valor: false },
+    { etiqueta: 'Una parte', valor: true },
+  ];
+  protected readonly resto = computed(() => {
+    const total = this.total();
+    return total === null ? null : restoEnEfectivo(total, normalizarMonto(this.monto()));
+  });
+
+  /** El monto ya escrito solo sirve para la opción en que se escribió. */
+  protected elegirParte(mixto: boolean): void {
+    this.mixto.set(mixto);
+    this.monto.set(mixto ? '' : (this.total() ?? ''));
+    this.errores.update((e) => ({ ...e, monto: null }));
+  }
 
   /** El aviso del paso actual (uno solo, que cambia de texto). */
   protected readonly aviso = computed<AvisoPago | null>(() => {
@@ -129,6 +154,15 @@ export class PagoPedidoComponent {
             icono: 'pi pi-hourglass',
             prueba: 'pago-efectivo-esperando',
             texto: `Elegiste pagar ${formatear(ultimo.monto)} en efectivo al recibir tu pedido. Esperando que tu vendedor lo acepte.`,
+            detalle: null,
+          };
+        }
+        if (ultimo?.metodo === 'MIXTO') {
+          return {
+            severidad: 'info',
+            icono: 'pi pi-hourglass',
+            prueba: 'pago-verificando',
+            texto: `Recibimos tu comprobante de ${formatear(ultimo.monto)}. Tu vendedor confirmará que llegó y si acepta los ${formatear(ultimo.montoEfectivo ?? '0')} que faltan en efectivo.`,
             detalle: null,
           };
         }
@@ -198,6 +232,17 @@ export class PagoPedidoComponent {
 
   private avisoPagado(pago: PagoServidor | null): AvisoPago {
     const base = { severidad: 'success', icono: 'pi pi-check-circle', prueba: 'pago-confirmado', detalle: null } as const;
+    if (pago?.metodo === 'MIXTO') {
+      const [parte, resto] = [formatear(pago.monto), formatear(pago.montoEfectivo ?? '0')];
+      return pago.porCobrar === true
+        ? {
+            ...base,
+            icono: 'pi pi-money-bill',
+            prueba: 'pago-efectivo-aceptado',
+            texto: `Tu vendedor confirmó tu transferencia de ${parte} y aceptó el resto en efectivo. Ten listos ${resto}.`,
+          }
+        : { ...base, texto: `Tu vendedor recibió ${parte} por transferencia y ${resto} en efectivo.` };
+    }
     if (pago?.metodo !== 'EFECTIVO') {
       return { ...base, texto: pago === null ? 'Tu vendedor ya aceptó el pago de este pedido.' : 'Tu vendedor confirmó el pago.' };
     }
@@ -215,7 +260,7 @@ export class PagoPedidoComponent {
   private avisoDevolucion(): AvisoPago | null {
     const pago = this.devolucion();
     if (pago === null) return null;
-    const monto = formatear(pago.monto);
+    const monto = formatear(pago.montoRecibido ?? pago.monto);
     const base = { prueba: 'pago-devolucion', detalle: null };
     switch (pago.devolucion) {
       case 'PENDIENTE':
@@ -257,7 +302,7 @@ export class PagoPedidoComponent {
       if (datos !== null) {
         this.cuentas.set(datos.cuentas);
         this.total.set(datos.total);
-        if (this.monto() === '') this.monto.set(datos.total);
+        if (this.monto() === '' && !this.mixto()) this.monto.set(datos.total);
       }
     } catch (error) {
       this.error.set(mensajeDeErrorDePago(error));
@@ -267,9 +312,10 @@ export class PagoPedidoComponent {
   }
 
   /** RF-PAG-01 / CA-24 (y PA-05 al reintentar): Pendiente de pago con las cuentas del Vendedor. */
-  protected pagarPorTransferencia(): Promise<void> {
-    return this.elegir('TRANSFERENCIA', async (id) => {
+  protected pagarPorTransferencia(mixto = false): Promise<void> {
+    return this.elegir(mixto ? 'MIXTO' : 'TRANSFERENCIA', async (id) => {
       this.cuentas.set(await this.gestion.elegirTransferencia(id));
+      this.mixto.set(mixto);
       this.monto.set('');
     });
   }
@@ -347,7 +393,7 @@ export class PagoPedidoComponent {
     const monto = normalizarMonto(this.monto());
     const archivo = this.archivo();
     const errores: ErroresFormulario = {
-      monto: monto === null ? MENSAJE_MONTO : null,
+      monto: monto === null ? MENSAJE_MONTO : this.mixto() && this.resto() === null ? MENSAJE_PARTE : null,
       fecha: validarFecha(this.fecha(), new Date()),
       referencia: validarReferencia(this.referencia()),
       comprobante: validarComprobante(archivo),
@@ -363,6 +409,7 @@ export class PagoPedidoComponent {
         referencia: this.referencia().trim(),
         comprobante: archivo,
         nombreComprobante: archivo.name,
+        mixto: this.mixto(),
       });
       this.pagos.update((pagos) => [pago, ...pagos.filter((p) => p.id !== pago.id)]);
       this.quitarArchivo();

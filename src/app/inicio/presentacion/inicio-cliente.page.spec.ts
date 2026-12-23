@@ -120,10 +120,10 @@ describe('InicioClientePage: Portada viva (D-188, DEC-138)', { timeout: 30000 },
     guardadas = [];
     total = 5;
     api = crearApiCatalogosFalsa([YANBAL, LEONISA], {
-      [ID_YANBAL]: [1, 2, 3, 4, 5].map((i) => oferta(i)),
-      [ID_LEONISA]: [oferta(6), oferta(7)],
+      [ID_YANBAL]: Array.from({ length: 12 }, (_, i) => oferta(i + 1)),
+      [ID_LEONISA]: [oferta(13), oferta(14)],
     });
-    api.listarPaginas.mockImplementation(async (id) => indicePaginas(id, 9));
+    api.listarPaginas.mockImplementation(async (id) => indicePaginas(id, 14));
   });
 
   afterEach(() => {
@@ -142,23 +142,30 @@ describe('InicioClientePage: Portada viva (D-188, DEC-138)', { timeout: 30000 },
     const conOferta = elemento.querySelector('[data-prueba="lamina-oferta"]');
     expect(conOferta?.textContent).toContain('50 % dscto.');
     expect(conOferta?.textContent).toContain('Verlo por $20.00');
-    expect(conOferta?.querySelector('a')?.getAttribute('href')).toMatch(/\/revista\?pagina=\d$/);
+    expect(conOferta?.querySelector('a')?.getAttribute('href')).toMatch(/\/revista\?pagina=\d+$/);
   });
 
   it('debajo van las ofertas de la campaña, sin repetir las de la portada', async () => {
     await abrir();
     const portada = textos('[data-prueba="lamina-oferta"] h2');
     const lista = textos('.oferta__nombre');
-    expect(portada).toHaveLength(2);
-    expect(lista).toHaveLength(5);
+    expect(portada).toHaveLength(8);
+    expect(lista).toHaveLength(6);
     expect(lista.some((n) => portada.includes(n))).toBe(false);
     expect(elemento.querySelector('.oferta')?.textContent).toContain('$40.00');
+  });
+
+  it('D-199: la portada pasa 10 fotos: la tapa de cada revista y el resto ofertas', async () => {
+    await abrir();
+    expect(elemento.querySelectorAll('.lamina')).toHaveLength(10);
+    expect(elemento.querySelectorAll('.portada__puntos button')).toHaveLength(10);
+    expect(textos('[data-prueba="lamina-revista"] h2')).toHaveLength(2);
   });
 
   it('DEC-140: de Leonisa la portada solo lleva la tapa; sus ofertas van en la fila', async () => {
     await abrir();
     const destinos = enlaces('[data-prueba="lamina-oferta"] a');
-    expect(destinos).toHaveLength(2);
+    expect(destinos).toHaveLength(8);
     expect(destinos.every((d) => d?.includes(ID_YANBAL))).toBe(true);
     expect(textos('[data-prueba="lamina-revista"] h2')).toContain('Colección 5');
     expect(textos('.oferta__marca')).toContain('Leonisa');

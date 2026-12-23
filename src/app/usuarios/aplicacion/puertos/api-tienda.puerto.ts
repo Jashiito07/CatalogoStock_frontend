@@ -10,4 +10,6 @@ export interface ApiTienda {
    * o la tienda no está configurada (D-142: entonces el Cliente elige el contacto).
    */
   whatsapp(): Promise<string | null>;
+  /** D-195: costo del delivery y ciudad donde se hace. `null` si la tienda no está configurada. */
+  delivery(): Promise<{ readonly costo: string; readonly ciudad: string | null } | null>;
 }

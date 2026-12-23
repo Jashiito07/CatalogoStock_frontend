@@ -74,6 +74,7 @@ export class ApiPagosHttp implements ApiPagos {
   async registrar(idPedido: string, idCambio: string, datos: DatosRegistroPago): Promise<PagoServidor> {
     const formulario = new FormData();
     formulario.append('idCambio', idCambio);
+    if (datos.mixto) formulario.append('metodo', 'MIXTO');
     formulario.append('monto', datos.monto);
     formulario.append('fecha', datos.fecha);
     formulario.append('referencia', datos.referencia);
