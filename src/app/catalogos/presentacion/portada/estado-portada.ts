@@ -16,8 +16,9 @@ export interface LaminaPortada {
 
 export type CargaPortada = 'cargando' | 'lista' | 'vacia' | 'sinConexion' | 'error';
 
-/** Láminas con oferta en la portada y tarjetas en «Ofertas de la campaña». */
-export const OFERTAS_EN_PORTADA = 2;
+/** Fotos que pasan en la portada, contando la tapa de cada revista (Jhon, 2026-12-22). */
+export const LAMINAS_EN_PORTADA = 10;
+/** Tarjetas en «Ofertas de la campaña». */
 export const OFERTAS_EN_LISTA = 6;
 /** Con un índice más viejo que esto se vuelve a descargar al abrir Inicio. */
 export const VIGENCIA_INDICE_MS = 60 * 60 * 1000;
@@ -138,13 +139,13 @@ export class EstadoPortada {
     try {
       this.leidoEn = await this.indice.actualizadoEn();
       const codigos = await this.indice.todos();
-      const elegir = (revistas: readonly ElementoCatalogo[], maximo: number) =>
-        ofertasDelDia(codigos, revistas.map((r) => r.id), diaDeHoy(), maximo);
-      enPortada = elegir(this.revistas.filter((r) => anunciaEnPortada(r.marca.nombre)), OFERTAS_EN_PORTADA);
-      const usadas = new Set(enPortada.map((o) => o.id));
-      enLista = elegir(this.revistas, OFERTAS_EN_PORTADA + OFERTAS_EN_LISTA)
-        .filter((o) => !usadas.has(o.id))
-        .slice(0, OFERTAS_EN_LISTA);
+      const elegir = (revistas: readonly ElementoCatalogo[], maximo: number, usadas?: ReadonlySet<string>) =>
+        ofertasDelDia(codigos, revistas.map((r) => r.id), diaDeHoy(), maximo, usadas);
+      enPortada = elegir(
+        this.revistas.filter((r) => anunciaEnPortada(r.marca.nombre)),
+        Math.max(0, LAMINAS_EN_PORTADA - this.revistas.length),
+      );
+      enLista = elegir(this.revistas, OFERTAS_EN_LISTA, new Set(enPortada.map((o) => o.id)));
     } catch {
       // Sin códigos guardados se ven las tapas de las revistas.
     }
