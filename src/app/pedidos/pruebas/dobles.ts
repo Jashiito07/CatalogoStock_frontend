@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 
+import { SentenciaSql } from '../../compartido/aplicacion/puertos/base-datos-local.puerto';
 import { ApiPedidos, PedidoEnCola, RepositorioPedidosLocales } from '../aplicacion/puertos/pedidos.puertos';
 import { PedidoApp, PedidoServidor, SolicitudPedido } from '../dominio/pedido';
 
@@ -13,6 +14,9 @@ interface Fila {
 /** Repositorio en memoria con el mismo comportamiento que SQLite (por cuenta, D-89). */
 export class RepositorioPedidosEnMemoria implements RepositorioPedidosLocales {
   readonly filas = new Map<string, Fila[]>();
+
+  /** Lo que se ejecuta en la misma transacción que guarda el pedido (APP-05). */
+  constructor(private readonly aplicar: (sentencias: readonly SentenciaSql[]) => Promise<void> = async () => undefined) {}
 
   private de(usuarioId: string): Fila[] {
     const lista = this.filas.get(usuarioId) ?? [];
@@ -30,14 +34,27 @@ export class RepositorioPedidosEnMemoria implements RepositorioPedidosLocales {
     return this.de(usuarioId).find((f) => f.pedido.clave === clave || f.pedido.idServidor === clave)?.pedido ?? null;
   }
 
-  async guardarNuevo(usuarioId: string, pedido: PedidoApp, solicitud: SolicitudPedido): Promise<void> {
+  async guardarNuevo(usuarioId: string, pedido: PedidoApp, solicitud: SolicitudPedido, ademas: readonly SentenciaSql[]): Promise<void> {
+    await this.aplicar(ademas);
     this.de(usuarioId).push({ pedido, solicitud });
+  }
+
+  async solicitud(usuarioId: string, clave: string): Promise<SolicitudPedido | null> {
+    return this.de(usuarioId).find((f) => f.pedido.clave === clave)?.solicitud ?? null;
+  }
+
+  async marcarPorCancelar(usuarioId: string, clave: string): Promise<void> {
+    this.actualizar(usuarioId, clave, (f) => ({ ...f, pedido: { ...f.pedido, cancelacionPendiente: true } }));
   }
 
   async pendientes(usuarioId: string): Promise<PedidoEnCola[]> {
     return this.de(usuarioId)
       .filter((f) => f.pedido.envio === 'PENDIENTE' && f.solicitud !== null)
-      .map((f) => ({ clave: f.pedido.clave, solicitud: f.solicitud as SolicitudPedido }));
+      .map((f) => ({
+        clave: f.pedido.clave,
+        solicitud: f.solicitud as SolicitudPedido,
+        cancelar: f.pedido.cancelacionPendiente === true,
+      }));
   }
 
   private actualizar(usuarioId: string, clave: string, cambio: (f: Fila) => Fila): void {

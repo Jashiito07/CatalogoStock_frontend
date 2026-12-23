@@ -1,3 +1,4 @@
+import { SentenciaSql } from '../../compartido/aplicacion/puertos/base-datos-local.puerto';
 import { Conectividad } from '../../compartido/aplicacion/puertos/conectividad.puerto';
 import {
   CANTIDAD_MAXIMA,
@@ -96,6 +97,31 @@ export class GestionCarrito {
   /** RF-CAR-03 / CA-14 (la confirmación la pide la pantalla). */
   eliminar(usuarioId: string, productoId: string): Promise<void> {
     return this.repositorio.quitarDelCarrito(usuarioId, productoId);
+  }
+
+  /** APP-05: para quitarlo en la misma transacción que guarda el pedido. */
+  sentenciaQuitar(usuarioId: string, productoId: string): SentenciaSql {
+    return this.repositorio.sentenciaQuitarDelCarrito(usuarioId, productoId);
+  }
+
+  /**
+   * APP-02: deja en el carrito al menos `cantidad` unidades (repetirlo no suma). `false` si el
+   * producto ya no está disponible.
+   */
+  async asegurar(usuarioId: string, productoId: string, cantidad: number): Promise<boolean> {
+    const producto = (await this.catalogo.buscar([productoId])).get(productoId);
+    if (!producto) return false;
+    const actual = (await this.repositorio.listarCarrito(usuarioId)).find((i) => i.productoId === productoId);
+    const ahora = this.ahora();
+    await this.repositorio.guardarEnCarrito(
+      usuarioId,
+      {
+        ...(actual ?? { ...copiaDe(producto), agregadoEn: ahora }),
+        cantidad: limitarCantidad(Math.max(actual?.cantidad ?? 0, cantidad)),
+      },
+      ahora,
+    );
+    return true;
   }
 
   /** RF-CAR-05 desde el detalle del producto. */

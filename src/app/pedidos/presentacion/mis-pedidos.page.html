@@ -62,6 +62,9 @@
                   @if (pedido.enRevision) {
                     <p-tag severity="warn" icon="pi pi-search" value="En revisión" />
                   }
+                  @if (pedido.cancelacionPendiente) {
+                    <p-tag severity="info" icon="pi pi-cloud-upload" value="Cancelación por enviar" />
+                  }
                   @if (pedido.rechazo) {
                     <p-tag severity="danger" icon="pi pi-times" value="No enviado" />
                   }

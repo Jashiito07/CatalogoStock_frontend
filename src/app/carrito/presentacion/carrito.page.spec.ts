@@ -100,7 +100,7 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     indice = new IndiceEncargo(crearApiCatalogosFalsa([CAMPANIA_YANBAL]), indiceLocal, new ConectividadFalsa(false));
     encargos = new GestionEncargos(repositorio, indice);
     conectividad = new ConectividadFalsa(false);
-    repositorioPedidos = new RepositorioPedidosEnMemoria();
+    repositorioPedidos = new RepositorioPedidosEnMemoria((s) => repositorio.aplicar(s));
     api = crearApiPedidosFalsa();
     let n = 0;
     catalogo = new CatalogoParaCarritoFalso([
@@ -370,6 +370,35 @@ describe('Carrito y Guardados (F5: CA-13, CA-14, CA-15, RNF-12)', () => {
     expect(await repositorio.listarCarrito(USUARIO)).toEqual([]);
     expect(await repositorio.listarEncargos(USUARIO)).toEqual([]);
     expect(aviso).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Pedido guardado sin conexión' }));
+  });
+
+  it('APP-02: lo devuelto al carrito vuelve con su cantidad y repetirlo no suma', async () => {
+    const puente = new CarritoParaPedidosLocal(gestion, encargos);
+    const [encargo] = codigosYanbalLocales().filter((c) => c.codigo === '2037');
+    if (!encargo) throw new Error('sin código');
+    const lineas = [
+      { tipo: 'INMEDIATA' as const, productoId: 'crema', cantidad: 3, precioVisto: '12.50' },
+      { tipo: 'INMEDIATA' as const, productoId: 'ya-no-existe', cantidad: 1, precioVisto: '1.00' },
+      { tipo: 'ENCARGO' as const, catalogoId: encargo.catalogoId, codigos: ['2037'], cantidad: 2, precioVisto: '39.00' },
+      { tipo: 'ENCARGO' as const, catalogoId: encargo.catalogoId, codigos: ['0000'], cantidad: 1, precioVisto: '1.00' },
+    ];
+    for (let i = 0; i < 2; i++) expect(await puente.devolver(USUARIO, lineas)).toEqual([true, false, true, false]);
+    expect((await repositorio.listarCarrito(USUARIO)).map((x) => [x.productoId, x.cantidad])).toEqual([['crema', 3]]);
+    expect((await repositorio.listarEncargos(USUARIO)).map((x) => [x.codigos, x.cantidad])).toEqual([[['2037'], 2]]);
+  });
+
+  it('APP-02: con más de 50 productos distintos avisa y no deja crear el pedido', async () => {
+    await gestion.agregar(USUARIO, 'crema');
+    const { fixture, elemento } = await abrir(CarritoPage);
+    expect(elemento.querySelector('[data-prueba="limite-productos"]')).toBeNull();
+    const enPantalla = TestBed.inject(CarritoEnPantalla);
+    const [linea] = enPantalla.lineas();
+    if (!linea) throw new Error('sin línea');
+    const muchas = Array.from({ length: 52 }, (_, i) => ({ ...linea, item: { ...linea.item, productoId: `p${i}` } }));
+    (enPantalla.lineas as unknown as { set(v: unknown): void }).set(muchas);
+    await refrescar(fixture);
+    expect(elemento.querySelector('[data-prueba="limite-productos"]')?.textContent).toContain('2 productos');
+    expect(elemento.querySelector<HTMLButtonElement>('#carrito-crear-pedido')?.disabled).toBe(true);
   });
 
   it('D-182: el encargo dice lo que trae gratis y el pedido lo conserva', async () => {

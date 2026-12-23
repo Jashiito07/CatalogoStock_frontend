@@ -146,10 +146,15 @@ export class RepositorioCarritoSqlite implements RepositorioCarrito {
   }
 
   async quitarDelCarrito(usuarioId: string, productoId: string): Promise<void> {
-    await this.baseDatos.ejecutar(
-      'DELETE FROM carrito_items WHERE usuario_id = ? AND producto_id = ?',
-      [usuarioId, productoId],
-    );
+    const { sql, parametros } = this.sentenciaQuitarDelCarrito(usuarioId, productoId);
+    await this.baseDatos.ejecutar(sql, parametros);
+  }
+
+  sentenciaQuitarDelCarrito(usuarioId: string, productoId: string): SentenciaSql {
+    return {
+      sql: 'DELETE FROM carrito_items WHERE usuario_id = ? AND producto_id = ?',
+      parametros: [usuarioId, productoId],
+    };
   }
 
   async guardarParaDespues(usuarioId: string, item: ItemGuardado): Promise<void> {
@@ -221,10 +226,15 @@ export class RepositorioCarritoSqlite implements RepositorioCarrito {
   }
 
   async quitarEncargo(usuarioId: string, clave: string): Promise<void> {
-    await this.baseDatos.ejecutar('DELETE FROM carrito_encargos WHERE usuario_id = ? AND clave = ?', [
-      usuarioId,
-      clave,
-    ]);
+    const { sql, parametros } = this.sentenciaQuitarEncargo(usuarioId, clave);
+    await this.baseDatos.ejecutar(sql, parametros);
+  }
+
+  sentenciaQuitarEncargo(usuarioId: string, clave: string): SentenciaSql {
+    return {
+      sql: 'DELETE FROM carrito_encargos WHERE usuario_id = ? AND clave = ?',
+      parametros: [usuarioId, clave],
+    };
   }
 
   async ultimoCambio(usuarioId: string): Promise<string | null> {
