@@ -142,7 +142,10 @@ export interface PedidoApp {
   readonly cancelado: { readonly por: string; readonly motivo: string | null } | null;
   readonly lineas: readonly LineaPedido[];
   readonly envio: EstadoEnvio;
+  /** En un `PENDIENTE`, distinto de `null` significa que ya se intentó enviar: pudo haber llegado. */
   readonly errorEnvio: string | null;
+  /** APP-01: el Cliente lo canceló sin saber si llegó; la cancelación se envía al volver la conexión. */
+  readonly cancelacionPendiente?: boolean;
 }
 
 /** Una línea del carrito lista para pedir (solo las disponibles, D-88). */
@@ -182,6 +185,9 @@ export interface SolicitudPedido {
 
 export const NOTA_MAXIMA = 300;
 
+/** El servidor acepta hasta 50 productos distintos por pedido (contrato pedidos.md). */
+export const LINEAS_MAXIMAS = 50;
+
 /** D-117: nota opcional para el Vendedor (hasta 300); vacía → sin nota. */
 export function limpiarNota(texto: string): string | null {
   const limpia = texto.trim().replace(/\s+/g, ' ');
@@ -202,6 +208,9 @@ export function nuevoPedido(
 ): { pedido: PedidoApp; solicitud: SolicitudPedido } {
   if (lineas.length === 0) {
     throw new Error('El carrito no tiene productos disponibles para pedir.');
+  }
+  if (lineas.length > LINEAS_MAXIMAS) {
+    throw new Error(`Un pedido puede tener hasta ${LINEAS_MAXIMAS} productos distintos.`);
   }
   const total = (tipo: TipoLinea) =>
     Dinero.total(lineas.filter((l) => l.tipo === tipo).map((l) => l.precio.multiplicar(l.cantidad)));

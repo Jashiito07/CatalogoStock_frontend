@@ -1,3 +1,4 @@
+import { SentenciaSql } from '../../compartido/aplicacion/puertos/base-datos-local.puerto';
 import { CodigoEncargo } from '../../catalogos/dominio/codigo-encargo';
 import { CANTIDAD_MAXIMA, limitarCantidad } from '../dominio/carrito';
 import {
@@ -69,6 +70,36 @@ export class GestionEncargos {
   /** CA-14 (la confirmación la pide la pantalla). */
   eliminar(usuarioId: string, clave: string): Promise<void> {
     return this.repositorio.quitarEncargo(usuarioId, clave);
+  }
+
+  /** APP-05: para quitarlo en la misma transacción que guarda el pedido. */
+  sentenciaQuitar(usuarioId: string, clave: string): SentenciaSql {
+    return this.repositorio.sentenciaQuitarEncargo(usuarioId, clave);
+  }
+
+  /**
+   * APP-02: deja en el carrito al menos `cantidad` unidades del encargo (repetirlo no suma). `false`
+   * si algún código ya no está en el catálogo vigente.
+   */
+  async asegurar(
+    usuarioId: string,
+    catalogoId: string,
+    codigos: readonly string[],
+    cantidad: number,
+  ): Promise<boolean> {
+    const vigentes = await this.indice.vigentes(codigos.map((codigo) => ({ catalogoId, codigo })));
+    const [primero, segundo] = codigos.map((codigo) =>
+      vigentes.find((c) => c.catalogoId === catalogoId && c.codigo === codigo),
+    );
+    if (primero === undefined || (codigos.length > 1 && segundo === undefined)) return false;
+    const nuevo = crearEncargo(primero, segundo ?? null, this.ahora());
+    const actual = (await this.repositorio.listarEncargos(usuarioId)).find((i) => i.clave === nuevo.clave);
+    await this.repositorio.guardarEncargo(
+      usuarioId,
+      { ...(actual ?? nuevo), cantidad: limitarCantidad(Math.max(actual?.cantidad ?? 0, cantidad)) },
+      this.ahora(),
+    );
+    return true;
   }
 
   private ahora(): string {

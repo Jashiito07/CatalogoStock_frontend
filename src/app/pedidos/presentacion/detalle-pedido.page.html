@@ -7,7 +7,7 @@
     <a class="pedidos__volver" routerLink="/pedidos"><i class="pi pi-arrow-left" aria-hidden="true"></i> Mis pedidos</a>
 
     @if (vista(); as pedido) {
-      @if (recienCreado()) {
+      @if (recienCreado() && !pedido.rechazo && !pedido.cancelacionPendiente && pedido.estado !== 'Cancelado') {
         <!-- F9 (D-143): justo después de crear el pedido, la invitación a enviárselo a la vendedora. -->
         <p-message severity="success" styleClass="pedidos__nuevo" data-prueba="pedido-nuevo">
           ¡Pedido creado! Envíaselo a tu vendedora por WhatsApp para coordinar la entrega.
@@ -31,10 +31,28 @@
           confirmación.
         </p-message>
       }
+      @if (pedido.cancelacionPendiente) {
+        <!-- APP-01 -->
+        <p-message severity="info" icon="pi pi-cloud-upload" data-prueba="aviso-cancelacion-pendiente">
+          Lo cancelaste. Como pudo haber llegado a tu vendedor, le avisaremos en cuanto haya conexión.
+        </p-message>
+      }
       @if (pedido.rechazo; as rechazo) {
         <p-message severity="error" icon="pi pi-times-circle" data-prueba="aviso-rechazo">
-          No se pudo enviar: {{ rechazo }} Puedes cancelarlo y volver a pedir.
+          No se pudo enviar: {{ rechazo }} Devuelve los productos al carrito para corregirlo y volver a pedir.
         </p-message>
+        <button
+          pButton
+          type="button"
+          id="pedido-devolver"
+          [rounded]="true"
+          [fluid]="true"
+          [loading]="devolviendo()"
+          (click)="devolverAlCarrito()"
+        >
+          <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+          Devolver al carrito
+        </button>
       }
       @if (pedido.enRevision) {
         <p-message severity="warn" icon="pi pi-search" data-prueba="aviso-revision">

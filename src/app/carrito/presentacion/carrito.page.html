@@ -375,13 +375,20 @@
             [fluid]="true"
           ></textarea>
         </div>
+        @if (sobranProductos() > 0) {
+          <!-- APP-02: el servidor rechazaría el pedido. -->
+          <p-message severity="warn" icon="pi pi-exclamation-triangle" role="status" data-prueba="limite-productos">
+            Un pedido puede tener hasta {{ lineasMaximas }} productos distintos. Quita
+            {{ sobranProductos() === 1 ? '1 producto' : sobranProductos() + ' productos' }} para crear este y pídelo en otro.
+          </p-message>
+        }
         <button
           pButton
           type="button"
           id="carrito-crear-pedido"
           [rounded]="true"
           [fluid]="true"
-          [disabled]="secciones().unidades === 0 || creando()"
+          [disabled]="secciones().unidades === 0 || sobranProductos() > 0 || creando()"
           [loading]="creando()"
           (click)="confirmarCrearPedido()"
         >

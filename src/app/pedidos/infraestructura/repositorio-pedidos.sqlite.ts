@@ -1,4 +1,4 @@
-import { BaseDatosLocal } from '../../compartido/aplicacion/puertos/base-datos-local.puerto';
+import { BaseDatosLocal, SentenciaSql } from '../../compartido/aplicacion/puertos/base-datos-local.puerto';
 import { Dinero } from '../../compartido/dominio/dinero';
 import { PedidoEnCola, RepositorioPedidosLocales } from '../aplicacion/puertos/pedidos.puertos';
 import { EstadoEnvio, PedidoApp, SolicitudPedido } from '../dominio/pedido';
@@ -85,22 +85,59 @@ export class RepositorioPedidosSqlite implements RepositorioPedidosLocales {
     return fila === undefined ? null : desdeJson(fila.datos, fila.envio, fila.error_envio);
   }
 
-  async guardarNuevo(usuarioId: string, pedido: PedidoApp, solicitud: SolicitudPedido): Promise<void> {
-    const ahora = this.ahora();
+  async guardarNuevo(
+    usuarioId: string,
+    pedido: PedidoApp,
+    solicitud: SolicitudPedido,
+    ademas: readonly SentenciaSql[],
+  ): Promise<void> {
+    await this.baseDatos.ejecutarTransaccion([
+      {
+        sql:
+          'INSERT INTO pedidos_locales (usuario_id, clave, id_servidor, envio, error_envio, solicitud, datos, ' +
+          'creado_en, actualizado_en) VALUES (?, ?, NULL, ?, NULL, ?, ?, ?, ?)',
+        parametros: [
+          usuarioId,
+          pedido.clave,
+          'PENDIENTE',
+          JSON.stringify(solicitud),
+          aJson(pedido),
+          pedido.creadoEn,
+          this.ahora(),
+        ],
+      },
+      ...ademas,
+    ]);
+  }
+
+  async solicitud(usuarioId: string, clave: string): Promise<SolicitudPedido | null> {
+    const [fila] = await this.baseDatos.consultar<{ solicitud: string | null }>(
+      'SELECT solicitud FROM pedidos_locales WHERE usuario_id = ? AND clave = ?',
+      [usuarioId, clave],
+    );
+    return fila?.solicitud ? (JSON.parse(fila.solicitud) as SolicitudPedido) : null;
+  }
+
+  async marcarPorCancelar(usuarioId: string, clave: string): Promise<void> {
+    const pedido = await this.buscar(usuarioId, clave);
+    if (pedido === null) return;
     await this.baseDatos.ejecutar(
-      'INSERT INTO pedidos_locales (usuario_id, clave, id_servidor, envio, error_envio, solicitud, datos, ' +
-        'creado_en, actualizado_en) VALUES (?, ?, NULL, ?, NULL, ?, ?, ?, ?)',
-      [usuarioId, pedido.clave, 'PENDIENTE', JSON.stringify(solicitud), aJson(pedido), pedido.creadoEn, ahora],
+      'UPDATE pedidos_locales SET datos = ?, actualizado_en = ? WHERE usuario_id = ? AND clave = ?',
+      [aJson({ ...pedido, cancelacionPendiente: true }), this.ahora(), usuarioId, clave],
     );
   }
 
   async pendientes(usuarioId: string): Promise<PedidoEnCola[]> {
-    const filas = await this.baseDatos.consultar<{ clave: string; solicitud: string }>(
-      "SELECT clave, solicitud FROM pedidos_locales WHERE usuario_id = ? AND envio = 'PENDIENTE' " +
+    const filas = await this.baseDatos.consultar<{ clave: string; solicitud: string; datos: string }>(
+      "SELECT clave, solicitud, datos FROM pedidos_locales WHERE usuario_id = ? AND envio = 'PENDIENTE' " +
         'AND solicitud IS NOT NULL ORDER BY creado_en, clave',
       [usuarioId],
     );
-    return filas.map((f) => ({ clave: f.clave, solicitud: JSON.parse(f.solicitud) as SolicitudPedido }));
+    return filas.map((f) => ({
+      clave: f.clave,
+      solicitud: JSON.parse(f.solicitud) as SolicitudPedido,
+      cancelar: (JSON.parse(f.datos) as { cancelacionPendiente?: unknown }).cancelacionPendiente === true,
+    }));
   }
 
   async marcarEnviado(usuarioId: string, clave: string, pedido: PedidoApp): Promise<void> {
