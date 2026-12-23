@@ -158,6 +158,8 @@ describe('servidor de demostración', () => {
     expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     expect(r.headers.get('referrer-policy')).toBe('no-referrer');
     expect(r.headers.get('x-frame-options')).toBe('DENY');
+    expect(r.headers.get('content-security-policy')).toContain("default-src 'self'");
+    expect(r.headers.get('strict-transport-security')).toBe('max-age=31536000');
     expect(await r.text()).toBe('<html>app</html>');
   });
 
