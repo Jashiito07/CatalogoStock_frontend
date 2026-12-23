@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { BehaviorSubject } from 'rxjs';
 
 import { CarritoEnPantalla } from '../../carrito/presentacion/carrito-en-pantalla';
 import { ABRIR_ENLACE, CONECTIVIDAD, CONTADOR_CARRITO } from '../../compartido/compartido.providers';
 import { Dinero } from '../../compartido/dominio/dinero';
+import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
 import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
 import { SESION_CORREO_VERIFICADO } from '../../usuarios/pruebas/datos-de-prueba';
 import { AlmacenSesionEnMemoria, ConectividadFalsa, crearApiFalsa } from '../../usuarios/pruebas/dobles';
@@ -70,7 +71,8 @@ describe('Mis pedidos y detalle (F6: CA-16, CA-18, RF-PED-07)', () => {
           { tipo: 'INMEDIATA', productoId: 'p1', nombre: 'Crema hidratante', cantidad: 2, precio: Dinero.desdeTexto('12.50') },
           { tipo: 'ENCARGO', catalogoId: 'c1', codigos: ['2037'], nombre: 'Ohm Now Parfum', cantidad: 1, precio: Dinero.desdeTexto('39.00') },
         ],
-        quitarPedidas: async () => undefined,
+        sentenciasQuitar: () => [],
+        devolver: async () => [true, false],
       },
       conectividad,
       () => `6f1c8e2a-1b2c-4d3e-8f90-${String(++n).padStart(12, '0')}`,
@@ -134,6 +136,56 @@ describe('Mis pedidos y detalle (F6: CA-16, CA-18, RF-PED-07)', () => {
     elemento.querySelector<HTMLButtonElement>('#pedido-whatsapp')?.click();
     await refrescar(fixture);
     expect(String(abrirEnlace.mock.calls[1]?.[0]).startsWith('https://wa.me/?text=')).toBe(true);
+  });
+
+  async function abrirDetalle(clave: string) {
+    parametros.next(convertToParamMap({ clave }));
+    const fixture = TestBed.createComponent(DetallePedidoPage);
+    fixture.detectChanges();
+    await refrescar(fixture);
+    return { fixture, elemento: fixture.nativeElement as HTMLElement };
+  }
+
+  it('APP-02: un pedido rechazado se devuelve al carrito y dice lo que ya no está', async () => {
+    const pedidos = TestBed.inject(PedidosEnPantalla);
+    const pedido = await pedidos.crear('');
+    conectividad.conectado = true;
+    api.crear.mockRejectedValueOnce(new ErrorApi(400, 'DATOS_INVALIDOS', 'No válido.'));
+    await pedidos.sincronizar();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const aviso = vi.spyOn(TestBed.inject(MessageService), 'add');
+    const { fixture, elemento } = await abrirDetalle(pedido.clave);
+
+    elemento.querySelector<HTMLButtonElement>('#pedido-devolver')?.click();
+    await refrescar(fixture);
+    expect(navegar).toHaveBeenCalledWith(['/carrito']);
+    expect(aviso).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Ya no están disponibles: Ohm Now Parfum.' }));
+    expect(await gestion.listar(USUARIO)).toEqual([]);
+  });
+
+  it('APP-01: si pudo haber llegado, no promete que no llegará y la cancelación queda por enviar', async () => {
+    const pedidos = TestBed.inject(PedidosEnPantalla);
+    const pedido = await pedidos.crear('');
+    conectividad.conectado = true;
+    api.crear.mockRejectedValueOnce(new ErrorSinConexion());
+    await pedidos.sincronizar();
+    conectividad.conectado = false;
+    consulta.next(convertToParamMap({ nuevo: '1' }));
+    const { fixture, elemento } = await abrirDetalle(pedido.clave);
+    expect(elemento.querySelector('[data-prueba="pedido-nuevo"]')).not.toBeNull();
+
+    elemento.querySelector<HTMLButtonElement>('#pedido-cancelar')?.click();
+    await refrescar(fixture);
+    expect(document.body.textContent).toContain('pudo haber recibido este pedido');
+    Array.from(document.body.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button'))
+      .find((b) => b.textContent?.includes('Cancelar pedido'))
+      ?.click();
+    await refrescar(fixture);
+    await refrescar(fixture);
+    expect(elemento.querySelector('[data-prueba="aviso-cancelacion-pendiente"]')).not.toBeNull();
+    expect(elemento.querySelector('[data-prueba="pedido-nuevo"]')).toBeNull();
+    expect(elemento.querySelector('#pedido-cancelar')).toBeNull();
+    expect(elemento.querySelector('[data-prueba="aviso-sin-enviar"]')).toBeNull();
   });
 
   it('RF-PED-07: cancelar pide confirmación y deja el pedido Cancelado', async () => {

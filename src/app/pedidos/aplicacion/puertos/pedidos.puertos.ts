@@ -1,9 +1,12 @@
+import { SentenciaSql } from '../../../compartido/aplicacion/puertos/base-datos-local.puerto';
 import { LineaParaPedir, PedidoApp, PedidoServidor, SolicitudPedido } from '../../dominio/pedido';
 
 /** Un pedido en la cola de envío (RF-SIN-02): su clave y la solicitud con el UUID del cambio. */
 export interface PedidoEnCola {
   readonly clave: string;
   readonly solicitud: SolicitudPedido;
+  /** APP-01: al recibirlo el servidor, se cancela enseguida. */
+  readonly cancelar: boolean;
 }
 
 /**
@@ -14,7 +17,17 @@ export interface RepositorioPedidosLocales {
   /** Del más nuevo al más viejo. */
   listar(usuarioId: string): Promise<PedidoApp[]>;
   buscar(usuarioId: string, clave: string): Promise<PedidoApp | null>;
-  guardarNuevo(usuarioId: string, pedido: PedidoApp, solicitud: SolicitudPedido): Promise<void>;
+  /** APP-05: guarda el pedido y ejecuta `ademas` (vaciar el carrito) en una sola transacción. */
+  guardarNuevo(
+    usuarioId: string,
+    pedido: PedidoApp,
+    solicitud: SolicitudPedido,
+    ademas: readonly SentenciaSql[],
+  ): Promise<void>;
+  /** Lo que se pidió, mientras el servidor no lo haya recibido. */
+  solicitud(usuarioId: string, clave: string): Promise<SolicitudPedido | null>;
+  /** APP-01: sigue en la cola, pero para cancelarlo. */
+  marcarPorCancelar(usuarioId: string, clave: string): Promise<void>;
   /** En el orden en que se crearon. */
   pendientes(usuarioId: string): Promise<PedidoEnCola[]>;
   /** El servidor lo recibió: queda su copia oficial y sale de la cola. */
@@ -46,6 +59,11 @@ export interface ApiPedidos {
 export interface CarritoParaPedidos {
   /** Las líneas disponibles de las dos secciones, con su precio actual (D-95). */
   lineasParaPedir(usuarioId: string): Promise<LineaParaPedir[]>;
-  /** Quita del carrito lo que se acaba de pedir. */
-  quitarPedidas(usuarioId: string, lineas: readonly LineaParaPedir[]): Promise<void>;
+  /** APP-05: las sentencias que quitan del carrito lo que se acaba de pedir. */
+  sentenciasQuitar(usuarioId: string, lineas: readonly LineaParaPedir[]): readonly SentenciaSql[];
+  /**
+   * APP-02: devuelve lo pedido al carrito y dice qué líneas volvieron, en el mismo orden. Una línea
+   * que ya no está disponible no vuelve. Repetirlo no suma otra vez.
+   */
+  devolver(usuarioId: string, lineas: SolicitudPedido['lineas']): Promise<readonly boolean[]>;
 }

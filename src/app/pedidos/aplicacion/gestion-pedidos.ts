@@ -1,7 +1,7 @@
 import { Conectividad } from '../../compartido/aplicacion/puertos/conectividad.puerto';
 import { ErrorApi, ErrorSinConexion } from '../../compartido/dominio/error-api';
 import { Destinatario, desdeServidor, esCancelable, esModificable, limpiarNota, nuevoPedido, PedidoApp } from '../dominio/pedido';
-import { ApiPedidos, CarritoParaPedidos, RepositorioPedidosLocales } from './puertos/pedidos.puertos';
+import { ApiPedidos, CarritoParaPedidos, PedidoEnCola, RepositorioPedidosLocales } from './puertos/pedidos.puertos';
 
 export interface ResultadoSincronizacion {
   readonly enviados: number;
@@ -23,6 +23,14 @@ export class ErrorModificacion extends Error {
   constructor(mensaje: string) {
     super(mensaje);
     this.name = 'ErrorModificacion';
+  }
+}
+
+/** APP-02: ningún producto del pedido rechazado se puede volver a pedir. */
+export class ErrorDevolucionAlCarrito extends Error {
+  constructor() {
+    super('Los productos de este pedido ya no están disponibles.');
+    this.name = 'ErrorDevolucionAlCarrito';
   }
 }
 
@@ -81,8 +89,13 @@ export class GestionPedidos {
       usarPremio,
       destinatario,
     );
-    await this.repositorio.guardarNuevo(usuarioId, pedido, solicitud);
-    await this.carrito.quitarPedidas(usuarioId, lineas);
+    // APP-05: si la app se cierra aquí, o quedan las dos cosas hechas o ninguna.
+    await this.repositorio.guardarNuevo(
+      usuarioId,
+      pedido,
+      solicitud,
+      this.carrito.sentenciasQuitar(usuarioId, lineas),
+    );
     return pedido;
   }
 
@@ -110,13 +123,41 @@ export class GestionPedidos {
   }
 
   /**
-   * D-115: un pedido que aún no se envió se cancela en el celular y no se manda; uno ya recibido se
-   * cancela en el servidor (requiere conexión) y devuelve su reserva (CA-22).
+   * APP-02: un pedido que el servidor rechazó vuelve al carrito y desaparece de la lista. Devuelve
+   * los nombres de lo que ya no está disponible. Si nada puede volver, el pedido se conserva.
+   */
+  async devolverAlCarrito(usuarioId: string, clave: string): Promise<readonly string[]> {
+    const pedido = await this.repositorio.buscar(usuarioId, clave);
+    const solicitud = await this.repositorio.solicitud(usuarioId, clave);
+    if (pedido === null || solicitud === null || pedido.envio !== 'RECHAZADO') {
+      throw new ErrorDevolucionAlCarrito();
+    }
+    const devueltas = await this.carrito.devolver(usuarioId, solicitud.lineas);
+    if (!devueltas.includes(true)) throw new ErrorDevolucionAlCarrito();
+    await this.repositorio.borrar(usuarioId, clave);
+    // Las líneas del pedido y las de su solicitud van en el mismo orden (`nuevoPedido`).
+    return pedido.lineas.filter((_, i) => devueltas[i] === false).map((l) => l.nombre);
+  }
+
+  /**
+   * D-115: un pedido que nunca se intentó enviar se cancela en el celular y no se manda; uno ya
+   * recibido se cancela en el servidor (requiere conexión) y devuelve su reserva (CA-22).
+   * APP-01: si se intentó enviar y no hubo respuesta, pudo haber llegado: la cancelación queda en la
+   * cola (sobrevive al cierre) y se envía al servidor, ahora o al volver la conexión.
    */
   async cancelar(usuarioId: string, clave: string, motivoTexto: string): Promise<PedidoApp | null> {
-    await this.sincronizando?.catch(() => undefined);
+    while (this.sincronizando !== null) await this.sincronizando.catch(() => undefined);
     const pedido = await this.repositorio.buscar(usuarioId, clave);
     if (pedido === null) return null;
+    if (pedido.envio === 'PENDIENTE' && pedido.errorEnvio !== null) {
+      await this.repositorio.marcarPorCancelar(usuarioId, clave);
+      await this.sincronizar(usuarioId).catch(() => undefined);
+      const resultado = await this.repositorio.buscar(usuarioId, clave);
+      if (resultado?.envio === 'ENVIADO' && resultado.estado !== 'CANCELADO') {
+        throw new ErrorCancelacion('Tu vendedor ya recibió este pedido y no se puede cancelar.');
+      }
+      return resultado;
+    }
     if (pedido.envio !== 'ENVIADO' || pedido.idServidor === null) {
       await this.repositorio.borrar(usuarioId, clave);
       return null;
@@ -168,8 +209,9 @@ export class GestionPedidos {
     let pendientes = 0;
     for (const [indice, enCola] of cola.entries()) {
       try {
-        const servidor = await this.api.crear(enCola.solicitud);
-        await this.repositorio.marcarEnviado(usuarioId, enCola.clave, desdeServidor(servidor, enCola.clave));
+        // APP-01: se anota antes de enviar; si la app se cierra sin respuesta, se sabe que pudo llegar.
+        await this.repositorio.registrarError(usuarioId, enCola.clave, 'Envío sin confirmar.');
+        await this.enviar(usuarioId, enCola);
         enviados++;
       } catch (error) {
         if (esReintentable(error)) {
@@ -177,6 +219,11 @@ export class GestionPedidos {
           // Sin red o servidor caído: los demás tampoco saldrían ahora; se reintenta luego, en orden.
           pendientes = cola.length - indice;
           break;
+        }
+        if (enCola.cancelar) {
+          // El servidor no lo tiene ni lo acepta: no hay nada que cancelar.
+          await this.repositorio.borrar(usuarioId, enCola.clave);
+          continue;
         }
         await this.repositorio.marcarRechazado(usuarioId, enCola.clave, mensajeDe(error));
         rechazados++;
@@ -192,6 +239,24 @@ export class GestionPedidos {
       }
     }
     return { enviados, rechazados, pendientes };
+  }
+
+  /**
+   * Envía un pedido de la cola. Reenviarlo devuelve el que el servidor ya tenía (RNF-07), así que
+   * también sirve para saber cuál cancelar (APP-01). Sale de la cola solo al terminar las dos cosas.
+   */
+  private async enviar(usuarioId: string, enCola: PedidoEnCola): Promise<void> {
+    let oficial = desdeServidor(await this.api.crear(enCola.solicitud), enCola.clave);
+    if (enCola.cancelar && oficial.idServidor !== null && esCancelable(oficial.estado)) {
+      try {
+        const cancelado = await this.api.cancelar(oficial.idServidor, this.generarId(), null);
+        oficial = desdeServidor(cancelado, enCola.clave);
+      } catch (error) {
+        // Si el servidor no permite cancelarlo, queda su estado oficial.
+        if (esReintentable(error)) throw error;
+      }
+    }
+    await this.repositorio.marcarEnviado(usuarioId, enCola.clave, oficial);
   }
 }
 

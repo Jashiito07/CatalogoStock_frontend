@@ -1,8 +1,9 @@
+import { SentenciaSql } from '../../compartido/aplicacion/puertos/base-datos-local.puerto';
 import { GestionCarrito } from '../../carrito/aplicacion/gestion-carrito';
 import { GestionEncargos } from '../../carrito/aplicacion/gestion-encargos';
 import { claveDeEncargo } from '../../carrito/dominio/encargo';
 import { CarritoParaPedidos } from '../aplicacion/puertos/pedidos.puertos';
-import { LineaParaPedir } from '../dominio/pedido';
+import { LineaParaPedir, SolicitudPedido } from '../dominio/pedido';
 
 /**
  * El carrito visto desde pedidos (D-95): las líneas disponibles de «Entrega inmediata» y de «Por
@@ -46,13 +47,23 @@ export class CarritoParaPedidosLocal implements CarritoParaPedidos {
     ];
   }
 
-  async quitarPedidas(usuarioId: string, lineas: readonly LineaParaPedir[]): Promise<void> {
+  sentenciasQuitar(usuarioId: string, lineas: readonly LineaParaPedir[]): readonly SentenciaSql[] {
+    return lineas.map((linea) =>
+      linea.tipo === 'INMEDIATA'
+        ? this.carrito.sentenciaQuitar(usuarioId, linea.productoId)
+        : this.encargos.sentenciaQuitar(usuarioId, claveDeEncargo(linea.catalogoId, linea.codigos)),
+    );
+  }
+
+  async devolver(usuarioId: string, lineas: SolicitudPedido['lineas']): Promise<readonly boolean[]> {
+    const devueltas: boolean[] = [];
     for (const linea of lineas) {
-      if (linea.tipo === 'INMEDIATA') {
-        await this.carrito.eliminar(usuarioId, linea.productoId);
-      } else {
-        await this.encargos.eliminar(usuarioId, claveDeEncargo(linea.catalogoId, linea.codigos));
-      }
+      devueltas.push(
+        linea.tipo === 'INMEDIATA'
+          ? await this.carrito.asegurar(usuarioId, linea.productoId, linea.cantidad)
+          : await this.encargos.asegurar(usuarioId, linea.catalogoId, linea.codigos, linea.cantidad),
+      );
     }
+    return devueltas;
   }
 }

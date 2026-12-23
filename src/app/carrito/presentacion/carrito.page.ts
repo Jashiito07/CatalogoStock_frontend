@@ -15,7 +15,7 @@ import { Textarea } from 'primeng/textarea';
 
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
-import { Destinatario, erroresDestinatario, limpiarDestinatario } from '../../pedidos/dominio/pedido';
+import { Destinatario, erroresDestinatario, limpiarDestinatario, LINEAS_MAXIMAS } from '../../pedidos/dominio/pedido';
 import { PedidosEnPantalla } from '../../pedidos/presentacion/pedidos-en-pantalla';
 import { GestorSesion } from '../../usuarios/aplicacion/gestor-sesion';
 import { descuentoEstimado, textoPremio, UnidadesConPrecio } from '../../fidelidad/dominio/fidelidad';
@@ -130,6 +130,16 @@ export class CarritoPage {
   protected readonly total = computed(() => enDolares(this.totalConPromocion()));
   protected readonly vacio = computed(() => this.lineas().length === 0 && this.encargos().length === 0);
   protected readonly avisoPorEncargo = AVISO_POR_ENCARGO;
+  /** APP-02: productos distintos que sobran para el límite del servidor; 0 si cabe todo. */
+  protected readonly sobranProductos = computed(() =>
+    Math.max(
+      0,
+      this.carrito.lineas().filter((l) => l.disponible).length +
+        this.carrito.encargos().filter((e) => e.disponible).length -
+        LINEAS_MAXIMAS,
+    ),
+  );
+  protected readonly lineasMaximas = LINEAS_MAXIMAS;
   private readonly pedidos = inject(PedidosEnPantalla);
   private readonly conectividad = inject(CONECTIVIDAD);
   private readonly router = inject(Router);

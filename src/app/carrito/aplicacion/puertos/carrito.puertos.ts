@@ -1,3 +1,4 @@
+import { SentenciaSql } from '../../../compartido/aplicacion/puertos/base-datos-local.puerto';
 import { CopiaProducto, EstadoRemoto, ItemCarrito, ItemGuardado, ProductoEnCatalogo } from '../../dominio/carrito';
 import { ItemEncargo } from '../../dominio/encargo';
 
@@ -8,6 +9,8 @@ export interface RepositorioCarrito {
   /** Crea el producto en el carrito o reemplaza su cantidad. */
   guardarEnCarrito(usuarioId: string, item: ItemCarrito, ahora: string): Promise<void>;
   quitarDelCarrito(usuarioId: string, productoId: string): Promise<void>;
+  /** APP-05: lo mismo que `quitarDelCarrito`, para la transacción que guarda el pedido. */
+  sentenciaQuitarDelCarrito(usuarioId: string, productoId: string): SentenciaSql;
   /** Guarda para después (si ya estaba, no hace nada). */
   guardarParaDespues(usuarioId: string, item: ItemGuardado): Promise<void>;
   quitarGuardado(usuarioId: string, productoId: string): Promise<void>;
@@ -20,6 +23,7 @@ export interface RepositorioCarrito {
   /** Crea el encargo o reemplaza su cantidad (conserva el precio y la fecha con que se agregó). */
   guardarEncargo(usuarioId: string, item: ItemEncargo, ahora: string): Promise<void>;
   quitarEncargo(usuarioId: string, clave: string): Promise<void>;
+  sentenciaQuitarEncargo(usuarioId: string, clave: string): SentenciaSql;
   /** D-180: cuándo se tocó por última vez el carrito (las dos secciones); `null` si está vacío. */
   ultimoCambio(usuarioId: string): Promise<string | null>;
   /** D-180: cuándo tocó «Ahora no» en el recordatorio. */

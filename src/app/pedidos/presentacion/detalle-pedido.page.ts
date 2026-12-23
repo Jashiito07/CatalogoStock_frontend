@@ -14,7 +14,7 @@ import { ABRIR_ENLACE } from '../../compartido/compartido.providers';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
 import { PagoPedidoComponent } from '../../pagos/presentacion/pago-pedido/pago-pedido.component';
 import { API_TIENDA } from '../../usuarios/usuarios.providers';
-import { ErrorCancelacion, ErrorModificacion } from '../aplicacion/gestion-pedidos';
+import { ErrorCancelacion, ErrorDevolucionAlCarrito, ErrorModificacion } from '../aplicacion/gestion-pedidos';
 import { lineasPorDecidir } from '../dominio/pedido';
 import { enlaceWhatsApp, mensajeDelPedido } from '../dominio/mensaje-whatsapp';
 import { PedidosEnPantalla } from './pedidos-en-pantalla';
@@ -68,6 +68,7 @@ export class DetallePedidoPage {
   protected readonly abriendoWhatsapp = signal(false);
 
   protected readonly cancelando = signal(false);
+  protected readonly devolviendo = signal(false);
   protected readonly quitando = signal<string | null>(null);
   /** D-147: líneas sin stock en las que el Cliente aún no eligió esperar ni quitar. */
   protected readonly porDecidir = computed(() => {
@@ -182,15 +183,46 @@ export class DetallePedidoPage {
     }
   }
 
+  /** APP-02: lo rechazado vuelve al carrito para corregirlo y pedir de nuevo. */
+  protected async devolverAlCarrito(): Promise<void> {
+    if (this.devolviendo()) return;
+    this.devolviendo.set(true);
+    try {
+      const noDisponibles = await this.pedidos.devolverAlCarrito(this.clave());
+      this.mensajes.add(
+        noDisponibles.length === 0
+          ? { severity: 'success', summary: 'Tus productos volvieron al carrito', life: 4000 }
+          : {
+              severity: 'warn',
+              summary: 'Tus productos volvieron al carrito',
+              detail: `Ya no están disponibles: ${noDisponibles.join(', ')}.`,
+              life: 8000,
+            },
+      );
+      await this.router.navigate(['/carrito']);
+    } catch (error) {
+      this.mensajes.add({
+        severity: 'error',
+        summary: 'No se pudo devolver al carrito',
+        detail: error instanceof ErrorDevolucionAlCarrito ? error.message : 'Inténtalo de nuevo.',
+        life: 5000,
+      });
+    } finally {
+      this.devolviendo.set(false);
+    }
+  }
+
   protected confirmarCancelar(): void {
     const vista = this.vista();
     if (vista === null) return;
     this.confirmacion.confirm({
       key: 'pedido',
       header: '¿Cancelar el pedido?',
-      message: vista.pendienteEnvio
-        ? 'Este pedido aún no se envía: se borrará de tu celular y no llegará a tu vendedor.'
-        : 'Tu vendedor verá el pedido como cancelado. Esto no se puede deshacer.',
+      message: vista.quizasRecibido
+        ? 'Tu vendedor pudo haber recibido este pedido. También lo cancelaremos con él; si no hay internet, se hará solo cuando vuelva.'
+        : vista.pendienteEnvio
+          ? 'Este pedido aún no se envía: se borrará de tu celular y no llegará a tu vendedor.'
+          : 'Tu vendedor verá el pedido como cancelado. Esto no se puede deshacer.',
       icon: 'pi pi-times-circle',
       acceptLabel: 'Cancelar pedido',
       rejectLabel: 'Volver',
@@ -205,7 +237,16 @@ export class DetallePedidoPage {
     this.cancelando.set(true);
     try {
       const resultado = await this.pedidos.cancelar(this.clave(), '');
-      this.mensajes.add({ severity: 'info', summary: 'Pedido cancelado', life: 3000 });
+      this.mensajes.add(
+        resultado?.cancelacionPendiente === true
+          ? {
+              severity: 'info',
+              summary: 'Cancelación guardada',
+              detail: 'Se enviará a tu vendedor cuando vuelva el internet.',
+              life: 5000,
+            }
+          : { severity: 'info', summary: 'Pedido cancelado', life: 3000 },
+      );
       if (resultado === null) await this.router.navigate(['/pedidos']);
     } catch (error) {
       this.mensajes.add({

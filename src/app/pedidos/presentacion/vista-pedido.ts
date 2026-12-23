@@ -54,6 +54,10 @@ export interface VistaPedido {
   readonly notaRevision: string | null;
   /** RN-06 / CA-16: aún no llega al servidor. */
   readonly pendienteEnvio: boolean;
+  /** APP-01: se intentó enviar sin respuesta; tu vendedor pudo haberlo recibido. */
+  readonly quizasRecibido: boolean;
+  /** APP-01: cancelado en el celular; falta avisar al servidor. */
+  readonly cancelacionPendiente: boolean;
   readonly rechazo: string | null;
   readonly cancelado: string | null;
   readonly cancelable: boolean;
@@ -93,6 +97,7 @@ function linea(pedido: PedidoApp, l: LineaPedido): VistaLineaPedido {
 
 export function aVistaPedido(pedido: PedidoApp): VistaPedido {
   const fecha = new Date(pedido.creadoEn);
+  const porCancelar = pedido.envio === 'PENDIENTE' && pedido.cancelacionPendiente === true;
   return {
     clave: pedido.clave,
     titulo: pedido.numero === null ? 'Pedido sin enviar' : `Pedido ${pedido.numero}`,
@@ -114,7 +119,9 @@ export function aVistaPedido(pedido: PedidoApp): VistaPedido {
       : null,
     enRevision: pedido.enRevision,
     notaRevision: pedido.notaRevision,
-    pendienteEnvio: pedido.envio === 'PENDIENTE',
+    pendienteEnvio: pedido.envio === 'PENDIENTE' && !porCancelar,
+    quizasRecibido: pedido.envio === 'PENDIENTE' && pedido.errorEnvio !== null,
+    cancelacionPendiente: porCancelar,
     rechazo: pedido.envio === 'RECHAZADO' ? (pedido.errorEnvio ?? 'Tu vendedor no pudo recibir este pedido.') : null,
     cancelado:
       pedido.cancelado === null
@@ -122,7 +129,7 @@ export function aVistaPedido(pedido: PedidoApp): VistaPedido {
         : pedido.cancelado.por === 'VENDEDOR'
           ? `Lo canceló tu vendedor${pedido.cancelado.motivo ? `: ${pedido.cancelado.motivo}` : '.'}`
           : 'Lo cancelaste tú.',
-    cancelable: pedido.envio !== 'ENVIADO' || esCancelable(pedido.estado),
+    cancelable: !porCancelar && (pedido.envio !== 'ENVIADO' || esCancelable(pedido.estado)),
     unidades: pedido.lineas.reduce((suma, l) => suma + l.cantidad, 0),
   };
 }

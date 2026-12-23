@@ -33,14 +33,39 @@ describe('RepositorioPedidosSqlite (migración 007, RNF-08)', () => {
     };
     const repositorio = new RepositorioPedidosSqlite(base, () => new Date('2026-12-08T15:00:00.000Z'));
 
-    await repositorio.guardarNuevo('ana', pedido, solicitud);
-    const [sql, parametros] = (ejecutar.mock.calls[0] ?? []) as unknown as [string, unknown[]];
+    const quitar = { sql: 'DELETE FROM carrito_encargos', parametros: ['ana', 'c1:2037'] };
+    await repositorio.guardarNuevo('ana', pedido, solicitud, [quitar]);
+    // APP-05: guardar el pedido y vaciar el carrito van en una sola transacción.
+    const [guardado] = transacciones;
+    expect(guardado?.[1]).toEqual(quitar);
+    expect(ejecutar).not.toHaveBeenCalled();
+    const { sql, parametros = [] } = guardado?.[0] ?? { sql: '' };
     expect(sql).toContain('INSERT INTO pedidos_locales');
     expect(parametros.slice(0, 3)).toEqual(['ana', pedido.clave, 'PENDIENTE']);
     expect(JSON.parse(parametros[3] as string)).toMatchObject({ idCambio: pedido.clave });
 
     await repositorio.marcarEnviado('ana', pedido.clave, { ...pedido, idServidor: 'srv-1', envio: 'ENVIADO' });
-    expect(transacciones[0]?.map((t) => t.sql.split(' ')[0])).toEqual(['DELETE', 'UPDATE']);
+    expect(transacciones[1]?.map((t) => t.sql.split(' ')[0])).toEqual(['DELETE', 'UPDATE']);
+  });
+
+  it('APP-01: la cancelación pendiente se guarda con el pedido y la cola la conoce', async () => {
+    const ejecutar = vi.fn<BaseDatosLocal['ejecutar']>(async () => ({ cambios: 1, ultimoId: null }));
+    let datos = aJson(pedido);
+    const base: BaseDatosLocal = {
+      iniciar: async () => undefined,
+      ejecutar,
+      consultar: (async () => [
+        { clave: pedido.clave, envio: 'PENDIENTE', error_envio: 'x', solicitud: JSON.stringify(solicitud), datos },
+      ]) as unknown as BaseDatosLocal['consultar'],
+      ejecutarTransaccion: async () => undefined,
+    };
+    const repositorio = new RepositorioPedidosSqlite(base);
+    expect((await repositorio.pendientes('ana'))[0]?.cancelar).toBe(false);
+    await repositorio.marcarPorCancelar('ana', pedido.clave);
+    datos = String(ejecutar.mock.calls[0]?.[1]?.[0]);
+    expect((await repositorio.pendientes('ana'))[0]?.cancelar).toBe(true);
+    expect((await repositorio.buscar('ana', pedido.clave))?.total.aTexto()).toBe('39.00');
+    expect(await repositorio.solicitud('ana', pedido.clave)).toEqual(solicitud);
   });
 
   it('FID: guarda el premio y el descuento; un pedido guardado antes del programa queda sin premio', () => {

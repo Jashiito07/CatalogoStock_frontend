@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { vi } from 'vitest';
 
+import { SentenciaSql } from '../../compartido/aplicacion/puertos/base-datos-local.puerto';
+
 import { Dinero } from '../../compartido/dominio/dinero';
 import {
   CatalogoParaCarrito,
@@ -79,6 +81,23 @@ export class RepositorioCarritoEnMemoria implements RepositorioCarrito {
 
   async silenciarRecordatorio(usuarioId: string, ahora: string): Promise<void> {
     this.silencios.set(usuarioId, ahora);
+  }
+
+  sentenciaQuitarDelCarrito(usuarioId: string, productoId: string): SentenciaSql {
+    return { sql: 'DELETE FROM carrito_items', parametros: [usuarioId, productoId] };
+  }
+
+  sentenciaQuitarEncargo(usuarioId: string, clave: string): SentenciaSql {
+    return { sql: 'DELETE FROM carrito_encargos', parametros: [usuarioId, clave] };
+  }
+
+  /** Aplica las sentencias de arriba, como haría la transacción que guarda el pedido (APP-05). */
+  async aplicar(sentencias: readonly SentenciaSql[]): Promise<void> {
+    for (const { sql, parametros = [] } of sentencias) {
+      const [usuarioId, clave] = parametros.map(String) as [string, string];
+      if (sql.includes('carrito_items')) await this.quitarDelCarrito(usuarioId, clave);
+      else await this.quitarEncargo(usuarioId, clave);
+    }
   }
 
   async listarEncargos(usuarioId: string): Promise<ItemEncargo[]> {

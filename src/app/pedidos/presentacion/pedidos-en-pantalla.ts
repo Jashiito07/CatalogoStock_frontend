@@ -110,6 +110,18 @@ export class PedidosEnPantalla {
     }
   }
 
+  /** APP-02: el pedido rechazado vuelve al carrito; devuelve los nombres de lo que ya no está. */
+  async devolverAlCarrito(clave: string): Promise<readonly string[]> {
+    const usuarioId = this.usuarioId();
+    if (usuarioId === null) throw new Error('No hay una sesión iniciada.');
+    try {
+      return await this.gestion.devolverAlCarrito(usuarioId, clave);
+    } finally {
+      await this.carrito.recargar();
+      await this.recargar();
+    }
+  }
+
   async cancelar(clave: string, motivo: string): Promise<PedidoApp | null> {
     const usuarioId = this.usuarioId();
     if (usuarioId === null) throw new Error('No hay una sesión iniciada.');
