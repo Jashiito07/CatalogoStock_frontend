@@ -25,7 +25,8 @@ const config: CapacitorConfig = {
       logLevel: 1,
     },
     CapacitorSQLite: {
-      androidIsEncryption: false,
+      // D-204: la base local (carrito, pedidos y datos de contacto) va cifrada en Android.
+      androidIsEncryption: true,
     },
   },
 };

@@ -8,6 +8,7 @@ import {
   SentenciaSql,
   ValorSql,
 } from '../aplicacion/puertos/base-datos-local.puerto';
+import { asegurarBaseCifrada } from './cifrado-base-datos';
 import { aplicarMigraciones } from './migraciones/aplicar-migraciones';
 import { MIGRACIONES_LOCALES } from './migraciones/migraciones-locales';
 import { conTiempoLimite } from './tiempo-limite';
@@ -24,8 +25,9 @@ export const TIEMPO_LIMITE_INICIO_MS = 10_000;
 /**
  * Servicio único de SQLite de la app del Cliente.
  *
- * - En Android usa el plugin nativo `@capacitor-community/sqlite`.
- * - En el navegador (`ionic serve`) usa jeep-sqlite, que guarda la base en IndexedDB.
+ * - En Android usa el plugin nativo `@capacitor-community/sqlite`, con la base cifrada (D-204).
+ * - En el navegador (`ionic serve`) usa jeep-sqlite, que guarda la base en IndexedDB,
+ *   sin cifrar: el navegador no tiene dónde proteger la clave.
  *
  * Abre la base «catalogostock», aplica las migraciones locales numeradas y expone
  * `ejecutar`, `consultar` y `ejecutarTransaccion` detrás del puerto `BaseDatosLocal`.
@@ -36,6 +38,8 @@ export class BaseDatosSqlite implements BaseDatosLocal {
   private readonly esWeb = Capacitor.getPlatform() === 'web';
   private conexion: SQLiteDBConnection | null = null;
   private inicializacion: Promise<void> | null = null;
+  /** Cifrado en curso o hecho: un reintento lo espera, no empieza otro a la vez. */
+  private cifrado: Promise<boolean> | null = null;
   /** Última escritura pedida: la siguiente espera a que termine (`enTurno`). */
   private ultimaEscritura: Promise<unknown> = Promise.resolve();
 
@@ -135,14 +139,23 @@ export class BaseDatosSqlite implements BaseDatosLocal {
   }
 
   private async abrirConexion(): Promise<SQLiteDBConnection> {
+    const cifrada = !this.esWeb && (await this.prepararCifrado());
     const consistencia = await this.sqlite.checkConnectionsConsistency();
     const existe = (await this.sqlite.isConnection(NOMBRE_BASE_DATOS, false)).result;
     const conexion =
       consistencia.result && existe
         ? await this.sqlite.retrieveConnection(NOMBRE_BASE_DATOS, false)
-        : await this.sqlite.createConnection(NOMBRE_BASE_DATOS, false, 'no-encryption', 1, false);
+        : await this.sqlite.createConnection(NOMBRE_BASE_DATOS, cifrada, cifrada ? 'secret' : 'no-encryption', 1, false);
     await conexion.open();
     return conexion;
+  }
+
+  private prepararCifrado(): Promise<boolean> {
+    this.cifrado ??= asegurarBaseCifrada(this.sqlite, NOMBRE_BASE_DATOS).catch((error: unknown) => {
+      this.cifrado = null;
+      throw error;
+    });
+    return this.cifrado;
   }
 
   private async ejecutarLote(
