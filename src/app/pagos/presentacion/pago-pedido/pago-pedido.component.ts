@@ -10,6 +10,7 @@ import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
 
+import { AvisoSinPagosComponent } from '../../../compartido/presentacion/version-de-prueba/aviso-sin-pagos.component';
 import { REDUCTOR_IMAGEN } from '../../../compartido/compartido.providers';
 import { Dinero } from '../../../compartido/dominio/dinero';
 import { INTENTOS_COMPROBANTE } from '../../../compartido/dominio/reducir-imagen';
@@ -71,7 +72,7 @@ function formatear(texto: string): string {
  */
 @Component({
   selector: 'app-pago-pedido',
-  imports: [NgTemplateOutlet, FormsModule, ButtonDirective, Card, FileUpload, InputText, Message, SelectButton, Tag],
+  imports: [AvisoSinPagosComponent, NgTemplateOutlet, FormsModule, ButtonDirective, Card, FileUpload, InputText, Message, SelectButton, Tag],
   templateUrl: './pago-pedido.component.html',
   styleUrl: './pago-pedido.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -11,5 +11,7 @@ export const environment: ConfiguracionEntorno = {
   apiUrl: '/api/v1',
   apiEnMismoHost: false,
   urlPanel: 'https://catalogostockadmin-production.up.railway.app',
+  // D-208: por ahora es una demostración para recoger opiniones. Al abrir a clientes reales: false.
+  versionDePrueba: true,
   googleClientIdWeb: '139012365246-89q8ijcd9nodhfhrh5rksk6m8o4aor0d.apps.googleusercontent.com',
 };
