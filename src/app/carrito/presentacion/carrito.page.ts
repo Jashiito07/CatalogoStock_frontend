@@ -13,6 +13,7 @@ import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 
+import { AvisoSinPagosComponent } from '../../compartido/presentacion/version-de-prueba/aviso-sin-pagos.component';
 import { CONECTIVIDAD } from '../../compartido/compartido.providers';
 import { BarraPestanasComponent } from '../../compartido/presentacion/barra-pestanas/barra-pestanas.component';
 import { Destinatario, erroresDestinatario, limpiarDestinatario, LINEAS_MAXIMAS } from '../../pedidos/dominio/pedido';
@@ -51,6 +52,7 @@ import { EstadoCatalogoLocal } from '../../productos/presentacion/estado-catalog
   selector: 'app-carrito',
   imports: [
     IonContent,
+    AvisoSinPagosComponent,
     IonRefresher,
     RecargarDirective,
     SenalRecargarComponent,
