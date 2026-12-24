@@ -1,5 +1,5 @@
 // Lógica del servidor de demostración (sin dependencias): archivos estáticos de la app,
-// «fallback» de la SPA y proxy inverso de `/api/` hacia el backend. Se separa de
+// «fallback» de la SPA y proxy inverso de `/api/` y `/politicas/` hacia el backend. Se separa de
 // `servidor-demo.mjs` para poder probarla con Vitest (`npm run test:scripts`).
 //
 // Seguridad: por defecto escucha solo en 127.0.0.1 (lo publica el túnel); con ESCUCHAR se
@@ -119,8 +119,9 @@ export function resolverRuta(raiz, rutaUrl) {
   return { ruta };
 }
 
-function esRutaApi(ruta) {
-  return ruta === '/api' || ruta.startsWith('/api/');
+/** La API y las páginas públicas de políticas (RF-USU-07) las sirve el backend; lo demás es la app. */
+function esRutaBackend(ruta) {
+  return ruta === '/api' || ruta.startsWith('/api/') || ruta.startsWith('/politicas/');
 }
 
 function responderTexto(res, estado, cuerpo, tipo = 'application/json; charset=utf-8') {
@@ -300,7 +301,7 @@ export function crearServidor({
       /* se atiende como «/» y fallará más abajo */
     }
     res.on('close', () => registrar(`${req.method} ${pathname} ${res.statusCode}`));
-    const atender = esRutaApi(pathname)
+    const atender = esRutaBackend(pathname)
       ? Promise.resolve(reenviarAlBackend(req, res, destino, timeoutMs))
       : servirEstatico(req, res, raiz, pathname, comprimirArchivo);
     atender.catch(() => responderJson(res, 500, 'ERROR_INTERNO', 'Error interno del servidor de demostración.'));

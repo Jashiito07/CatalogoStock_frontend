@@ -1,5 +1,5 @@
 // D-161: servidor de la app web del Cliente en producción (Railway). Sirve la app compilada con
-// `npm run build:web` y reenvía `/api/` a la API por la red privada de Railway, como el panel
+// `npm run build:web` y reenvía `/api/` y `/politicas/` a la API por la red privada de Railway, como el panel
 // (D-149). Así la app y la API comparten un solo origen HTTPS. Sin dependencias.
 //
 // Variables: PORT (la pone Railway; si no, PUERTO o 8080), BACKEND_URL (obligatoria, por ejemplo
