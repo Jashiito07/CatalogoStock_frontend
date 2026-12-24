@@ -118,6 +118,9 @@ describe('servidor de demostración', () => {
         if (req.url?.startsWith('/api/v1/salud')) {
           res.writeHead(200, { 'Content-Type': 'application/json', 'X-Prueba': 'si' });
           res.end('{"estado":"ok"}');
+        } else if (req.url === '/politicas/privacidad') {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'" });
+          res.end('<h1>Política de privacidad</h1>');
         } else if (req.url?.startsWith('/api/v1/ingreso')) {
           res.writeHead(401, { 'Content-Type': 'application/json' });
           res.end('{"codigo":"CREDENCIALES_INVALIDAS"}');
@@ -238,6 +241,14 @@ describe('servidor de demostración', () => {
     const recibido = Buffer.from(await r.arrayBuffer());
     expect(recibido.length).toBe(cuerpo.length);
     expect(recibido.equals(cuerpo)).toBe(true);
+  });
+
+  it('RF-USU-07: las políticas salen del backend con su propia CSP, no de la app', async () => {
+    const r = await fetch(url('/politicas/privacidad'));
+    expect(r.status).toBe(200);
+    expect(await r.text()).toContain('Política de privacidad');
+    expect(r.headers.get('content-security-policy')).toBe("default-src 'none'");
+    expect((await fetch(url('/politicas/no-existe'))).status).toBe(404);
   });
 
   it('proxy: un 404 del backend no se convierte en la SPA', async () => {
