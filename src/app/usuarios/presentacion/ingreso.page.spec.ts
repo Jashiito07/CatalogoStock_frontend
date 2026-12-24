@@ -16,7 +16,7 @@ const esperar = () => new Promise((resolver) => setTimeout(resolver, 0));
 
 describe('IngresoPage (RF-USU-01, CA-01, D-01, D-19)', () => {
   let ejecutar: ReturnType<typeof vi.fn>;
-  let gestor: { eligeDuracion: boolean; mantenerSesion: ReturnType<typeof vi.fn> };
+  let gestor: { eligeDuracion: boolean; mantieneSesion: boolean; mantenerSesion: ReturnType<typeof vi.fn> };
   let harness: RouterTestingHarness;
 
   async function abrir(url = '/ingreso'): Promise<HTMLElement> {
@@ -43,7 +43,7 @@ describe('IngresoPage (RF-USU-01, CA-01, D-01, D-19)', () => {
 
   beforeEach(() => {
     ejecutar = vi.fn(async () => SESION_DE_PRUEBA);
-    gestor = { eligeDuracion: true, mantenerSesion: vi.fn() };
+    gestor = { eligeDuracion: true, mantieneSesion: false, mantenerSesion: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -70,6 +70,11 @@ describe('IngresoPage (RF-USU-01, CA-01, D-01, D-19)', () => {
     harness.detectChanges();
 
     expect(gestor.mantenerSesion).toHaveBeenLastCalledWith(true);
+  });
+
+  it('D-207: al volver de Google la casilla sigue como se dejó', async () => {
+    gestor.mantieneSesion = true;
+    expect((await abrir()).querySelector<HTMLInputElement>('#ingreso-mantener')?.checked).toBe(true);
   });
 
   it('D-203: en Android no aparece, porque la sesión siempre se mantiene', async () => {

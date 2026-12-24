@@ -107,7 +107,7 @@ export class IngresoPage {
   /** D-203: la casilla solo existe en el navegador; en Android la sesión siempre se mantiene. */
   protected readonly eligeDuracion = this.gestor.eligeDuracion;
   /** Fuera del formulario: también vale para «Continuar con Google». Apagada por defecto. */
-  protected readonly mantener = new FormControl(false, { nonNullable: true });
+  protected readonly mantener = new FormControl(this.gestor.mantieneSesion, { nonNullable: true });
 
   protected readonly enviando = signal(false);
   protected readonly enviado = signal(false);

@@ -9,6 +9,7 @@ import { IngresarConGoogle, RegistroGooglePendiente } from './ingresar-con-googl
 
 class ProveedorGoogleFalso implements ProveedorGoogle {
   llamadas = 0;
+  readonly vuelveDeGoogle = false;
   constructor(
     public disponible = true,
     public resultado: string | Error = 'token-google',

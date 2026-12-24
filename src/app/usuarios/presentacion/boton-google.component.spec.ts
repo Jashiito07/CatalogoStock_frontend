@@ -17,7 +17,7 @@ describe('BotonGoogleComponent (D-83)', () => {
   let fixture: ComponentFixture<BotonGoogleComponent>;
   let elemento: HTMLElement;
 
-  function abrir(disponible = true, mostrarDetalle = false): void {
+  function abrir(disponible = true, mostrarDetalle = false, vuelveDeGoogle = false): void {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -26,7 +26,7 @@ describe('BotonGoogleComponent (D-83)', () => {
           { path: 'ingreso', children: [] },
         ]),
         MessageService,
-        { provide: IngresarConGoogle, useValue: { disponible, ejecutar } },
+        { provide: IngresarConGoogle, useValue: { disponible, vuelveDeGoogle, ejecutar } },
         { provide: MOSTRAR_DETALLE_TECNICO, useValue: mostrarDetalle },
       ],
     });
@@ -63,6 +63,15 @@ describe('BotonGoogleComponent (D-83)', () => {
     await pulsar();
 
     expect(aviso).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success', summary: '¡Hola, María!' }));
+    expect(TestBed.inject(Router).url).toBe('/inicio');
+  });
+
+  it('D-207: al volver de Google termina el ingreso solo, sin otro toque', async () => {
+    abrir(true, false, true);
+    await esperar();
+    await esperar();
+
+    expect(ejecutar).toHaveBeenCalledTimes(1);
     expect(TestBed.inject(Router).url).toBe('/inicio');
   });
 
