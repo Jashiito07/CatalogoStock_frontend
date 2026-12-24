@@ -122,6 +122,19 @@ describe('Sesión en el navegador: «Mantener mi sesión» (D-203, APP-03)', () 
     expect(almacenes.equipo.length).toBe(0);
   });
 
+  it('D-207: la casilla marcada se recuerda al ir a Google y volver, y desmarcarla la olvida', async () => {
+    const almacenes = navegador();
+    abrir(almacenes).mantener(true);
+    const alVolver = abrir(almacenes);
+    expect(alVolver.mantenida).toBe(true);
+    await alVolver.guardar(SESION_DE_PRUEBA);
+    expect(almacenes.equipo.length).toBe(1);
+
+    alVolver.mantener(false);
+    expect(abrir(navegador()).mantenida).toBe(false);
+    expect(almacenes.pestania.length).toBe(0);
+  });
+
   it('las tareas en exclusiva usan el candado del navegador si existe', async () => {
     const request = vi.fn((_nombre: string, tarea: () => Promise<unknown>) => tarea());
     const almacen = new AlmacenSesionSeguro(

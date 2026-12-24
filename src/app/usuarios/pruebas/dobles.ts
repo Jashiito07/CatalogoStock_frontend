@@ -56,8 +56,8 @@ export function crearApiFalsa(): Mocked<ApiUsuarios> {
 
 export class AlmacenSesionEnMemoria implements AlmacenSesion {
   readonly eligeDuracion = true;
-  /** Lo último que se pidió con «Mantener mi sesión» (D-203); `null` si no se pidió nada. */
-  mantenida: boolean | null = null;
+  /** Lo último que se pidió con «Mantener mi sesión» (D-203). */
+  mantenida = false;
 
   constructor(public guardada: Sesion | null = null) {}
 

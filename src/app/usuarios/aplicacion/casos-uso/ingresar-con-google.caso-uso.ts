@@ -42,6 +42,11 @@ export class IngresarConGoogle {
     return this.proveedor.disponible;
   }
 
+  /** D-207: la app volvió de Google; al llamar a `ejecutar` se termina el ingreso. */
+  get vuelveDeGoogle(): boolean {
+    return this.proveedor.vuelveDeGoogle;
+  }
+
   /** Abre Google e intenta ingresar. */
   async ejecutar(): Promise<ResultadoGoogle> {
     if (!(await this.conectividad.estaConectado())) throw new ErrorSinConexion();
