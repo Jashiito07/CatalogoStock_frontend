@@ -476,6 +476,7 @@
             [fluid]="true"
           ></textarea>
         </div>
+        <app-aviso-sin-pagos />
         @if (sobranProductos() > 0) {
           <!-- APP-02: el servidor rechazaría el pedido. -->
           <p-message severity="warn" icon="pi pi-exclamation-triangle" role="status" data-prueba="limite-productos">

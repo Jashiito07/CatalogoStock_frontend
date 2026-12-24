@@ -31,6 +31,7 @@
   @case ('REGISTRAR') {
     <p-card class="pago" data-prueba="pago-registrar">
       <h2 class="pago__titulo">Transfiere a tu vendedor</h2>
+      <app-aviso-sin-pagos />
       @if (total(); as total) {
         <p class="pago__monto">Total del pedido: <strong class="cs-cifra" data-prueba="pago-total">{{ formatear(total) }}</strong></p>
       }

@@ -24,6 +24,8 @@ export interface ConfiguracionEntorno {
    * (no es un secreto). Si falta, el botón no se muestra.
    */
   readonly googleClientIdWeb?: string;
+  /** D-208: muestra «Versión de prueba: no hagas pagos reales». Quitarlo al abrir a clientes reales. */
+  readonly versionDePrueba?: boolean;
   /*
    * Demostración por internet (`environment.demo.ts`): `apiUrl` puede ser relativa
    * (`/api/v1`) y se resuelve contra el origen de la página; `urlPanel` vacío oculta el
