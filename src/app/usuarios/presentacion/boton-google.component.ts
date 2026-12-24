@@ -86,6 +86,11 @@ export class BotonGoogleComponent {
   protected readonly disponible = this.ingresar.disponible;
   protected readonly cargando = signal(false);
 
+  constructor() {
+    // D-207: en la web se vuelve de Google a esta misma pantalla; el ingreso termina solo.
+    if (this.disponible && this.ingresar.vuelveDeGoogle) void this.continuar();
+  }
+
   protected async continuar(): Promise<void> {
     if (this.cargando()) return;
     this.cargando.set(true);

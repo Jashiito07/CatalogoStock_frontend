@@ -7,6 +7,8 @@ import { esSesion, Sesion } from '../dominio/sesion';
 /** Prefijo propio para no chocar con otros plugins que usen el almacenamiento seguro. */
 export const PREFIJO_ALMACEN_SEGURO = 'catalogostock_';
 export const CLAVE_SESION = 'sesion';
+/** D-207: la casilla marcada se recuerda en la pestaña mientras se va a Google y se vuelve. */
+const CLAVE_MANTENER = 'mantener';
 
 /** Operaciones mínimas de un almacén clave-valor de texto. */
 export interface AlmacenTexto {
@@ -18,6 +20,7 @@ export interface AlmacenTexto {
 /** Almacén de texto del navegador: además, decide cuánto dura y ordena a las pestañas (D-203). */
 export interface AlmacenTextoConDuracion extends AlmacenTexto {
   mantener(valor: boolean): void;
+  readonly mantenida: boolean;
   enExclusiva<T>(tarea: () => Promise<T>): Promise<T>;
 }
 
@@ -71,14 +74,18 @@ export interface AlmacenesNavegador {
  *   hasta que la cierre o pasen 7 días sin usarla (D-27).
  */
 export class AlmacenTextoNavegador implements AlmacenTextoConDuracion {
-  private mantenida: boolean;
+  mantenida: boolean;
 
   constructor(private readonly almacenes: AlmacenesNavegador) {
-    this.mantenida = almacenes.equipo.getItem(PREFIJO_ALMACEN_SEGURO + CLAVE_SESION) !== null;
+    this.mantenida =
+      almacenes.equipo.getItem(PREFIJO_ALMACEN_SEGURO + CLAVE_SESION) !== null ||
+      almacenes.pestania.getItem(PREFIJO_ALMACEN_SEGURO + CLAVE_MANTENER) !== null;
   }
 
   mantener(valor: boolean): void {
     this.mantenida = valor;
+    if (valor) this.almacenes.pestania.setItem(PREFIJO_ALMACEN_SEGURO + CLAVE_MANTENER, '1');
+    else this.almacenes.pestania.removeItem(PREFIJO_ALMACEN_SEGURO + CLAVE_MANTENER);
   }
 
   async leer(clave: string): Promise<string | null> {
@@ -94,7 +101,7 @@ export class AlmacenTextoNavegador implements AlmacenTextoConDuracion {
   }
 
   async borrar(clave: string): Promise<void> {
-    this.mantenida = false;
+    this.mantener(false);
     this.almacenes.pestania.removeItem(PREFIJO_ALMACEN_SEGURO + clave);
     this.almacenes.equipo.removeItem(PREFIJO_ALMACEN_SEGURO + clave);
   }
@@ -131,6 +138,10 @@ export class AlmacenSesionSeguro implements AlmacenSesion {
 
   mantener(valor: boolean): void {
     this.conDuracion?.mantener(valor);
+  }
+
+  get mantenida(): boolean {
+    return this.conDuracion?.mantenida ?? true;
   }
 
   enExclusiva<T>(tarea: () => Promise<T>): Promise<T> {

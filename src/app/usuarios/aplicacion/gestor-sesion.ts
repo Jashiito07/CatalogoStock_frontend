@@ -43,6 +43,11 @@ export class GestorSesion {
     this.almacen.mantener(valor);
   }
 
+  /** Lo que eligió en «Mantener mi sesión», también al volver de Google (D-207). */
+  get mantieneSesion(): boolean {
+    return this.almacen.mantenida;
+  }
+
   /** Lee la sesión guardada en el dispositivo (una sola vez por arranque). */
   restaurar(): Promise<Sesion | null> {
     this.restauracion ??= this.almacen

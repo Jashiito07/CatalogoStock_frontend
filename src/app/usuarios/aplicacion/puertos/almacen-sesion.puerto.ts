@@ -10,6 +10,8 @@ export interface AlmacenSesion {
   readonly eligeDuracion: boolean;
   /** Decide si la próxima sesión que se guarde sobrevive al cerrar la pestaña (D-203). */
   mantener(valor: boolean): void;
+  /** Lo último que se eligió; sobrevive al ir a Google y volver en la misma pestaña (D-207). */
+  readonly mantenida: boolean;
   /** Devuelve la sesión guardada o `null` si no hay o está dañada. */
   leer(): Promise<Sesion | null>;
   guardar(sesion: Sesion): Promise<void>;
